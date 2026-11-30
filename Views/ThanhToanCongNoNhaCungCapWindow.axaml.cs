@@ -58,16 +58,12 @@ public partial class ThanhToanCongNoNhaCungCapWindow : Window
         CboPhuongThuc.SelectedIndex = 0;
 
         TxtSoTienThanhToan.Text = "";
-        TxtSoTienThanhToan.TextChanged += TxtSoTienThanhToan_TextChanged;
-        TxtSoTienThanhToan.GotFocus += (s, e) => Dispatcher.UIThread.Post(() => {
-            if (!string.IsNullOrEmpty(TxtSoTienThanhToan.Text)) TxtSoTienThanhToan.SelectAll();
-        }, DispatcherPriority.Input);
-        TxtSoTienThanhToan.AddHandler(InputElement.PointerReleasedEvent, (s, e) => {
-            if (e.InitialPressMouseButton == MouseButton.Left)
-                Dispatcher.UIThread.Post(() => {
-                    if (!string.IsNullOrEmpty(TxtSoTienThanhToan.Text)) TxtSoTienThanhToan.SelectAll();
-                }, DispatcherPriority.Input);
-        }, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, handledEventsToo: true);
+        NumericTextEdit.ApDung(
+            TxtSoTienThanhToan,
+            MoneyInput.GiaTienToiDa,
+            allowDecimal: false,
+            tenTruong: "Số tiền thanh toán",
+            onCommit: CapNhatCongNoSau);
 
         var bayGio = DateTime.Now;
         NgayThanhToanPicker.Value = new DateTime(
@@ -155,52 +151,5 @@ public partial class ThanhToanCongNoNhaCungCapWindow : Window
     {
         TxtLoi.Text = message;
         TxtLoi.IsVisible = true;
-    }
-    private void TxtSoTienThanhToan_TextChanged(object? sender, TextChangedEventArgs e)
-    {
-        if (_dangDinhDangSoTien || sender is not TextBox tb)
-            return;
-
-        var source = tb.Text ?? string.Empty;
-        var transient = MoneyInput.IsTransientComposition(source, tb.CaretIndex);
-
-        if (!MoneyInput.TryFormatEditingText(
-                source,
-                tb.CaretIndex,
-                MoneyInput.GiaTienToiDa,
-                out var formatted,
-                out var caret,
-                allowDecimal: false))
-        {
-            _dangDinhDangSoTien = true;
-            try
-            {
-                tb.Text = _soTienHopLeCuoi;
-                tb.CaretIndex = _soTienHopLeCuoi.Length;
-            }
-            finally
-            {
-                _dangDinhDangSoTien = false;
-            }
-
-            CapNhatCongNoSau();
-            return;
-        }
-
-        _dangDinhDangSoTien = true;
-        try
-        {
-            if (tb.Text != formatted)
-                tb.Text = formatted;
-            tb.CaretIndex = caret;
-            if (!transient)
-                _soTienHopLeCuoi = formatted;
-        }
-        finally
-        {
-            _dangDinhDangSoTien = false;
-        }
-
-        CapNhatCongNoSau();
     }
 }

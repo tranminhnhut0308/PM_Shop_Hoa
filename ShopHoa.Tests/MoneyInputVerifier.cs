@@ -17,6 +17,9 @@ internal static class MoneyInputVerifier
             return 1;
         }
 
+        if (!Issue140Verifier.Run())
+            return 1;
+
         Console.WriteLine("Các ca định dạng tiền, dán số, số thập phân, xóa trắng và vị trí con trỏ đều đạt.");
         return 0;
     }

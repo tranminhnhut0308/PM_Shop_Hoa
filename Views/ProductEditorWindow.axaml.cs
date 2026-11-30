@@ -69,6 +69,7 @@ public partial class ProductEditorWindow : Window
 
         CaiDatOThongKeSo(TonKhoTextBox);
         CaiDatOThongKeSo(KhachDatTextBox);
+        CaiDatOThongKeSo(QuyDoiTextBox);
 
         Title = _isNew ? "Thêm sản phẩm" : (_cheDoXem ? "Chi tiết sản phẩm" : "Sửa sản phẩm");
         LoadProduct();
@@ -291,33 +292,7 @@ public partial class ProductEditorWindow : Window
 
     private static void CaiDatOThongKeSo(TextBox tb)
     {
-        tb.GotFocus += (s, e) => Dispatcher.UIThread.Post(() => {
-            if (!string.IsNullOrEmpty(tb.Text)) tb.SelectAll();
-        }, DispatcherPriority.Input);
-        tb.AddHandler(InputElement.PointerReleasedEvent, (s, e) => {
-            if (e.InitialPressMouseButton == MouseButton.Left)
-                Dispatcher.UIThread.Post(() => {
-                    if (!string.IsNullOrEmpty(tb.Text)) tb.SelectAll();
-                }, DispatcherPriority.Input);
-        }, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, handledEventsToo: true);
-        tb.TextChanged += (s, e) => {
-            if (tb.Tag is bool updating && updating) return;
-            var src = tb.Text ?? "";
-            if (MoneyInput.TryFormatEditingText(src, tb.CaretIndex, 999999999, out var formatted, out var caret))
-            {
-                tb.Tag = true;
-                try
-                {
-                    if (tb.Text != formatted)
-                        tb.Text = formatted;
-                    tb.CaretIndex = caret;
-                }
-                finally
-                {
-                    tb.Tag = false;
-                }
-            }
-        };
+        NumericTextEdit.ApDung(tb);
     }
 
     private static bool TryReadDecimal(string? value, out decimal result)

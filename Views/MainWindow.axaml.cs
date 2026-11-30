@@ -26,6 +26,7 @@ public partial class MainWindow : Window
     private bool _dangChonKhachHangBan;
     private bool _dangThemSanPhamNhapHang;
     private bool _suppressQuantityTextChanged;
+    private TextBox? _suppressQuantityBox;
     private TextBox? _pendingSelectAllQuantityBox;
 
     public MainWindow()
@@ -1998,7 +1999,7 @@ public partial class MainWindow : Window
 
     private void ApplyLiveCartQuantityText(TextBox tb, string effectiveText)
     {
-        if (_suppressQuantityTextChanged)
+        if (_suppressQuantityTextChanged && ReferenceEquals(_suppressQuantityBox, tb))
             return;
 
         if (tb.DataContext is not SaleCartItem item || DataContext is not MainWindowViewModel viewModel)
@@ -2035,7 +2036,9 @@ public partial class MainWindow : Window
         var selStart = tb.SelectionStart;
         var selEnd = tb.SelectionEnd;
 
+        var suppressBoxCu = _suppressQuantityBox;
         _suppressQuantityTextChanged = true;
+        _suppressQuantityBox = tb;
         try
         {
             item.SoLuong = soLuong;
@@ -2053,6 +2056,7 @@ public partial class MainWindow : Window
         finally
         {
             _suppressQuantityTextChanged = false;
+            _suppressQuantityBox = suppressBoxCu;
         }
     }
 
@@ -2225,7 +2229,7 @@ public partial class MainWindow : Window
 
     private void ApplyLiveImportQuantityText(TextBox tb, string effectiveText)
     {
-        if (_suppressQuantityTextChanged)
+        if (_suppressQuantityTextChanged && ReferenceEquals(_suppressQuantityBox, tb))
             return;
 
         if (tb.DataContext is not ChiTietPhieuNhapHang item || DataContext is not MainWindowViewModel viewModel)
@@ -2251,7 +2255,9 @@ public partial class MainWindow : Window
         var selStart = tb.SelectionStart;
         var selEnd = tb.SelectionEnd;
 
+        var suppressBoxCuNhap = _suppressQuantityBox;
         _suppressQuantityTextChanged = true;
+        _suppressQuantityBox = tb;
         try
         {
             item.SoLuong = soLuong;
@@ -2268,6 +2274,7 @@ public partial class MainWindow : Window
         finally
         {
             _suppressQuantityTextChanged = false;
+            _suppressQuantityBox = suppressBoxCuNhap;
         }
     }
 

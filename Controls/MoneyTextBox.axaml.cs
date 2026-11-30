@@ -1,3 +1,4 @@
+using System;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -8,12 +9,11 @@ using ShopHoa.Helpers;
 namespace ShopHoa.Controls;
 
 /// <summary>
-/// Ô nhập số tiền:
-/// - Chưa có focus: hiển thị định dạng Việt Nam có dấu phân cách hàng nghìn (3.842.857),
-///   số nguyên thì không hiện ".00".
-/// - Khi nhập vẫn giữ dấu phân cách và cập nhật số tiền, đồng thời giữ vị trí con trỏ.
-/// - Nội dung trống được giữ trống khi người dùng đang sửa.
-/// - Khi click vào ô hoặc nhận focus: tự động bôi đen toàn bộ (Select All) để nhập số mới nhanh chóng.
+/// Ô nhập số tiền với trạng thái nhập liệu tách biệt khỏi giá trị đã xác nhận:
+/// - Khi đang focus: giữ nguyên chuỗi người dùng gõ, không format lại, không đẩy Value
+///   xuống binding rồi binding lại ghi đè (nguyên nhân làm mất chữ số ở issue #140).
+/// - Khi rời ô / nhấn Enter: parse một lần, cập nhật Value và định dạng lại để hiển thị.
+/// - Khi Value đổi từ ViewModel lúc không focus: đồng bộ nội dung hiển thị.
 /// </summary>
 public partial class MoneyTextBox : UserControl
 {
@@ -30,6 +30,20 @@ public partial class MoneyTextBox : UserControl
 
     public static readonly StyledProperty<bool> IsReadOnlyProperty =
         AvaloniaProperty.Register<MoneyTextBox, bool>(nameof(IsReadOnly));
+
+    static MoneyTextBox()
+    {
+        ValueProperty.Changed.AddClassHandler<MoneyTextBox>(static (control, _) =>
+        {
+            control.SyncFromValue();
+            control.ValueChanged?.Invoke(control, EventArgs.Empty);
+        });
+        IsReadOnlyProperty.Changed.AddClassHandler<MoneyTextBox>(static (control, _) =>
+        {
+            if (control.Input is not null)
+                control.Input.IsReadOnly = control.IsReadOnly;
+        });
+    }
 
     public decimal Value
     {
@@ -57,34 +71,17 @@ public partial class MoneyTextBox : UserControl
 
     public event EventHandler? ValueChanged;
 
-    private bool _updatingValue;
-    private bool _hasFocus;
-    private bool _userClearedValue;
-    private string _lastAcceptedText = "0";
+    private bool _updatingText;
+    private bool _isEditing;
 
     public MoneyTextBox()
     {
         InitializeComponent();
 
-        ValueProperty.Changed.AddClassHandler<MoneyTextBox>(
-            static (control, args) =>
-            {
-                control.SyncFromValue();
-                control.ValueChanged?.Invoke(control, EventArgs.Empty);
-            });
-        IsReadOnlyProperty.Changed.AddClassHandler<MoneyTextBox>(
-            static (control, args) =>
-            {
-                if (control.Input is not null)
-                    control.Input.IsReadOnly = control.IsReadOnly;
-            });
-
-        AddHandler(InputElement.PointerPressedEvent, (s, e) =>
+        AddHandler(InputElement.PointerPressedEvent, (_, e) =>
         {
             if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed && Input is not null && !Input.IsFocused)
-            {
                 Input.Focus();
-            }
         }, RoutingStrategies.Tunnel);
 
         Input.GotFocus += OnInputGotFocus;
@@ -99,7 +96,7 @@ public partial class MoneyTextBox : UserControl
     public void FocusInput()
     {
         Input.Focus();
-        SelectAllWhenHasContent();
+        SelectAllIfUntouched(Input.Text);
     }
 
     public void CommitInput()
@@ -110,15 +107,16 @@ public partial class MoneyTextBox : UserControl
 
     private void OnInputGotFocus(object? sender, RoutedEventArgs e)
     {
-        _hasFocus = true;
-        SelectAllWhenHasContent();
+        _isEditing = true;
+        SelectAllIfUntouched(Input.Text);
     }
 
-    private void SelectAllWhenHasContent()
+    private void SelectAllIfUntouched(string? textAtFocus)
     {
         Dispatcher.UIThread.Post(() =>
         {
-            if (Input is not null && !string.IsNullOrEmpty(Input.Text))
+            if (Input is not null && Input.IsFocused && Input.Text == textAtFocus
+                && !string.IsNullOrEmpty(Input.Text))
             {
                 Input.SelectAll();
             }
@@ -130,126 +128,92 @@ public partial class MoneyTextBox : UserControl
         if (e.Key == Key.Enter)
         {
             e.Handled = true;
-
             CommitInput();
-
             TopLevel.GetTopLevel(this)?.FocusManager?.ClearFocus();
         }
     }
 
     private void OnInputLostFocus(object? sender, RoutedEventArgs e)
     {
-        _hasFocus = false;
-
+        _isEditing = false;
         WindowsImeTextInputFix.CommitComposition(Input);
+        CommitFromInputText();
+    }
 
+    private void OnInputTextChanged(object? sender, TextChangedEventArgs e)
+    {
+        if (_updatingText)
+            return;
+
+        if (_isEditing)
+        {
+            // Đang gõ: giữ nguyên mọi ký tự người dùng vừa nhập, tuyệt đối không
+            // format lại TextBox. Chỉ cập nhật Value để ViewModel/tổng tiền theo kịp;
+            // mọi lần binding đẩy Value ngược lại đều bị SyncFromValue chặn (đang focus).
+            var raw = (Input.Text ?? string.Empty).Trim();
+            if (raw.Length == 0)
+                Value = 0m;
+            else if (MoneyInput.TryParse(raw, false, out var value, out _) && value <= Maximum)
+                Value = value;
+            return;
+        }
+
+        // Thay đổi từ code/binding khi không có focus: coi như giá trị mới cần xác nhận.
         CommitFromInputText();
     }
 
     private void CommitFromInputText()
     {
         var raw = (Input.Text ?? string.Empty).Trim();
-        if (MoneyInput.TryParse(raw, false, out var parsed, out _))
+        if (MoneyInput.TryParse(raw, false, out var parsed, out var loi)
+            && parsed <= Maximum)
         {
             Value = parsed;
-        }
-
-        var formatted = MoneyInput.Format(Value);
-        _updatingValue = true;
-        try
-        {
-            if (Input.Text != formatted)
-                Input.Text = formatted;
-            _lastAcceptedText = formatted;
-            _userClearedValue = false;
-        }
-        finally
-        {
-            _updatingValue = false;
-        }
-    }
-
-    private void OnInputTextChanged(object? sender, TextChangedEventArgs e)
-    {
-        if (_updatingValue)
-            return;
-
-        var source = Input.Text ?? string.Empty;
-        var sourceCaret = Input.CaretIndex;
-        var transient = MoneyInput.IsTransientComposition(source, sourceCaret);
-        if (!MoneyInput.TryFormatEditingText(
-                source,
-                sourceCaret,
-                Maximum,
-                out var formatted,
-                out var caret))
-        {
-            RestoreLastAcceptedText();
+            var formatted = MoneyInput.Format(Value);
+            _updatingText = true;
+            try
+            {
+                if (Input.Text != formatted)
+                    Input.Text = formatted;
+            }
+            finally
+            {
+                _updatingText = false;
+            }
+            ToolTip.SetTip(Input, null);
             return;
         }
 
-        _updatingValue = true;
-        try
-        {
-            if (Input.Text != formatted)
-                Input.Text = formatted;
-            Input.CaretIndex = caret;
-            _userClearedValue = formatted.Length == 0;
-
-            if (formatted.Length == 0)
-            {
-                Value = 0m;
-            }
-            else if (formatted != "," &&
-                     MoneyInput.TryParse(formatted, false, out var value, out _))
-            {
-                Value = value;
-            }
-
-            if (!transient)
-                _lastAcceptedText = formatted;
-        }
-        finally
-        {
-            _updatingValue = false;
-        }
+        // Không âm thầm xóa dữ liệu người dùng đang có: giữ nguyên nội dung,
+        // hiện thông báo và để Value ở giá trị đã xác nhận gần nhất.
+        Input.CaretIndex = Input.Text?.Length ?? 0;
+        ToolTip.SetTip(Input, string.IsNullOrWhiteSpace(loi)
+            ? $"Số tiền không được vượt quá {MoneyInput.Format(Maximum)} đ."
+            : loi);
     }
 
-    /// <summary>Đồng bộ hiển thị khi giá trị thay đổi từ ViewModel (nạp phiếu cũ, tính lại tổng...).</summary>
     private void SyncFromValue()
     {
-        if (_hasFocus)
+        if (_isEditing)
             return;
 
         var formatted = MoneyInput.Format(Value);
-
-        _updatingValue = true;
-
+        _updatingText = true;
         try
         {
             if (Input is not null && Input.Text != formatted)
                 Input.Text = formatted;
-            _lastAcceptedText = formatted;
-            _userClearedValue = false;
         }
         finally
         {
-            _updatingValue = false;
+            _updatingText = false;
         }
     }
 
-    private void RestoreLastAcceptedText()
+    protected override void OnGotFocus(GotFocusEventArgs e)
     {
-        _updatingValue = true;
-        try
-        {
-            Input.Text = _lastAcceptedText;
-            Input.CaretIndex = _lastAcceptedText.Length;
-        }
-        finally
-        {
-            _updatingValue = false;
-        }
+        base.OnGotFocus(e);
+        if (!Input.IsFocused)
+            Input.Focus();
     }
-
 }
