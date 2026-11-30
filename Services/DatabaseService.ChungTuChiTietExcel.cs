@@ -114,14 +114,26 @@ public partial class DatabaseService
         await using var connection = await OpenAsync();
 
         var tuNgay = yeuCau.TuNgay.Date;
-        var denNgay = yeuCau.DenNgay.Date.AddDays(1).AddTicks(-1);
+        var denKeTiep = yeuCau.DenNgay.Date.AddDays(1);
 
-        var whereSb = new StringBuilder("WHERE hd.thoi_gian_ban >= @TuNgay AND hd.thoi_gian_ban <= @DenNgay");
+        var whereSb = new StringBuilder("WHERE hd.thoi_gian_ban >= @TuNgay AND hd.thoi_gian_ban < @DenKeTiep");
         var parameters = new DynamicParameters();
         parameters.Add("TuNgay", tuNgay);
-        parameters.Add("DenNgay", denNgay);
+        parameters.Add("DenKeTiep", denKeTiep);
 
-        if (yeuCau.PhamViLoc == PhamViLocXuat.TheoBoLocHienTai)
+        // Issue #146: xuất riêng cho một khách hàng phải luôn có Id hợp lệ.
+        // Thiếu Id thì trả về rỗng — KHÔNG được rơi về truy vấn xuất toàn bộ danh sách.
+        if (yeuCau.XuatTheoDoiTuong)
+        {
+            if (!khachHangId.HasValue || khachHangId.Value == 0)
+                return (Array.Empty<HoaDonTongQuanXuatDong>(), Array.Empty<HoaDonChiTietXuatDong>(),
+                    Array.Empty<HoaDonTongHopSanPhamDong>());
+
+            whereSb.Append(" AND hd.khach_hang_id = @KhachHangId");
+            whereSb.Append(" AND COALESCE(hd.trang_thai_hoa_don, 'HOAN_THANH') NOT IN ('DA_HUY', 'HUY', 'LUU_TAM')");
+            parameters.Add("KhachHangId", khachHangId.Value);
+        }
+        else if (yeuCau.PhamViLoc == PhamViLocXuat.TheoBoLocHienTai)
         {
             var paymentStatusCode = trangThaiThanhToan switch
             {
@@ -162,6 +174,19 @@ public partial class DatabaseService
 
         var whereClause = whereSb.ToString();
 
+        // Issue #146: mã phiếu trả hàng chỉ được lấy khi bảng trả hàng tồn tại
+        // (một số bản cài cũ chưa có bảng này).
+        var maTraHangSql = await HasBangTraHangAsync()
+            ? """
+              COALESCE((
+                  SELECT GROUP_CONCAT(pt.ma_phieu_tra SEPARATOR ', ')
+                  FROM phieu_tra_hang pt
+                  WHERE pt.hoa_don_id = hd.id
+                    AND COALESCE(pt.trang_thai, 'HOAN_THANH') NOT IN ('DA_HUY', 'HUY')
+              ), '') AS MaTraHang,
+              """
+            : "'' AS MaTraHang,";
+
         // 1. TỔNG QUAN HÓA ĐƠN
         List<HoaDonTongQuanXuatDong> listTongQuan = new();
         if (yeuCau.LoaiBaoCao == LoaiBaoCaoXuat.TongQuan || yeuCau.LoaiBaoCao == LoaiBaoCaoXuat.DayDu)
@@ -171,6 +196,7 @@ public partial class DatabaseService
                 hd.id AS Id,
                 hd.ma_hoa_don AS MaHoaDon,
                 hd.thoi_gian_ban AS NgayLapHoaDon,
+                {maTraHangSql}
                 COALESCE(kh.ma_khach_hang, '') AS MaKhachHang,
                 COALESCE(NULLIF(TRIM(kh.ten_khach_hang), ''), 'Khách lẻ') AS TenKhachHang,
                 COALESCE(NULLIF(TRIM(hd.so_dien_thoai), ''), kh.so_dien_thoai, '') AS SoDienThoai,
@@ -234,6 +260,7 @@ public partial class DatabaseService
                 ct.hoa_don_id AS HoaDonId,
                 hd.ma_hoa_don AS MaHoaDon,
                 hd.thoi_gian_ban AS NgayLapHoaDon,
+                COALESCE(nd.ho_ten, '') AS NguoiBan,
                 COALESCE(kh.ma_khach_hang, '') AS MaKhachHang,
                 COALESCE(NULLIF(TRIM(kh.ten_khach_hang), ''), 'Khách lẻ') AS TenKhachHang,
                 COALESCE(ct.ma_san_pham, '') AS MaHang,
@@ -249,6 +276,7 @@ public partial class DatabaseService
             FROM chi_tiet_hoa_don_ban_hang ct
             INNER JOIN hoa_don_ban_hang hd ON hd.id = ct.hoa_don_id
             LEFT JOIN khach_hang kh ON kh.id = hd.khach_hang_id
+            LEFT JOIN nguoi_dung nd ON nd.id = hd.nguoi_ban_id
             LEFT JOIN san_pham sp ON sp.id = ct.san_pham_id
             LEFT JOIN nhom_san_pham nsp ON nsp.id = sp.nhom_san_pham_id
             {whereClause}
@@ -318,14 +346,26 @@ public partial class DatabaseService
         await using var connection = await OpenAsync();
 
         var tuNgay = yeuCau.TuNgay.Date;
-        var denNgay = yeuCau.DenNgay.Date.AddDays(1).AddTicks(-1);
+        var denKeTiep = yeuCau.DenNgay.Date.AddDays(1);
 
-        var whereSb = new StringBuilder("WHERE p.thoi_gian_nhap >= @TuNgay AND p.thoi_gian_nhap <= @DenNgay");
+        var whereSb = new StringBuilder("WHERE p.thoi_gian_nhap >= @TuNgay AND p.thoi_gian_nhap < @DenKeTiep");
         var parameters = new DynamicParameters();
         parameters.Add("TuNgay", tuNgay);
-        parameters.Add("DenNgay", denNgay);
+        parameters.Add("DenKeTiep", denKeTiep);
 
-        if (yeuCau.PhamViLoc == PhamViLocXuat.TheoBoLocHienTai)
+        // Issue #146: xuất riêng cho một nhà cung cấp phải luôn có Id hợp lệ và
+        // chỉ lấy phiếu nhập hợp lệ (không lấy phiếu đã hủy / nháp).
+        if (yeuCau.XuatTheoDoiTuong)
+        {
+            if (!nhaCungCapId.HasValue || nhaCungCapId.Value == 0)
+                return (Array.Empty<PhieuNhapTongQuanXuatDong>(), Array.Empty<PhieuNhapChiTietXuatDong>(),
+                    Array.Empty<PhieuNhapTongHopSanPhamDong>());
+
+            whereSb.Append(" AND p.nha_cung_cap_id = @NhaCungCapId");
+            whereSb.Append(" AND COALESCE(p.trang_thai, 'DA_NHAP_HANG') NOT IN ('DA_HUY', 'HUY', 'LUU_TAM')");
+            parameters.Add("NhaCungCapId", nhaCungCapId.Value);
+        }
+        else if (yeuCau.PhamViLoc == PhamViLocXuat.TheoBoLocHienTai)
         {
             if (!string.IsNullOrWhiteSpace(searchKeyword))
             {
@@ -458,10 +498,13 @@ public partial class DatabaseService
                 ct.don_gia_nhap AS DonGiaNhap,
                 ct.giam_gia AS GiamGia,
                 ct.thanh_tien AS ThanhTien,
+                COALESCE(nd.ho_ten, p.nguoi_nhap_excel, p.nguoi_tao_excel, '') AS NguoiNhap,
+                COALESCE(p.ghi_chu, '') AS GhiChu,
                 CASE WHEN p.trang_thai IN ('DA_HUY', 'HUY') THEN 1 ELSE 0 END AS LaPhieuDaHuy
             FROM chi_tiet_phieu_nhap_hang ct
             INNER JOIN phieu_nhap_hang p ON p.id = ct.phieu_nhap_id
             LEFT JOIN nha_cung_cap ncc ON ncc.id = p.nha_cung_cap_id
+            LEFT JOIN nguoi_dung nd ON nd.id = p.nguoi_nhap_id
             LEFT JOIN san_pham sp ON sp.id = ct.san_pham_id
             LEFT JOIN nhom_san_pham nsp ON nsp.id = sp.nhom_san_pham_id
             LEFT JOIN don_vi_tinh dvt ON dvt.id = sp.don_vi_tinh_id

@@ -75,7 +75,8 @@ public partial class MainWindowViewModel
             await ReportExportService.ExportReportAsync(
                 cuaSo,
                 $"Hóa đơn - {khachHang.TenKhachHang}",
-                BaoCaoDoiTuongExportHelper.TaoTenFile($"HoaDon_{tenLoai}", khachHang.Id),
+                BaoCaoDoiTuongExportHelper.TaoTenFile(
+                    $"HoaDon_{tenLoai}", khachHang.TenKhachHang, yeuCau.TuNgay, yeuCau.DenNgay),
                 () => BaoCaoDoiTuongExcel.TaoHoaDonExcel(
                     tongQuan, chiTiet, yeuCau, doiTuong,
                     LayTenCuaHang(), LayNguoiXuat(), Session.CurrentUser?.TenChiNhanh),
@@ -113,6 +114,7 @@ public partial class MainWindowViewModel
         {
             StatusMessage = "Đang tải lịch sử công nợ của khách hàng...";
 
+            await _db.RecalculateDebtSnapshotsAsync(true, khachHang.Id, null);
             var snapshots = await _db.GetDebtSnapshotsAsync(
                 laKhachHang: true,
                 doiTacId: khachHang.Id,
@@ -141,7 +143,8 @@ public partial class MainWindowViewModel
             await ReportExportService.ExportReportAsync(
                 cuaSo,
                 $"Công nợ khách hàng - {khachHang.TenKhachHang}",
-                BaoCaoDoiTuongExportHelper.TaoTenFile($"CongNoKH_{tenLoai}", khachHang.Id),
+                BaoCaoDoiTuongExportHelper.TaoTenFile(
+                    $"CongNoKH_{tenLoai}", khachHang.TenKhachHang, yeuCau.TuNgay, yeuCau.DenNgay),
                 () => BaoCaoDoiTuongExcel.TaoCongNoExcel(
                     snapshots, yeuCau, TaoThongTinKhachHang(khachHang),
                     LayTenCuaHang(), Session.CurrentUser?.TenChiNhanh,
@@ -213,7 +216,8 @@ public partial class MainWindowViewModel
             await ReportExportService.ExportReportAsync(
                 cuaSo,
                 $"Phiếu nhập - {nhaCungCap.TenNhaCungCap}",
-                BaoCaoDoiTuongExportHelper.TaoTenFile($"PhieuNhap_{tenLoai}", nhaCungCap.Id),
+                BaoCaoDoiTuongExportHelper.TaoTenFile(
+                    $"PhieuNhap_{tenLoai}", nhaCungCap.TenNhaCungCap, yeuCau.TuNgay, yeuCau.DenNgay),
                 () => BaoCaoDoiTuongExcel.TaoPhieuNhapExcel(
                     tongQuan, chiTiet, yeuCau, doiTuong,
                     LayTenCuaHang(), LayNguoiXuat(), Session.CurrentUser?.TenChiNhanh),
@@ -251,6 +255,7 @@ public partial class MainWindowViewModel
         {
             StatusMessage = "Đang tải lịch sử công nợ của nhà cung cấp...";
 
+            await _db.RecalculateDebtSnapshotsAsync(false, nhaCungCap.Id, null);
             var snapshots = await _db.GetDebtSnapshotsAsync(
                 laKhachHang: false,
                 doiTacId: nhaCungCap.Id,
@@ -279,7 +284,8 @@ public partial class MainWindowViewModel
             await ReportExportService.ExportReportAsync(
                 cuaSo,
                 $"Công nợ nhà cung cấp - {nhaCungCap.TenNhaCungCap}",
-                BaoCaoDoiTuongExportHelper.TaoTenFile($"CongNoNCC_{tenLoai}", nhaCungCap.Id),
+                BaoCaoDoiTuongExportHelper.TaoTenFile(
+                    $"CongNoNCC_{tenLoai}", nhaCungCap.TenNhaCungCap, yeuCau.TuNgay, yeuCau.DenNgay),
                 () => BaoCaoDoiTuongExcel.TaoCongNoExcel(
                     snapshots, yeuCau, TaoThongTinNhaCungCap(nhaCungCap),
                     LayTenCuaHang(), Session.CurrentUser?.TenChiNhanh,

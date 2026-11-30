@@ -41,6 +41,13 @@ public sealed class XuatExcelYeuCau
     public PhamViLocXuat PhamViLoc { get; set; } = PhamViLocXuat.TheoBoLocHienTai;
     public string MoTaKhoangThoiGian { get; set; } = "";
     public string MoTaBoLoc { get; set; } = "";
+
+    /// <summary>
+    /// Issue #146: bật khi xuất báo cáo riêng cho MỘT khách hàng / nhà cung cấp.
+    /// DatabaseService dùng cờ này để bắt buộc có Id hợp lệ và loại trừ chứng từ
+    /// đã hủy / nháp; không bao giờ rơi về truy vấn "xuất tất cả" khi thiếu Id.
+    /// </summary>
+    public bool XuatTheoDoiTuong { get; set; }
 }
 
 // =========================================================================
@@ -53,6 +60,7 @@ public sealed class HoaDonTongQuanXuatDong
     public uint Id { get; set; }
     public string MaHoaDon { get; set; } = "";
     public DateTime NgayLapHoaDon { get; set; }
+    public string MaTraHang { get; set; } = "";
     public string MaKhachHang { get; set; } = "";
     public string TenKhachHang { get; set; } = "";
     public string SoDienThoai { get; set; } = "";
@@ -77,6 +85,7 @@ public sealed class HoaDonChiTietXuatDong
     public uint HoaDonId { get; set; }
     public string MaHoaDon { get; set; } = "";
     public DateTime NgayLapHoaDon { get; set; }
+    public string NguoiBan { get; set; } = "";
     public string MaKhachHang { get; set; } = "";
     public string TenKhachHang { get; set; } = "";
     public string MaHang { get; set; } = "";
@@ -152,6 +161,8 @@ public sealed class PhieuNhapChiTietXuatDong
     public decimal DonGiaNhap { get; set; }
     public decimal GiamGia { get; set; }
     public decimal ThanhTien { get; set; }
+    public string NguoiNhap { get; set; } = "";
+    public string GhiChu { get; set; } = "";
     public bool LaPhieuDaHuy { get; set; }
 }
 

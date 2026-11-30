@@ -45,7 +45,7 @@ public static class BaoCaoDoiTuongExcel
         var wb = new XLWorkbook();
 
         if (yeuCau.LoaiBaoCao != LoaiBaoCaoXuat.ChiTiet)
-            GhiPhieuNhapDonGian(wb, tongQuan, yeuCau, doiTuong, tenCuaHang, nguoiXuat, chiNhanh);
+            GhiPhieuNhapDonGian(wb, tongQuan, yeuCau, doiTuong, tenCuaHang, nguoiXuat);
 
         if (yeuCau.LoaiBaoCao != LoaiBaoCaoXuat.TongQuan)
             GhiPhieuNhapChiTiet(wb, chiTiet, yeuCau, doiTuong, tenCuaHang, nguoiXuat);
@@ -64,13 +64,14 @@ public static class BaoCaoDoiTuongExcel
         string? nguoiXuat = null)
     {
         var wb = new XLWorkbook();
+        var tongHop = TongHopCongNoKy.TuSnapshot(snapshots);
 
         if (yeuCau.LoaiBaoCao != LoaiBaoCaoXuat.TongQuan)
-            GhiCongNoChiTiet(wb, snapshots, yeuCau, doiTuong, tenCuaHang, chiNhanh,
+            GhiCongNoChiTiet(wb, snapshots, tongHop, yeuCau, doiTuong, tenCuaHang, chiNhanh,
                 diaChiCuaHang, soDienThoaiCuaHang, nguoiXuat);
 
         if (yeuCau.LoaiBaoCao != LoaiBaoCaoXuat.ChiTiet)
-            GhiCongNoDonGian(wb, snapshots, yeuCau, doiTuong, tenCuaHang, nguoiXuat);
+            GhiLichSuGiaoDich(wb, snapshots, tongHop, yeuCau, doiTuong, tenCuaHang, nguoiXuat);
 
         return wb;
     }
@@ -92,7 +93,7 @@ public static class BaoCaoDoiTuongExcel
         string[] tieuDe =
         [
             "Mã hóa đơn", "Thời gian", "Chi nhánh", "Khách hàng",
-            "Người lập", "Tổng cộng", "Trạng thái"
+            "Người bán", "Tổng cộng", "Trạng thái", "Mã trả hàng"
         ];
 
         var dongHeader = ExcelHelper.GhiHeaderBaoCao(
@@ -113,6 +114,7 @@ public static class BaoCaoDoiTuongExcel
             ExcelHelper.GhiO_Chu(ws.Cell(dong, 5), hd.NguoiTao);
             ExcelHelper.GhiO_Tien(ws.Cell(dong, 6), hd.TongThanhToan, hienThiVnd: true);
             ExcelHelper.GhiO_Chu(ws.Cell(dong, 7), TrangThaiHoaDon(hd), XLAlignmentHorizontalValues.Center);
+            ExcelHelper.GhiO_Chu(ws.Cell(dong, 8), hd.MaTraHang, XLAlignmentHorizontalValues.Center);
 
             if (!hd.LaHoaDonDaHuy)
                 tongCong += hd.TongThanhToan;
@@ -134,7 +136,7 @@ public static class BaoCaoDoiTuongExcel
     {
         var ws = wb.Worksheets.Add("Chi tiết hóa đơn");
         var coGhiChu = yeuCau.BaoGomGhiChu;
-        var tieuDe = TaoTieuDeChiTiet(coGhiChu);
+        var tieuDe = TaoTieuDeChiTiet(coGhiChu, laHoaDon: true);
 
         var dongHeader = ExcelHelper.GhiHeaderBaoCao(
             ws,
@@ -160,7 +162,7 @@ public static class BaoCaoDoiTuongExcel
                 GhiDongHangChiTiet(ws, dong, tieuDe.Length, coGhiChu,
                     ct.NgayLapHoaDon, ct.MaHoaDon, "Bán hàng", ct.MaHang, ct.TenHang,
                     ct.DonViTinh, ct.SoLuong, ct.DonGiaBan, ct.GiamGia, ct.ThanhTien, ct.GhiChu,
-                    ct.LaHoaDonDaHuy);
+                    ct.LaHoaDonDaHuy, ct.TenKhachHang, ct.NguoiBan);
 
                 if (!ct.LaHoaDonDaHuy)
                 {
@@ -192,14 +194,13 @@ public static class BaoCaoDoiTuongExcel
         YeuCauXuatDoiTuong yeuCau,
         ThongTinDoiTuongXuat doiTuong,
         string? tenCuaHang,
-        string? nguoiXuat,
-        string? chiNhanh)
+        string? nguoiXuat)
     {
         var ws = wb.Worksheets.Add("Phiếu nhập");
         string[] tieuDe =
         [
-            "Mã phiếu nhập", "Thời gian", "Chi nhánh", "Nhà cung cấp",
-            "Người lập", "Tổng cộng", "Trạng thái"
+            "Mã phiếu nhập", "Thời gian", "Nhà cung cấp", "Nhân viên nhập",
+            "Tổng tiền hàng", "Chi phí khác", "Tổng thanh toán", "Trạng thái"
         ];
 
         var dongHeader = ExcelHelper.GhiHeaderBaoCao(
@@ -210,23 +211,30 @@ public static class BaoCaoDoiTuongExcel
         ExcelHelper.GhiTieuDeCot(ws, dongHeader, tieuDe);
 
         var dong = dongHeader + 1;
-        decimal tongCong = 0m;
+        decimal tongTienHang = 0m, tongChiPhi = 0m, tongCong = 0m;
         foreach (var pn in items)
         {
             ExcelHelper.GhiO_Chu(ws.Cell(dong, 1), pn.MaPhieuNhap, XLAlignmentHorizontalValues.Center);
             ExcelHelper.GhiO_NgayGio(ws.Cell(dong, 2), pn.NgayNhapHang);
-            ExcelHelper.GhiO_Chu(ws.Cell(dong, 3), chiNhanh ?? "", XLAlignmentHorizontalValues.Center);
-            ExcelHelper.GhiO_Chu(ws.Cell(dong, 4), pn.TenNhaCungCap);
-            ExcelHelper.GhiO_Chu(ws.Cell(dong, 5), pn.NguoiTao);
-            ExcelHelper.GhiO_Tien(ws.Cell(dong, 6), pn.TongThanhToan, hienThiVnd: true);
-            ExcelHelper.GhiO_Chu(ws.Cell(dong, 7), pn.TrangThaiPhieuNhap, XLAlignmentHorizontalValues.Center);
+            ExcelHelper.GhiO_Chu(ws.Cell(dong, 3), pn.TenNhaCungCap);
+            ExcelHelper.GhiO_Chu(ws.Cell(dong, 4), pn.NguoiTao);
+            ExcelHelper.GhiO_Tien(ws.Cell(dong, 5), pn.TongTienHang, hienThiVnd: true);
+            ExcelHelper.GhiO_Tien(ws.Cell(dong, 6), pn.ChiPhiKhac, hienThiVnd: true);
+            ExcelHelper.GhiO_Tien(ws.Cell(dong, 7), pn.TongThanhToan, hienThiVnd: true);
+            ExcelHelper.GhiO_Chu(ws.Cell(dong, 8), pn.TrangThaiPhieuNhap, XLAlignmentHorizontalValues.Center);
 
             if (!pn.LaPhieuDaHuy)
+            {
+                tongTienHang += pn.TongTienHang;
+                tongChiPhi += pn.ChiPhiKhac;
                 tongCong += pn.TongThanhToan;
+            }
             dong++;
         }
 
-        GhiTongCong(ws, dong, tieuDe.Length, 6, tongCong, "TỔNG CỘNG");
+        GhiTongCong(ws, dong, tieuDe.Length, 7, tongCong, "TỔNG CỘNG");
+        ExcelHelper.GhiO_Tien(ws.Cell(dong, 5), tongTienHang, hienThiVnd: true);
+        ExcelHelper.GhiO_Tien(ws.Cell(dong, 6), tongChiPhi, hienThiVnd: true);
         ExcelHelper.HoanThienTrang(ws, dongHeader, dong, tieuDe.Length);
         ExcelHelper.ThietLapTrangIn(ws, XLPageOrientation.Landscape);
     }
@@ -241,7 +249,7 @@ public static class BaoCaoDoiTuongExcel
     {
         var ws = wb.Worksheets.Add("Chi tiết hàng nhập");
         var coGhiChu = yeuCau.BaoGomGhiChu;
-        var tieuDe = TaoTieuDeChiTiet(coGhiChu);
+        var tieuDe = TaoTieuDeChiTiet(coGhiChu, laHoaDon: false);
 
         var dongHeader = ExcelHelper.GhiHeaderBaoCao(
             ws,
@@ -266,8 +274,8 @@ public static class BaoCaoDoiTuongExcel
             {
                 GhiDongHangChiTiet(ws, dong, tieuDe.Length, coGhiChu,
                     ct.NgayNhapHang, ct.MaPhieuNhap, "Nhập hàng", ct.MaHang, ct.TenHang,
-                    ct.DonViTinhNhap, ct.SoLuongNhap, ct.DonGiaNhap, ct.GiamGia, ct.ThanhTien, "",
-                    ct.LaPhieuDaHuy);
+                    ct.DonViTinhNhap, ct.SoLuongNhap, ct.DonGiaNhap, ct.GiamGia, ct.ThanhTien, ct.GhiChu,
+                    ct.LaPhieuDaHuy, ct.TenNhaCungCap, ct.NguoiNhap);
 
                 if (!ct.LaPhieuDaHuy)
                 {
@@ -293,9 +301,66 @@ public static class BaoCaoDoiTuongExcel
     // CÔNG NỢ (dùng snapshot của Issue #142)
     // =====================================================================
 
+    private enum CotCongNoXuat
+    {
+        ThoiGian,
+        MaChungTu,
+        DienGiai,
+        DonViTinh,
+        SoLuong,
+        DonGia,
+        GiamGia,
+        Vat,
+        GiaBanTra,
+        ThanhTien,
+        GhiChu
+    }
+
+    private static List<CotCongNoXuat> TaoCotCongNo(YeuCauXuatDoiTuong yeuCau)
+    {
+        var cot = new List<CotCongNoXuat> { CotCongNoXuat.ThoiGian, CotCongNoXuat.MaChungTu };
+        if (yeuCau.HienThiDienGiai) cot.Add(CotCongNoXuat.DienGiai);
+        if (yeuCau.HienThiDonViTinh) cot.Add(CotCongNoXuat.DonViTinh);
+        if (yeuCau.HienThiSoLuong) cot.Add(CotCongNoXuat.SoLuong);
+        if (yeuCau.HienThiDonGia) cot.Add(CotCongNoXuat.DonGia);
+        if (yeuCau.HienThiGiamGia) cot.Add(CotCongNoXuat.GiamGia);
+        if (yeuCau.HienThiVat) cot.Add(CotCongNoXuat.Vat);
+        if (yeuCau.HienThiGiaBanTra) cot.Add(CotCongNoXuat.GiaBanTra);
+        if (yeuCau.HienThiThanhTien) cot.Add(CotCongNoXuat.ThanhTien);
+        if (yeuCau.BaoGomGhiChu) cot.Add(CotCongNoXuat.GhiChu);
+        return cot;
+    }
+
+    private static string TieuDeCotCongNo(CotCongNoXuat cot) => cot switch
+    {
+        CotCongNoXuat.ThoiGian => "Thời gian",
+        CotCongNoXuat.MaChungTu => "Mã",
+        CotCongNoXuat.DienGiai => "Diễn giải",
+        CotCongNoXuat.DonViTinh => "DVT",
+        CotCongNoXuat.SoLuong => "SL",
+        CotCongNoXuat.DonGia => "Đơn giá",
+        CotCongNoXuat.GiamGia => "Giảm giá",
+        CotCongNoXuat.Vat => "VAT",
+        CotCongNoXuat.GiaBanTra => "Giá bán/trả",
+        CotCongNoXuat.ThanhTien => "Thành tiền",
+        _ => "Ghi chú"
+    };
+
+    private static string GhiChuGiaoDich(SnapshotCongNo row)
+    {
+        var ghiChu = string.IsNullOrWhiteSpace(row.GhiChu) ? "" : row.GhiChu;
+        if (row.LaHoaDon)
+            return ghiChu;
+        var nguon = row.NguonTienThanhToan == "SO_DU_TRA_TRUOC"
+            ? "Dùng số dư trả trước"
+            : row.NguonTienHienThi == "—" ? "" : $"Nguồn: {row.NguonTienHienThi}";
+        return string.IsNullOrWhiteSpace(nguon) ? ghiChu : string.IsNullOrWhiteSpace(ghiChu) ? nguon : $"{ghiChu}; {nguon}";
+    }
+
     private static void GhiCongNoChiTiet(
         XLWorkbook wb,
         IReadOnlyList<SnapshotCongNo> snapshots,
+        TongHopCongNoKy tongHop,
         YeuCauXuatDoiTuong yeuCau,
         ThongTinDoiTuongXuat doiTuong,
         string? tenCuaHang,
@@ -305,8 +370,6 @@ public static class BaoCaoDoiTuongExcel
         string? nguoiXuat)
     {
         var ws = wb.Worksheets.Add("Công nợ chi tiết");
-        var tongHop = TongHopCongNoKy.TuSnapshot(snapshots);
-        var coGhiChu = yeuCau.BaoGomGhiChu;
 
         var dong = 1;
         GhiDongThongTin(ws, dong++, (tenCuaHang ?? "VỰA HOA NHÀ HUY").ToUpperInvariant(), bold: true, size: 12);
@@ -329,74 +392,73 @@ public static class BaoCaoDoiTuongExcel
             GhiDongThongTin(ws, dong++, $"Địa chỉ: {doiTuong.DiaChi}");
         dong++;
 
-        var oTongQuan = ws.Cell(dong, 1);
-        oTongQuan.Value = "TỔNG QUAN CÔNG NỢ";
-        oTongQuan.Style.Font.Bold = true;
-        oTongQuan.Style.Font.FontColor = XLColor.FromHtml(ExcelHelper.MauChuDao);
-        dong++;
+        dong = GhiTongQuanCongNo(ws, dong, tongHop, doiTuong.LaKhachHang);
 
-        GhiCapGiaTri(ws, dong++, "Nợ đầu kỳ", tongHop.NoDauKy);
-        GhiCapGiaTri(ws, dong++, "Phát sinh tăng", tongHop.PhatSinhTang);
-        GhiCapGiaTri(ws, dong++, "Phát sinh giảm", tongHop.PhatSinhGiam);
-        GhiCapGiaTri(ws, dong++, "Nợ cuối kỳ", tongHop.NoCuoiKy, nhanDam: true);
-        GhiCapGiaTri(ws, dong++, "Số dư trả trước", tongHop.SoDuTraTruoc);
-        dong++;
-
-        var tieuDe = coGhiChu
-            ? new[]
-            {
-                "Thời gian", "Mã", "Diễn giải", "DVT", "SL", "Đơn giá", "Giảm giá",
-                "VAT", "Giá bán/trả", "Thành tiền", "Ghi chú"
-            }
-            : new[]
-            {
-                "Thời gian", "Mã", "Diễn giải", "DVT", "SL", "Đơn giá", "Giảm giá",
-                "VAT", "Giá bán/trả", "Thành tiền"
-            };
+        var cacCot = TaoCotCongNo(yeuCau);
+        var tieuDe = cacCot.Select(TieuDeCotCongNo).ToArray();
         var soCotBang = tieuDe.Length;
         var dongBang = dong;
         ExcelHelper.GhiTieuDeCot(ws, dongBang, tieuDe);
         dong++;
 
-        foreach (var row in snapshots
-                     .OrderBy(x => x.ThoiGian)
-                     .ThenBy(x => x.MaChungTu, StringComparer.Ordinal))
+        foreach (var row in SapXepGiaoDich(snapshots))
         {
-            ExcelHelper.GhiO_NgayGio(ws.Cell(dong, 1), row.ThoiGian);
-            ExcelHelper.GhiO_Chu(ws.Cell(dong, 2), row.MaChungTu, XLAlignmentHorizontalValues.Center);
+            var giaTri = row.LaHoaDon ? row.TongTienHoaDon : row.SoTienThanhToan;
             var dienGiai = row.LoaiGiaoDichHienThi;
             if (!row.LaHoaDon && !string.IsNullOrWhiteSpace(row.NguonTienThanhToan))
                 dienGiai += $" ({row.NguonTienHienThi})";
-            ExcelHelper.GhiO_Chu(ws.Cell(dong, 3), dienGiai);
-            ExcelHelper.GhiO_Chu(ws.Cell(dong, 4), "—", XLAlignmentHorizontalValues.Center);
-            ExcelHelper.GhiO_Chu(ws.Cell(dong, 5), "—", XLAlignmentHorizontalValues.Center);
-            ExcelHelper.GhiO_Chu(ws.Cell(dong, 6), "—", XLAlignmentHorizontalValues.Center);
-            ExcelHelper.GhiO_Chu(ws.Cell(dong, 7), "—", XLAlignmentHorizontalValues.Center);
-            ExcelHelper.GhiO_Chu(ws.Cell(dong, 8), "—", XLAlignmentHorizontalValues.Center);
-            var giaTri = row.LaHoaDon ? row.TongTienHoaDon : row.SoTienThanhToan;
-            ExcelHelper.GhiO_Tien(ws.Cell(dong, 9), giaTri, hienThiVnd: true);
-            ExcelHelper.GhiO_Tien(ws.Cell(dong, 10), giaTri, hienThiVnd: true);
-            if (coGhiChu)
-                ExcelHelper.GhiO_Chu(ws.Cell(dong, 11), $"Dư nợ sau: {row.CongNoSau:N0} đ");
+
+            for (var cot = 0; cot < cacCot.Count; cot++)
+            {
+                var o = ws.Cell(dong, cot + 1);
+                switch (cacCot[cot])
+                {
+                    case CotCongNoXuat.ThoiGian:
+                        ExcelHelper.GhiO_NgayGio(o, row.ThoiGian);
+                        break;
+                    case CotCongNoXuat.MaChungTu:
+                        ExcelHelper.GhiO_Chu(o, row.MaChungTu, XLAlignmentHorizontalValues.Center);
+                        break;
+                    case CotCongNoXuat.DienGiai:
+                        ExcelHelper.GhiO_Chu(o, dienGiai);
+                        break;
+                    case CotCongNoXuat.GiaBanTra:
+                    case CotCongNoXuat.ThanhTien:
+                        ExcelHelper.GhiO_Tien(o, giaTri, hienThiVnd: true);
+                        break;
+                    case CotCongNoXuat.GhiChu:
+                        ExcelHelper.GhiO_Chu(o, GhiChuGiaoDich(row));
+                        break;
+                    default:
+                        ExcelHelper.GhiO_Chu(o, "—", XLAlignmentHorizontalValues.Center);
+                        break;
+                }
+            }
             dong++;
         }
 
-        GhiTongCong(ws, dong, soCotBang, 10, tongHop.PhatSinhTang + tongHop.PhatSinhGiam, "TỔNG PHÁT SINH");
+        var viTriThanhTien = cacCot.IndexOf(CotCongNoXuat.ThanhTien);
+        var viTriGiaBanTra = cacCot.IndexOf(CotCongNoXuat.GiaBanTra);
+        var cotTong = Math.Max(2, (viTriThanhTien >= 0 ? viTriThanhTien : viTriGiaBanTra) + 1);
+        GhiTongCong(ws, dong, soCotBang, cotTong, tongHop.PhatSinhTang + tongHop.PhatSinhGiam, "TỔNG PHÁT SINH");
         dong += 2;
 
-        ws.Cell(dong, 2).Value = "Người lập biểu";
-        ws.Cell(dong, 8).Value = "Đại diện cửa hàng";
-        ws.Range(dong, 2, dong, 3).Merge();
-        ws.Range(dong, 8, dong, 9).Merge();
-        ws.Range(dong, 2, dong, soCotBang).Style.Font.Bold = true;
+        ws.Cell(dong, 1).Value = "Người lập biểu";
+        ws.Cell(dong, Math.Max(2, soCotBang)).Value = "Đại diện cửa hàng";
+        ws.Range(dong, 1, dong, soCotBang).Style.Font.Bold = true;
 
         ExcelHelper.HoanThienTrang(ws, dongBang, dong, soCotBang, batAutoFilter: false);
         ExcelHelper.ThietLapTrangIn(ws, XLPageOrientation.Landscape);
     }
 
-    private static void GhiCongNoDonGian(
+    /// <summary>
+    /// Lịch sử giao dịch công nợ: số dư lũy kế lấy trực tiếp từ snapshot của từng giao dịch,
+    /// không áp số dư hiện tại cho các giao dịch cũ.
+    /// </summary>
+    private static void GhiLichSuGiaoDich(
         XLWorkbook wb,
         IReadOnlyList<SnapshotCongNo> snapshots,
+        TongHopCongNoKy tongHop,
         YeuCauXuatDoiTuong yeuCau,
         ThongTinDoiTuongXuat doiTuong,
         string? tenCuaHang,
@@ -404,26 +466,39 @@ public static class BaoCaoDoiTuongExcel
     {
         var ws = wb.Worksheets.Add("Công nợ");
         var tenCotDu = doiTuong.LaKhachHang ? "Dư nợ khách hàng" : "Dư nợ nhà cung cấp";
-        string[] tieuDe = ["Mã phiếu", "Thời gian", "Loại", "Giá trị", tenCotDu];
+        var tenCotThanhToan = doiTuong.LaKhachHang ? "Tiền khách đã thanh toán" : "Tiền đã thanh toán";
+        string[] tieuDe =
+        [
+            "Mã phiếu", "Thời gian", "Loại giao dịch", "Giá trị giao dịch",
+            tenCotThanhToan, "Tiền dùng từ số dư trả trước",
+            $"{tenCotDu} sau giao dịch", "Số dư trả trước sau giao dịch", "Ghi chú"
+        ];
 
-        var dongHeader = ExcelHelper.GhiHeaderBaoCao(
-            ws,
-            $"CÔNG NỢ {doiTuong.TieuDeDoiTuong.ToUpperInvariant()} - {doiTuong.Ten.ToUpperInvariant()}",
-            $"{yeuCau.MoTaKhoangThoiGian} | Mã: {doiTuong.Ma}",
-            DateTime.Now, tenCuaHang, nguoiXuat, tieuDe.Length);
+        var dong = 1;
+        GhiDongThongTin(ws, dong++, (tenCuaHang ?? "VỰA HOA NHÀ HUY").ToUpperInvariant(), bold: true, size: 12);
+        GhiDongThongTin(ws, dong++, $"{yeuCau.MoTaKhoangThoiGian} | {doiTuong.TieuDeDoiTuong}: {doiTuong.Ten} (Mã: {doiTuong.Ma})");
+        dong = GhiTongQuanCongNo(ws, dong, tongHop, doiTuong.LaKhachHang);
+
+        var dongHeader = dong;
         ExcelHelper.GhiTieuDeCot(ws, dongHeader, tieuDe);
+        dong++;
 
-        var dong = dongHeader + 1;
-        foreach (var row in snapshots
-                     .OrderBy(x => x.ThoiGian)
-                     .ThenBy(x => x.MaChungTu, StringComparer.Ordinal))
+        foreach (var row in SapXepGiaoDich(snapshots))
         {
+            var giaTri = row.LaHoaDon ? row.TongTienHoaDon : row.SoTienThanhToan;
+            var dungTraTruoc = !row.LaHoaDon && row.NguonTienThanhToan == "SO_DU_TRA_TRUOC";
+            var tienDaThanhToan = !row.LaHoaDon && !dungTraTruoc ? row.SoTienThanhToan : 0m;
+            var tienTraTruoc = dungTraTruoc ? row.SoTienThanhToan : 0m;
+
             ExcelHelper.GhiO_Chu(ws.Cell(dong, 1), row.MaChungTu, XLAlignmentHorizontalValues.Center);
             ExcelHelper.GhiO_NgayGio(ws.Cell(dong, 2), row.ThoiGian);
             ExcelHelper.GhiO_Chu(ws.Cell(dong, 3), row.LoaiGiaoDichHienThi, XLAlignmentHorizontalValues.Center);
-            var giaTri = row.LaHoaDon ? row.TongTienHoaDon : row.SoTienThanhToan;
             ExcelHelper.GhiO_Tien(ws.Cell(dong, 4), giaTri, hienThiVnd: true);
-            ExcelHelper.GhiO_Tien(ws.Cell(dong, 5), row.CongNoSau, hienThiVnd: true);
+            ExcelHelper.GhiO_Tien(ws.Cell(dong, 5), tienDaThanhToan, hienThiVnd: true);
+            ExcelHelper.GhiO_Tien(ws.Cell(dong, 6), tienTraTruoc, hienThiVnd: true);
+            ExcelHelper.GhiO_Tien(ws.Cell(dong, 7), row.CongNoSau, hienThiVnd: true);
+            ExcelHelper.GhiO_Tien(ws.Cell(dong, 8), row.SoDuTraTruocSau, hienThiVnd: true);
+            ExcelHelper.GhiO_Chu(ws.Cell(dong, 9), yeuCau.BaoGomGhiChu ? GhiChuGiaoDich(row) : "");
             dong++;
         }
 
@@ -431,16 +506,53 @@ public static class BaoCaoDoiTuongExcel
         ExcelHelper.ThietLapTrangIn(ws, XLPageOrientation.Landscape);
     }
 
+    private static IOrderedEnumerable<SnapshotCongNo> SapXepGiaoDich(IEnumerable<SnapshotCongNo> snapshots)
+        => snapshots
+            .OrderBy(x => x.ThoiGian)
+            .ThenBy(x => x.MaChungTu, StringComparer.Ordinal);
+
+    private static int GhiTongQuanCongNo(
+        IXLWorksheet ws, int dong, TongHopCongNoKy tongHop, bool laKhachHang)
+    {
+        var tieuDe = ws.Cell(dong, 1);
+        tieuDe.Value = "TỔNG QUAN CÔNG NỢ";
+        tieuDe.Style.Font.Bold = true;
+        tieuDe.Style.Font.FontColor = XLColor.FromHtml(ExcelHelper.MauChuDao);
+        dong++;
+
+        if (laKhachHang)
+        {
+            GhiCapGiaTri(ws, dong++, "Nợ đầu kỳ", tongHop.NoDauKy);
+            GhiCapGiaTri(ws, dong++, "Phát sinh tăng", tongHop.PhatSinhTang);
+            GhiCapGiaTri(ws, dong++, "Phát sinh giảm", tongHop.PhatSinhGiam);
+            GhiCapGiaTri(ws, dong++, "Tổng tiền đã thanh toán", tongHop.TongThanhToan);
+            GhiCapGiaTri(ws, dong++, "Dư nợ cuối kỳ", tongHop.NoCuoiKy, nhanDam: true);
+        }
+        else
+        {
+            GhiCapGiaTri(ws, dong++, "Nợ đầu kỳ", tongHop.NoDauKy);
+            GhiCapGiaTri(ws, dong++, "Tổng giá trị hàng nhập", tongHop.PhatSinhTang);
+            GhiCapGiaTri(ws, dong++, "Các khoản điều chỉnh", tongHop.DieuChinh);
+            GhiCapGiaTri(ws, dong++, "Tổng tiền đã thanh toán", tongHop.TongThanhToan);
+            GhiCapGiaTri(ws, dong++, "Nợ cuối kỳ", tongHop.NoCuoiKy, nhanDam: true);
+        }
+        GhiCapGiaTri(ws, dong++, "Số dư trả trước", tongHop.SoDuTraTruoc);
+        dong++;
+        return dong;
+    }
+
     // =====================================================================
     // TIỆN ÍCH GHI Ô
     // =====================================================================
 
-    private static string[] TaoTieuDeChiTiet(bool coGhiChu)
+    private static string[] TaoTieuDeChiTiet(bool coGhiChu, bool laHoaDon)
     {
         var tieuDe = new List<string>
         {
-            "Thời gian", "Mã hóa đơn", "Loại", "Mã hàng", "Tên hàng", "DVT", "SL",
-            "Đơn giá", "Giảm giá", "VAT", "Giá bán/trả", "Thành tiền"
+            "Thời gian", laHoaDon ? "Mã hóa đơn" : "Mã phiếu nhập", "Loại", "Mã hàng", "Tên hàng",
+            "DVT", "SL", "Đơn giá", "Giảm giá", "VAT", "Giá bán/trả", "Thành tiền",
+            laHoaDon ? "Tên khách hàng" : "Nhà cung cấp",
+            laHoaDon ? "Người bán" : "Người nhập"
         };
         if (coGhiChu)
             tieuDe.Add("Ghi chú");
@@ -454,7 +566,7 @@ public static class BaoCaoDoiTuongExcel
         IXLWorksheet ws, int dong, int soCot, bool coGhiChu,
         DateTime thoiGian, string maChungTu, string loai, string maHang, string tenHang,
         string dvt, decimal soLuong, decimal donGia, decimal giamGia, decimal thanhTien,
-        string ghiChu, bool daHuy)
+        string ghiChu, bool daHuy, string tenDoiTuong = "", string nguoiBan = "")
     {
         ExcelHelper.GhiO_NgayGio(ws.Cell(dong, 1), thoiGian);
         ExcelHelper.GhiO_Chu(ws.Cell(dong, 2), maChungTu, XLAlignmentHorizontalValues.Center);
@@ -468,8 +580,10 @@ public static class BaoCaoDoiTuongExcel
         ExcelHelper.GhiO_Chu(ws.Cell(dong, 10), "—", XLAlignmentHorizontalValues.Center);
         ExcelHelper.GhiO_Tien(ws.Cell(dong, 11), donGia);
         ExcelHelper.GhiO_Tien(ws.Cell(dong, 12), thanhTien, hienThiVnd: true);
+        ExcelHelper.GhiO_Chu(ws.Cell(dong, 13), tenDoiTuong);
+        ExcelHelper.GhiO_Chu(ws.Cell(dong, 14), nguoiBan);
         if (coGhiChu)
-            ExcelHelper.GhiO_Chu(ws.Cell(dong, 13), daHuy ? $"Đã hủy. {ghiChu}" : ghiChu);
+            ExcelHelper.GhiO_Chu(ws.Cell(dong, soCot), daHuy ? $"Đã hủy. {ghiChu}" : ghiChu);
 
         if (daHuy)
             ws.Range(dong, 1, dong, soCot).Style.Font.FontColor = XLColor.FromHtml("#9CA3AF");

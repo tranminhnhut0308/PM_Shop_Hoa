@@ -1,6 +1,7 @@
 using System;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using ShopHoa.Helpers;
 using ShopHoa.Models;
 using ShopHoa.Services;
 
@@ -18,6 +19,14 @@ public partial class XuatBaoCaoDoiTuongViewModel : ObservableObject
     [ObservableProperty] private bool isChiTiet;
     [ObservableProperty] private bool isDayDu = true;
     [ObservableProperty] private bool baoGomGhiChu = true;
+    [ObservableProperty] private bool hienThiDienGiai = true;
+    [ObservableProperty] private bool hienThiDonViTinh = true;
+    [ObservableProperty] private bool hienThiSoLuong = true;
+    [ObservableProperty] private bool hienThiDonGia = true;
+    [ObservableProperty] private bool hienThiGiamGia = true;
+    [ObservableProperty] private bool hienThiVat = true;
+    [ObservableProperty] private bool hienThiGiaBanTra = true;
+    [ObservableProperty] private bool hienThiThanhTien = true;
     [ObservableProperty] private bool isTuChon;
     [ObservableProperty] private DateTimeOffset? tuNgay;
     [ObservableProperty] private DateTimeOffset? denNgay;
@@ -97,6 +106,20 @@ public partial class XuatBaoCaoDoiTuongViewModel : ObservableObject
         DatKhoang(new DateTime(cuoiThangTruoc.Year, cuoiThangTruoc.Month, 1), cuoiThangTruoc);
     }
 
+    [RelayCommand] public void ChonThangNayAmLich()
+    {
+        var (tuNgayAm, _) = LunarDateHelper.KhoangThangAmLich(DateTime.Today);
+        DatKhoang(tuNgayAm, DateTime.Today);
+    }
+
+    [RelayCommand] public void ChonThangTruocAmLich()
+    {
+        var (dauThangNayAm, _) = LunarDateHelper.KhoangThangAmLich(DateTime.Today);
+        var cuoiThangTruocAm = dauThangNayAm.AddDays(-1);
+        var (tuNgayAm, denNgayAm) = LunarDateHelper.KhoangThangAmLich(cuoiThangTruocAm);
+        DatKhoang(tuNgayAm, denNgayAm);
+    }
+
     [RelayCommand] public void ChonQuyNay()
     {
         var thang = DateTime.Today.Month;
@@ -106,6 +129,9 @@ public partial class XuatBaoCaoDoiTuongViewModel : ObservableObject
 
     [RelayCommand] public void ChonNamNay()
         => DatKhoang(new DateTime(DateTime.Today.Year, 1, 1), DateTime.Today);
+
+    [RelayCommand] public void ChonNamNayAmLich()
+        => DatKhoang(LunarDateHelper.BatDauNamAmLich(DateTime.Today), DateTime.Today);
 
     [RelayCommand] public void ChonToanThoiGian()
         => DatKhoang(new DateTime(2000, 1, 1), DateTime.Today);
@@ -150,6 +176,14 @@ public partial class XuatBaoCaoDoiTuongViewModel : ObservableObject
             TuNgay = tu,
             DenNgay = den,
             BaoGomGhiChu = BaoGomGhiChu,
+            HienThiDienGiai = HienThiDienGiai,
+            HienThiDonViTinh = HienThiDonViTinh,
+            HienThiSoLuong = HienThiSoLuong,
+            HienThiDonGia = HienThiDonGia,
+            HienThiGiamGia = HienThiGiamGia,
+            HienThiVat = HienThiVat,
+            HienThiGiaBanTra = HienThiGiaBanTra,
+            HienThiThanhTien = HienThiThanhTien,
             MoTaKhoangThoiGian = BaoCaoDoiTuongExportHelper.MoTaKhoangThoiGian(tu, den)
         });
     }

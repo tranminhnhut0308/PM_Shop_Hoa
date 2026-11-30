@@ -3602,7 +3602,16 @@
 
                                 <!-- LỊCH SỬ CÔNG NỢ VÀ THANH TOÁN (Issue #142) -->
                                 <StackPanel Spacing="6" Margin="0,4,0,0">
-                                  <TextBlock Text="Lịch sử công nợ và thanh toán" FontWeight="Bold" FontSize="13" Foreground="#163F38" />
+                                  <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Text="Lịch sử công nợ và thanh toán" FontWeight="Bold" FontSize="13" Foreground="#163F38" />
+                                    <Button Grid.Column="1" Content="⇩ Xuất file công nợ"
+                                      Padding="10,6" CornerRadius="8" FontSize="11.5"
+                                      Background="White" Foreground="#087F6E"
+                                      BorderBrush="#087F6E" BorderThickness="1"
+                                      Cursor="Hand" ToolTip.Tip="Chỉ xuất công nợ của khách hàng đang chọn"
+                                      Command="{Binding ElementName=RootWindow, Path=DataContext.XuatCongNoKhachHangCommand}"
+                                      CommandParameter="{Binding}" />
+                                  </Grid>
 
                                   <Border Background="#F8FAFA" CornerRadius="8" Padding="12,10"
                                     IsVisible="{Binding !Detail.HasSnapshotCongNo}">
@@ -5118,6 +5127,11 @@
                                     Content="Lịch sử thanh toán"
                                     ToolTip.Tip="Xem toàn bộ lịch sử thanh toán công nợ của nhà cung cấp"
                                     Command="{Binding ElementName=RootWindow, Path=DataContext.XemLichSuThanhToanNhaCungCapCommand}"
+                                    CommandParameter="{Binding}" />
+                                  <Button Classes="debt-secondary"
+                                    Content="⇩ Xuất file công nợ"
+                                    ToolTip.Tip="Chỉ xuất công nợ của nhà cung cấp đang chọn"
+                                    Command="{Binding ElementName=RootWindow, Path=DataContext.XuatCongNoNhaCungCapCommand}"
                                     CommandParameter="{Binding}" />
                                 </StackPanel>
 

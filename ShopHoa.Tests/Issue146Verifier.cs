@@ -70,6 +70,32 @@ internal static class Issue146Verifier
         KiemTra(vm.TuNgay?.DateTime.Date == new DateTime(cuoiThangTruoc.Year, cuoiThangTruoc.Month, 1)
                 && vm.DenNgay?.DateTime.Date == cuoiThangTruoc, "Tháng trước sai.");
 
+        KiemTra(LunarDateHelper.TryDoiDuongSangAm(new DateTime(2026, 2, 17), out var tet2026)
+                && tet2026.Nam == 2026 && tet2026.Thang == 1 && tet2026.Ngay == 1,
+            "Chuyển dương sang âm lịch sai (Tết 2026 là 17/02/2026).");
+        KiemTra(LunarDateHelper.TryDoiDuongSangAm(new DateTime(2025, 1, 29), out var tet2025)
+                && tet2025.Nam == 2025 && tet2025.Thang == 1 && tet2025.Ngay == 1,
+            "Tết 2025 phải là 29/01/2025.");
+        KiemTra(LunarDateHelper.TryDoiDuongSangAm(new DateTime(2027, 2, 6), out var tet2027)
+                && tet2027.Nam == 2027 && tet2027.Thang == 1 && tet2027.Ngay == 1,
+            "Tết 2027 phải là 06/02/2027.");
+        KiemTra(LunarDateHelper.BatDauNamAmLich(new DateTime(2026, 2, 17)) == new DateTime(2026, 2, 17),
+            "Ngày đầu năm âm lịch sai.");
+
+        vm.ChonThangNayAmLich();
+        KiemTra(vm.TuNgay?.DateTime.Date <= today && vm.DenNgay?.DateTime.Date == today
+                && (today - vm.TuNgay!.Value.DateTime.Date).Days <= 30,
+            "Tháng này (âm lịch) sai.");
+        var dauThangAmHienTai = vm.TuNgay!.Value.DateTime.Date;
+        vm.ChonThangTruocAmLich();
+        KiemTra(vm.DenNgay?.DateTime.Date == dauThangAmHienTai.AddDays(-1)
+                && (vm.DenNgay!.Value.DateTime.Date - vm.TuNgay!.Value.DateTime.Date).Days is >= 28 and <= 30,
+            "Tháng trước (âm lịch) sai.");
+        vm.ChonNamNayAmLich();
+        KiemTra(vm.TuNgay?.DateTime.Date == LunarDateHelper.BatDauNamAmLich(today)
+                && vm.DenNgay?.DateTime.Date == today,
+            "Năm nay (âm lịch) sai.");
+
         vm.ChonQuyNay();
         KiemTra(vm.TuNgay?.DateTime.Date == new DateTime(today.Year, ((today.Month - 1) / 3) * 3 + 1, 1),
             "Quý này sai.");
@@ -108,13 +134,17 @@ internal static class Issue146Verifier
             MoTaKhoangThoiGian = "Tháng 11"
         };
         var db = BaoCaoDoiTuongExportHelper.TaoYeuCauXuatExcel(yeuCau);
-        KiemTra(db.PhamViLoc == PhamViLocXuat.TheoBoLocHienTai,
-            "Phải dùng TheoBoLocHienTai để DatabaseService áp điều kiện Id.");
+        KiemTra(db.PhamViLoc == PhamViLocXuat.TheoBoLocHienTai && db.XuatTheoDoiTuong,
+            "Phải bật XuatTheoDoiTuong để DatabaseService bắt buộc lọc theo Id.");
         KiemTra(db.LoaiBaoCao == LoaiBaoCaoXuat.ChiTiet && db.TuNgay == yeuCau.TuNgay && db.DenNgay == yeuCau.DenNgay,
             "Loại báo cáo / khoảng thời gian bị sai khi ánh xạ.");
 
         var tenFile = BaoCaoDoiTuongExportHelper.TaoTenFile("HoaDon_ChiTiet", 42, new DateTime(2026, 11, 30, 9, 5, 3));
         KiemTra(tenFile == "HoaDon_ChiTiet_ID42_20261130_090503.xlsx", $"Tên file sai: {tenFile}");
+        var tenFileTheoDoiTuong = BaoCaoDoiTuongExportHelper.TaoTenFile(
+            "HoaDon_ChiTiet", "Khách A / B", yeuCau.TuNgay, yeuCau.DenNgay, new DateTime(2026, 11, 30, 9, 5, 3));
+        KiemTra(tenFileTheoDoiTuong == "HoaDon_ChiTiet_Khách_A__B_20261101-20261130_20261130_090503.xlsx",
+            $"Tên file theo đối tượng sai: {tenFileTheoDoiTuong}");
         Console.WriteLine("PASSED");
     }
 
@@ -124,7 +154,7 @@ internal static class Issue146Verifier
         var tongQuan = new List<HoaDonTongQuanXuatDong>
         {
             new() { Id = 11, MaHoaDon = "HD001", NgayLapHoaDon = new DateTime(2026, 11, 3, 9, 30, 0),
-                MaKhachHang = "KH0001", TenKhachHang = "Khách A", NguoiTao = "Nhân viên 1",
+                MaTraHang = "PT001", MaKhachHang = "KH0001", TenKhachHang = "Khách A", NguoiTao = "Nhân viên 1",
                 TongThanhToan = 250000m, TrangThaiHoaDon = "Hoàn thành", TrangThaiThanhToan = "Đã thanh toán" },
             new() { Id = 12, MaHoaDon = "HD002", NgayLapHoaDon = new DateTime(2026, 11, 5, 15, 0, 0),
                 MaKhachHang = "KH0001", TenKhachHang = "Khách A", NguoiTao = "Nhân viên 1",
@@ -133,7 +163,8 @@ internal static class Issue146Verifier
         var chiTiet = new List<HoaDonChiTietXuatDong>
         {
             new() { HoaDonId = 11, MaHoaDon = "HD001", NgayLapHoaDon = tongQuan[0].NgayLapHoaDon, TenKhachHang = "Khách A",
-                MaHang = "SP01", TenHang = "Hoa hồng", DonViTinh = "bó", SoLuong = 2m, DonGiaBan = 100000m, ThanhTien = 200000m, GhiChu = "Giao nhanh" },
+                NguoiBan = "Nhân viên 1", MaHang = "SP01", TenHang = "Hoa hồng", DonViTinh = "bó",
+                SoLuong = 2m, DonGiaBan = 100000m, ThanhTien = 200000m, GhiChu = "Giao nhanh" },
             new() { HoaDonId = 11, MaHoaDon = "HD001", NgayLapHoaDon = tongQuan[0].NgayLapHoaDon, TenKhachHang = "Khách A",
                 MaHang = "SP02", TenHang = "Hoa ly", DonViTinh = "bó", SoLuong = 1m, DonGiaBan = 50000m, ThanhTien = 50000m },
             new() { HoaDonId = 12, MaHoaDon = "HD002", NgayLapHoaDon = tongQuan[1].NgayLapHoaDon, TenKhachHang = "Khách A",
@@ -152,10 +183,11 @@ internal static class Issue146Verifier
                 && donGian.Cell(headerRow, 2).GetString() == "Thời gian"
                 && donGian.Cell(headerRow, 3).GetString() == "Chi nhánh"
                 && donGian.Cell(headerRow, 4).GetString() == "Khách hàng"
-                && donGian.Cell(headerRow, 5).GetString() == "Người lập"
+                && donGian.Cell(headerRow, 5).GetString() == "Người bán"
                 && donGian.Cell(headerRow, 6).GetString() == "Tổng cộng"
-                && donGian.Cell(headerRow, 7).GetString() == "Trạng thái", "Tên cột file đơn giản sai.");
-        KiemTra(CoTatCaGiaTri(donGian, "HD001", "HD002", "Khách A"), "File đơn giản thiếu hóa đơn của đối tượng.");
+                && donGian.Cell(headerRow, 7).GetString() == "Trạng thái"
+                && donGian.Cell(headerRow, 8).GetString() == "Mã trả hàng", "Tên cột file đơn giản sai.");
+        KiemTra(CoTatCaGiaTri(donGian, "HD001", "HD002", "Khách A", "PT001"), "File đơn giản thiếu hóa đơn/mã trả hàng của đối tượng.");
         KiemTra(!CoTatCaGiaTri(donGian, "Khách B"), "Không được xuất dữ liệu khách hàng khác.");
         KiemTra(donGian.Cell(headerRow + 3, 6).GetDouble() == 370000d, "Tổng cộng sai.");
         KiemTra(donGian.Cell(headerRow + 1, 2).Style.NumberFormat.Format.Contains("dd/MM/yyyy"), "Ngày giờ phải có định dạng dd/MM/yyyy.");
@@ -166,9 +198,11 @@ internal static class Issue146Verifier
         KiemTra(chiTietSheet!.Cell(dongCT, 3).GetString() == "Loại"
                 && chiTietSheet.Cell(dongCT, 10).GetString() == "VAT"
                 && chiTietSheet.Cell(dongCT, 11).GetString() == "Giá bán/trả"
-                && chiTietSheet.Cell(dongCT, 13).GetString() == "Ghi chú", "Cột chi tiết sai mẫu.");
-        KiemTra(CoTatCaGiaTri(chiTietSheet, "SP01", "SP02", "SP03", "Hoa hồng", "Giao nhanh"),
-            "Phải xuất đủ 3 sản phẩm của 2 hóa đơn.");
+                && chiTietSheet.Cell(dongCT, 13).GetString() == "Tên khách hàng"
+                && chiTietSheet.Cell(dongCT, 14).GetString() == "Người bán"
+                && chiTietSheet.Cell(dongCT, 15).GetString() == "Ghi chú", "Cột chi tiết sai mẫu.");
+        KiemTra(CoTatCaGiaTri(chiTietSheet, "SP01", "SP02", "SP03", "Hoa hồng", "Giao nhanh", "Nhân viên 1"),
+            "Phải xuất đủ 3 sản phẩm của 2 hóa đơn, kèm tên khách hàng và người bán.");
         KiemTra(!CoTatCaGiaTri(chiTietSheet, "Khách B"), "Chi tiết không được lấy hóa đơn khách khác.");
 
         KiemTraFileMoLaiDuoc(wb, "hd_146");
@@ -183,7 +217,7 @@ internal static class Issue146Verifier
         KiemTra(wbChiTiet.Worksheets.Count == 1 && wbChiTiet.Worksheet("Chi tiết hóa đơn") is not null,
             "ChiTiet chỉ được có 1 sheet.");
         var dongKhongGhiChu = TimDongTieuDe(wbChiTiet.Worksheet("Chi tiết hóa đơn")!, "Thời gian");
-        KiemTra(wbChiTiet.Worksheet("Chi tiết hóa đơn")!.Cell(dongKhongGhiChu, 13).GetString() == "",
+        KiemTra(wbChiTiet.Worksheet("Chi tiết hóa đơn")!.Cell(dongKhongGhiChu, 15).GetString() == "",
             "Khi tắt ghi chú thì không được ghi cột ghi chú.");
         Console.WriteLine("PASSED");
     }
@@ -194,14 +228,15 @@ internal static class Issue146Verifier
         var tongQuan = new List<PhieuNhapTongQuanXuatDong>
         {
             new() { Id = 21, MaPhieuNhap = "PN001", NgayNhapHang = new DateTime(2026, 11, 4, 8, 0, 0),
-                MaNhaCungCap = "NCC01", TenNhaCungCap = "NCC A", NguoiTao = "Thủ kho", TongThanhToan = 900000m,
-                TrangThaiPhieuNhap = "Hoàn thành" }
+                MaNhaCungCap = "NCC01", TenNhaCungCap = "NCC A", NguoiTao = "Thủ kho", TongTienHang = 880000m,
+                ChiPhiKhac = 20000m, TongThanhToan = 900000m, TrangThaiPhieuNhap = "Hoàn thành" }
         };
         var chiTiet = new List<PhieuNhapChiTietXuatDong>
         {
             new() { PhieuNhapId = 21, MaPhieuNhap = "PN001", NgayNhapHang = tongQuan[0].NgayNhapHang,
                 MaHang = "SP10", TenHang = "Phân bón A", DonViTinhNhap = "bao", SoLuongNhap = 10m,
-                DonGiaNhap = 80000m, ThanhTien = 800000m },
+                DonGiaNhap = 80000m, ThanhTien = 800000m, TenNhaCungCap = "NCC A",
+                NguoiNhap = "Thủ kho", GhiChu = "Nhập buổi sáng" },
             new() { PhieuNhapId = 21, MaPhieuNhap = "PN001", NgayNhapHang = tongQuan[0].NgayNhapHang,
                 MaHang = "SP11", TenHang = "Phân bón B", DonViTinhNhap = "bao", SoLuongNhap = 2m,
                 DonGiaNhap = 50000m, ThanhTien = 100000m }
@@ -213,13 +248,21 @@ internal static class Issue146Verifier
         KiemTra(wb.Worksheets.Count == 2, "Phiếu nhập đầy đủ phải có 2 sheet.");
         var donGian = wb.Worksheet("Phiếu nhập")!;
         var dong = TimDongTieuDe(donGian, "Mã phiếu nhập");
-        KiemTra(donGian.Cell(dong, 4).GetString() == "Nhà cung cấp" && CoTatCaGiaTri(donGian, "PN001", "NCC A"),
+        KiemTra(donGian.Cell(dong, 3).GetString() == "Nhà cung cấp"
+                && donGian.Cell(dong, 5).GetString() == "Tổng tiền hàng"
+                && donGian.Cell(dong, 6).GetString() == "Chi phí khác"
+                && donGian.Cell(dong, 7).GetString() == "Tổng thanh toán"
+                && CoTatCaGiaTri(donGian, "PN001", "NCC A", "Thủ kho"),
             "File phiếu nhập đơn giản sai.");
+        KiemTra(donGian.Cell(dong + 2, 5).GetDouble() == 880000d
+                && donGian.Cell(dong + 2, 6).GetDouble() == 20000d
+                && donGian.Cell(dong + 2, 7).GetDouble() == 900000d,
+            "Tổng tiền hàng / chi phí khác / tổng thanh toán sai.");
         KiemTra(!CoTatCaGiaTri(donGian, "NCC B"), "Không được xuất phiếu của NCC khác.");
 
         var chiTietSheet = wb.Worksheet("Chi tiết hàng nhập")!;
-        KiemTra(CoTatCaGiaTri(chiTietSheet, "SP10", "SP11", "Phân bón A", "Phân bón B"),
-            "Phải xuất đủ các dòng sản phẩm của phiếu nhập.");
+        KiemTra(CoTatCaGiaTri(chiTietSheet, "SP10", "SP11", "Phân bón A", "Phân bón B", "Nhập buổi sáng"),
+            "Phải xuất đủ các dòng sản phẩm của phiếu nhập, kèm người nhập và ghi chú.");
         KiemTraFileMoLaiDuoc(wb, "pn_146");
         Console.WriteLine("PASSED");
     }
@@ -262,8 +305,11 @@ internal static class Issue146Verifier
         KiemTra(noiDung.Contains("CÔNG NỢ CHI TIẾT KHÁCH HÀNG") && noiDung.Contains("Khách C")
                 && noiDung.Contains("KH0003"), "Tiêu đề và thông tin đối tượng sai.");
         KiemTra(noiDung.Contains("Nợ đầu kỳ") && noiDung.Contains("Phát sinh tăng")
-                && noiDung.Contains("Phát sinh giảm") && noiDung.Contains("Nợ cuối kỳ")
-                && noiDung.Contains("Số dư trả trước"), "Thiếu phần tổng quan công nợ.");
+                && noiDung.Contains("Phát sinh giảm") && noiDung.Contains("Tổng tiền đã thanh toán")
+                && noiDung.Contains("Dư nợ cuối kỳ") && noiDung.Contains("Số dư trả trước"),
+            "Thiếu phần tổng quan công nợ.");
+        KiemTra(tongHop.TongThanhToan == 1200000m && tongHop.DieuChinh == 0m,
+            "Tổng thanh toán / điều chỉnh công nợ sai.");
         var dongBang = TimDongTieuDe(chiTiet, "Diễn giải");
         KiemTra(chiTiet.Cell(dongBang, 9).GetString() == "Giá bán/trả"
                 && chiTiet.Cell(dongBang, 10).GetString() == "Thành tiền"
@@ -275,19 +321,43 @@ internal static class Issue146Verifier
 
         var tomTat = wb.Worksheet("Công nợ")!;
         var dongTomTat = TimDongTieuDe(tomTat, "Mã phiếu");
-        KiemTra(tomTat.Cell(dongTomTat, 4).GetString() == "Giá trị"
-                && tomTat.Cell(dongTomTat, 5).GetString() == "Dư nợ khách hàng", "Cột công nợ tóm tắt sai.");
-        KiemTra(tomTat.Cell(dongTomTat + 3, 5).GetDouble() == (double)tongHop.NoCuoiKy,
-            "Dư nợ trong file tóm tắt phải khớp snapshot cuối kỳ.");
+        KiemTra(tomTat.Cell(dongTomTat, 4).GetString() == "Giá trị giao dịch"
+                && tomTat.Cell(dongTomTat, 5).GetString() == "Tiền khách đã thanh toán"
+                && tomTat.Cell(dongTomTat, 6).GetString() == "Tiền dùng từ số dư trả trước"
+                && tomTat.Cell(dongTomTat, 7).GetString() == "Dư nợ khách hàng sau giao dịch"
+                && tomTat.Cell(dongTomTat, 8).GetString() == "Số dư trả trước sau giao dịch"
+                && tomTat.Cell(dongTomTat, 9).GetString() == "Ghi chú", "Cột lịch sử giao dịch công nợ sai.");
+        KiemTra(tomTat.Cell(dongTomTat + 2, 5).GetDouble() == 1200000d,
+            "Tiền thanh toán phải lấy theo từng giao dịch.");
+        KiemTra(tomTat.Cell(dongTomTat + 3, 7).GetDouble() == (double)tongHop.NoCuoiKy,
+            "Dư nợ lũy kế phải khớp snapshot của từng thời điểm, không lấy số dư hiện tại.");
         KiemTraFileMoLaiDuoc(wb, "congno_146");
+
+        var yeuCauItCot = YeuCau(3, LoaiBaoCaoXuat.DayDu, true);
+        yeuCauItCot.HienThiDienGiai = false;
+        yeuCauItCot.HienThiDonViTinh = false;
+        yeuCauItCot.HienThiSoLuong = false;
+        yeuCauItCot.HienThiDonGia = false;
+        yeuCauItCot.HienThiGiamGia = false;
+        yeuCauItCot.HienThiVat = false;
+        yeuCauItCot.HienThiGiaBanTra = false;
+        yeuCauItCot.HienThiThanhTien = false;
+        using var wbItCot = BaoCaoDoiTuongExcel.TaoCongNoExcel(snapshot, yeuCauItCot, doiTuong);
+        var chiTietItCot = wbItCot.Worksheet("Công nợ chi tiết")!;
+        var dongItCot = TimDongTieuDe(chiTietItCot, "Thời gian");
+        KiemTra(chiTietItCot.Cell(dongItCot, 3).GetString() == "Ghi chú"
+                && chiTietItCot.Cell(dongItCot, 4).GetString() == "",
+            "Checkbox tắt cột chi tiết không có tác dụng.");
 
         var ncc = new ThongTinDoiTuongXuat { Id = 4, Ma = "NCC09", Ten = "NCC B", LaKhachHang = false };
         using var wbNcc = BaoCaoDoiTuongExcel.TaoCongNoExcel(
             snapshot, YeuCau(4, LoaiBaoCaoXuat.DayDu, false), ncc);
-        KiemTra(NoiDungSheet(wbNcc.Worksheet("Công nợ chi tiết")!).Contains("CÔNG NỢ CHI TIẾT NHÀ CUNG CẤP"),
-            "Tiêu đề công nợ NCC sai.");
-        KiemTra(wbNcc.Worksheet("Công nợ")!.Cell(TimDongTieuDe(wbNcc.Worksheet("Công nợ")!, "Mã phiếu"), 5)
-            .GetString() == "Dư nợ nhà cung cấp", "Tên cột dư nợ NCC sai.");
+        var noiDungNcc = NoiDungSheet(wbNcc.Worksheet("Công nợ chi tiết")!);
+        KiemTra(noiDungNcc.Contains("CÔNG NỢ CHI TIẾT NHÀ CUNG CẤP")
+                && noiDungNcc.Contains("Tổng giá trị hàng nhập") && noiDungNcc.Contains("Các khoản điều chỉnh"),
+            "Tiêu đề/tổng quan công nợ NCC sai.");
+        KiemTra(wbNcc.Worksheet("Công nợ")!.Cell(TimDongTieuDe(wbNcc.Worksheet("Công nợ")!, "Mã phiếu"), 7)
+            .GetString() == "Dư nợ nhà cung cấp sau giao dịch", "Tên cột dư nợ NCC sai.");
         Console.WriteLine("PASSED");
     }
 

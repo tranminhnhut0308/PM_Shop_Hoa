@@ -95,8 +95,11 @@
                 <Button Classes="preset" Content="30 ngày qua" Command="{Binding Chon30NgayQuaCommand}" Margin="0,0,6,6" />
                 <Button Classes="preset" Content="Tháng này" Command="{Binding ChonThangNayCommand}" Margin="0,0,6,6" />
                 <Button Classes="preset" Content="Tháng trước" Command="{Binding ChonThangTruocCommand}" Margin="0,0,6,6" />
+                <Button Classes="preset" Content="Tháng này (âm lịch)" Command="{Binding ChonThangNayAmLichCommand}" Margin="0,0,6,6" />
+                <Button Classes="preset" Content="Tháng trước (âm lịch)" Command="{Binding ChonThangTruocAmLichCommand}" Margin="0,0,6,6" />
                 <Button Classes="preset" Content="Quý này" Command="{Binding ChonQuyNayCommand}" Margin="0,0,6,6" />
                 <Button Classes="preset" Content="Năm nay" Command="{Binding ChonNamNayCommand}" Margin="0,0,6,6" />
+                <Button Classes="preset" Content="Năm nay (âm lịch)" Command="{Binding ChonNamNayAmLichCommand}" Margin="0,0,6,6" />
                 <Button Classes="preset" Content="Toàn thời gian" Command="{Binding ChonToanThoiGianCommand}" Margin="0,0,6,6" />
                 <Button Classes="preset" Content="Lựa chọn khác" Command="{Binding ChonTuChonCommand}" Margin="0,0,6,6" />
               </WrapPanel>
@@ -128,7 +131,19 @@
                            Content="{Binding TieuDeTongQuan}" />
               <RadioButton GroupName="NoiDungXuat" IsChecked="{Binding IsChiTiet}"
                            Content="{Binding TieuDeChiTiet}" />
-              <CheckBox IsChecked="{Binding BaoGomGhiChu}" Content="Bao gồm ghi chú" />
+              <CheckBox IsChecked="{Binding BaoGomGhiChu}" Content="Ghi chú" />
+              <TextBlock Text="Cột chi tiết (áp dụng cho bảng chi tiết):" FontSize="11"
+                         Foreground="#6B7280" Margin="0,4,0,0" />
+              <WrapPanel Orientation="Horizontal" Margin="14,0,0,0">
+                <CheckBox IsChecked="{Binding HienThiDienGiai}" Content="Diễn giải sản phẩm/dịch vụ" Margin="0,0,12,4" />
+                <CheckBox IsChecked="{Binding HienThiDonViTinh}" Content="ĐVT" Margin="0,0,12,4" />
+                <CheckBox IsChecked="{Binding HienThiSoLuong}" Content="Số lượng" Margin="0,0,12,4" />
+                <CheckBox IsChecked="{Binding HienThiDonGia}" Content="Đơn giá" Margin="0,0,12,4" />
+                <CheckBox IsChecked="{Binding HienThiGiamGia}" Content="Giảm giá" Margin="0,0,12,4" />
+                <CheckBox IsChecked="{Binding HienThiVat}" Content="VAT" Margin="0,0,12,4" />
+                <CheckBox IsChecked="{Binding HienThiGiaBanTra}" Content="Giá bán/trả" Margin="0,0,12,4" />
+                <CheckBox IsChecked="{Binding HienThiThanhTien}" Content="Thành tiền" Margin="0,0,12,4" />
+              </WrapPanel>
             </StackPanel>
           </Border>
 

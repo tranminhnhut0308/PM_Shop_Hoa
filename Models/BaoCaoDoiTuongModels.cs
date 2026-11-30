@@ -23,6 +23,16 @@ public sealed class YeuCauXuatDoiTuong
     public DateTime DenNgay { get; set; }
     public bool BaoGomGhiChu { get; set; } = true;
     public string MoTaKhoangThoiGian { get; set; } = "";
+
+    /// <summary>Các cột chi tiết có thể bật/tắt trong cửa sổ thiết lập xuất file.</summary>
+    public bool HienThiDienGiai { get; set; } = true;
+    public bool HienThiDonViTinh { get; set; } = true;
+    public bool HienThiSoLuong { get; set; } = true;
+    public bool HienThiDonGia { get; set; } = true;
+    public bool HienThiGiamGia { get; set; } = true;
+    public bool HienThiVat { get; set; } = true;
+    public bool HienThiGiaBanTra { get; set; } = true;
+    public bool HienThiThanhTien { get; set; } = true;
 }
 
 /// <summary>Thông tin đối tượng (khách hàng / nhà cung cấp) được ghi vào đầu file công nợ.</summary>
@@ -44,6 +54,8 @@ public sealed class TongHopCongNoKy
     public decimal NoDauKy { get; set; }
     public decimal PhatSinhTang { get; set; }
     public decimal PhatSinhGiam { get; set; }
+    public decimal TongThanhToan { get; set; }
+    public decimal DieuChinh { get; set; }
     public decimal NoCuoiKy { get; set; }
     public decimal SoDuTraTruoc { get; set; }
     public int SoGiaoDich { get; set; }
@@ -64,14 +76,18 @@ public sealed class TongHopCongNoKy
         var dau = danhSach.FirstOrDefault();
         var cuoi = danhSach.LastOrDefault();
         var tang = danhSach.Sum(x => x.TongTienHoaDon);
+        var daThanhToan = danhSach.Where(x => !x.LaHoaDon).Sum(x => x.SoTienThanhToan);
         var noDauKy = dau?.CongNoTruoc ?? 0m;
         var noCuoiKy = cuoi?.CongNoSau ?? 0m;
+        var giam = noDauKy + tang - noCuoiKy;
 
         return new TongHopCongNoKy
         {
             NoDauKy = noDauKy,
             PhatSinhTang = tang,
-            PhatSinhGiam = noDauKy + tang - noCuoiKy,
+            PhatSinhGiam = giam,
+            TongThanhToan = daThanhToan,
+            DieuChinh = giam - daThanhToan,
             NoCuoiKy = noCuoiKy,
             SoDuTraTruoc = cuoi?.SoDuTraTruocSau ?? 0m,
             SoGiaoDich = danhSach.Count

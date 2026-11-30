@@ -1,12 +1,13 @@
 using System;
+using System.Linq;
 using ShopHoa.Models;
 
 namespace ShopHoa.Services;
 
 /// <summary>
 /// Tiện ích chung cho xuất báo cáo theo từng đối tượng (Issue #146).
-/// Đảm bảo yêu cầu gửi xuống DatabaseService LUÔN dùng phạm vi lọc theo đối tượng,
-/// vì các truy vấn EXPORT chỉ áp điều kiện id khi PhamViLoc = TheoBoLocHienTai.
+/// Cờ XuatTheoDoiTuong bắt buộc DatabaseService phải có Id hợp lệ và chỉ lấy
+/// chứng từ của đúng đối tượng đang chọn; không bao giờ rơi về truy vấn xuất tất cả.
 /// </summary>
 public static class BaoCaoDoiTuongExportHelper
 {
@@ -16,8 +17,8 @@ public static class BaoCaoDoiTuongExportHelper
             LoaiBaoCao = yeuCau.LoaiBaoCao,
             TuNgay = yeuCau.TuNgay.Date,
             DenNgay = yeuCau.DenNgay.Date,
-            // Bắt buộc để DatabaseService áp điều kiện khach_hang_id / nha_cung_cap_id.
             PhamViLoc = PhamViLocXuat.TheoBoLocHienTai,
+            XuatTheoDoiTuong = true,
             MoTaKhoangThoiGian = yeuCau.MoTaKhoangThoiGian,
             MoTaBoLoc = "Chỉ dữ liệu của đối tượng đang chọn"
         };
@@ -26,6 +27,36 @@ public static class BaoCaoDoiTuongExportHelper
     {
         var dt = thoiGian ?? DateTime.Now;
         return $"{loai}_ID{doiTuongId}_{dt:yyyyMMdd_HHmmss}.xlsx";
+    }
+
+    /// <summary>
+    /// Tên file dễ hiểu: loại báo cáo _ tên đối tượng _ khoảng thời gian _ thời điểm xuất.
+    /// </summary>
+    public static string TaoTenFile(
+        string loai, string tenDoiTuong, DateTime tuNgay, DateTime denNgay, DateTime? thoiGian = null)
+    {
+        var ten = ChuanHoaTenFile(tenDoiTuong);
+        var khoang = tuNgay.Date == denNgay.Date
+            ? tuNgay.ToString("yyyyMMdd")
+            : $"{tuNgay:yyyyMMdd}-{denNgay:yyyyMMdd}";
+        var dt = thoiGian ?? DateTime.Now;
+        return $"{loai}_{ten}_{khoang}_{dt:yyyyMMdd_HHmmss}.xlsx";
+    }
+
+    private static string ChuanHoaTenFile(string? ten)
+    {
+        if (string.IsNullOrWhiteSpace(ten))
+            return "DoiTuong";
+
+        var kyTuHopLe = new string(ten
+            .Where(c => !char.IsControl(c) && !System.IO.Path.GetInvalidFileNameChars().Contains(c))
+            .Select(c => char.IsWhiteSpace(c) ? '_' : c)
+            .ToArray())
+            .Trim('_');
+
+        if (kyTuHopLe.Length > 60)
+            kyTuHopLe = kyTuHopLe[..60].TrimEnd('_');
+        return string.IsNullOrWhiteSpace(kyTuHopLe) ? "DoiTuong" : kyTuHopLe;
     }
 
     public static string MoTaKhoangThoiGian(DateTime tuNgay, DateTime denNgay)
