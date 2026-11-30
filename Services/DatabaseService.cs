@@ -6707,6 +6707,9 @@ public sealed partial class DatabaseService
             await transaction.CommitAsync();
             daCommit = true;
 
+            if (khachHangId > 0)
+                await RecalculateDebtSnapshotsAsync(true, (uint)khachHangId, now);
+
             // ============================================================
             // 7. ĐỌC LẠI HÓA ĐƠN ĐÃ LƯU ĐỂ HIỂN THỊ
             //    Lấy dữ liệu thật trong database thay vì dựng lại từ RAM, nhờ
@@ -7387,6 +7390,8 @@ public sealed partial class DatabaseService
             await transaction.CommitAsync();
             daCommit = true;
 
+            await RecalculateDebtSnapshotsAsync(true, khachHangId, now);
+
             return new ThuNoKhachHangKetQua
             {
                 KhachHangId = khachHangId,
@@ -8052,6 +8057,9 @@ public sealed partial class DatabaseService
             await transaction.CommitAsync();
             daCommit = true;
 
+            if (phieu.NhaCungCapId is uint nccThanhToanId && nccThanhToanId > 0)
+                await RecalculateDebtSnapshotsAsync(false, nccThanhToanId, DateTime.Now);
+
             return new ThanhToanPhieuNhapKetQua
             {
                 PhieuNhapId = phieu.Id,
@@ -8420,6 +8428,8 @@ public sealed partial class DatabaseService
 
                     await transaction.CommitAsync();
                     daCommit = true;
+
+                    await RecalculateDebtSnapshotsAsync(false, nhaCungCapId, now);
 
                     return new ThanhToanCongNoNhaCungCapKetQua
                     {
@@ -11647,6 +11657,8 @@ public sealed partial class DatabaseService
                     xoaLichSuCu: false);
             }
             await transaction.CommitAsync();
+            if (phieu.NhaCungCapId is uint nccSnapshotId && nccSnapshotId > 0)
+                await RecalculateDebtSnapshotsAsync(false, nccSnapshotId, DateTime.Now);
             progress?.Report($"Đã commit phiếu nhập {code}.");
             return true;
         }

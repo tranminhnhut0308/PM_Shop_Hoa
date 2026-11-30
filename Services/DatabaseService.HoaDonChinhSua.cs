@@ -116,6 +116,9 @@ public sealed partial class DatabaseService
             await transaction.CommitAsync();
             daCommit = true;
 
+            if (state.Header.KhachHangId is uint khachHangSuaId && khachHangSuaId > 0)
+                await RecalculateDebtSnapshotsAsync(true, khachHangSuaId);
+
             return await GetHoaDonBanHangTheoMaAsync(state.Header.MaHoaDon)
                 ?? throw new InvalidOperationException(
                     $"Đã cập nhật hóa đơn {state.Header.MaHoaDon} nhưng không tải lại được dữ liệu.");

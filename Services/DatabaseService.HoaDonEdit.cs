@@ -1120,6 +1120,9 @@ public sealed partial class DatabaseService
                 await transaction.CommitAsync();
                 daCommit = true;
 
+                if (header.KhachHangId is uint khachHangHuyId && khachHangHuyId > 0)
+                    await RecalculateDebtSnapshotsAsync(true, khachHangHuyId);
+
                 var receiptDaHuy = await GetHoaDonBanHangTheoMaAsync(header.MaHoaDon);
 
                 return new HuyHoaDonResult

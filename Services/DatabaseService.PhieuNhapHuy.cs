@@ -796,6 +796,8 @@ public sealed partial class DatabaseService
                 transaction: transaction);
 
             await transaction.CommitAsync();
+            if (phieu.NhaCungCapId is uint nhaCungCapHuyId && nhaCungCapHuyId > 0)
+                await RecalculateDebtSnapshotsAsync(false, nhaCungCapHuyId);
         }
         catch (Exception ex)
         {
@@ -1301,6 +1303,8 @@ public sealed partial class DatabaseService
                 transaction: transaction);
 
             await transaction.CommitAsync();
+            if (phieu.NhaCungCapId is uint nhaCungCapKhoiPhucId && nhaCungCapKhoiPhucId > 0)
+                await RecalculateDebtSnapshotsAsync(false, nhaCungCapKhoiPhucId);
         }
         catch
         {

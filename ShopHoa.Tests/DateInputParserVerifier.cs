@@ -25,6 +25,9 @@ internal static class DateInputParserVerifier
             return 1;
         }
 
+        if (!DebtSnapshotVerifier.Run())
+            return 1;
+
         Console.WriteLine("Các ca nhập ngày/giờ dùng chung (dd/MM/yyyy HH:mm, năm nhuận, giờ hợp lệ) đều đạt.");
         return 0;
     }

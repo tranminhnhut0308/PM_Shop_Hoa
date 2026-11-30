@@ -920,6 +920,8 @@ public sealed partial class DatabaseService
                 transaction: transaction);
 
             await transaction.CommitAsync();
+            if (oldPhieu.NhaCungCapId is uint nhaCungCapSuaId && nhaCungCapSuaId > 0)
+                await RecalculateDebtSnapshotsAsync(false, nhaCungCapSuaId);
 
             foreach (var tempFile in attachmentCleanup.TempFilesToDeleteOnCommit)
                 ChungTuStorageService.XoaFileTamNeuCo(tempFile);

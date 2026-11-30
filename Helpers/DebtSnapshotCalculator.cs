@@ -1,0 +1,118 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using ShopHoa.Models;
+
+namespace ShopHoa.Helpers;
+
+public static class DebtSnapshotCalculator
+{
+    public static KetQuaTinhSnapshotCongNo TinhLai(
+        IEnumerable<GiaoDichCongNo> giaoDichs,
+        DateTime? tuThoiDiem = null)
+    {
+        var danhSach = (giaoDichs ?? Enumerable.Empty<GiaoDichCongNo>())
+            .OrderBy(x => x.ThoiGian)
+            .ThenBy(x => XepLoai(x.Loai))
+            .ThenBy(x => x.MaChungTu, StringComparer.Ordinal)
+            .ThenBy(x => x.Id)
+            .ToList();
+
+        decimal congNo = 0m;
+        decimal traTruoc = 0m;
+        var tatCa = new List<SnapshotCongNo>(danhSach.Count);
+        var canCapNhat = new List<SnapshotCongNo>();
+
+        foreach (var giaoDich in danhSach)
+        {
+            var congNoTruoc = congNo;
+            var tienThanhToan = Math.Max(0m, giaoDich.SoTienThanhToan);
+            decimal tienTraTruocSuDung = 0m;
+            string nguonTien;
+
+            if (giaoDich.LaHoaDon)
+            {
+                var tongTien = Math.Max(0m, giaoDich.TongTienHoaDon);
+                if (traTruoc > 0m && tongTien > tienThanhToan)
+                    tienTraTruocSuDung = Math.Min(traTruoc, tongTien - tienThanhToan);
+
+                traTruoc -= tienTraTruocSuDung;
+                congNo = congNoTruoc + tongTien - tienThanhToan - tienTraTruocSuDung;
+
+                nguonTien = tienTraTruocSuDung > 0m
+                    ? "SO_DU_TRA_TRUOC"
+                    : tienThanhToan > 0m ? NguonTienTheoLoai(giaoDich.Loai) : string.Empty;
+            }
+            else
+            {
+                congNo = congNoTruoc - tienThanhToan;
+                nguonTien = tienThanhToan > 0m ? NguonTienTheoLoai(giaoDich.Loai) : string.Empty;
+            }
+
+            if (congNo < 0m)
+            {
+                traTruoc += -congNo;
+                congNo = 0m;
+            }
+
+            var snapshot = new SnapshotCongNo
+            {
+                MaChungTu = giaoDich.MaChungTu,
+                Loai = giaoDich.Loai,
+                ThoiGian = giaoDich.ThoiGian,
+                TongTienHoaDon = giaoDich.LaHoaDon ? Math.Max(0m, giaoDich.TongTienHoaDon) : 0m,
+                SoTienThanhToan = tienThanhToan,
+                NguonTienThanhToan = nguonTien,
+                CongNoTruoc = congNoTruoc,
+                CongNoSau = congNo,
+                SoDuTraTruocSau = traTruoc
+            };
+
+            tatCa.Add(snapshot);
+            if (!tuThoiDiem.HasValue || giaoDich.ThoiGian >= tuThoiDiem.Value)
+                canCapNhat.Add(snapshot);
+        }
+
+        return new KetQuaTinhSnapshotCongNo
+        {
+            TatCaSnapshot = tatCa,
+            SnapshotCanCapNhat = canCapNhat,
+            CongNoCuoi = congNo,
+            SoDuTraTruocCuoi = traTruoc
+        };
+    }
+
+    public static TongHopSnapshotCongNo TongHop(IEnumerable<SnapshotCongNo> snapshots)
+    {
+        var danhSach = (snapshots ?? Enumerable.Empty<SnapshotCongNo>()).ToList();
+        var cuoi = danhSach
+            .OrderBy(x => x.ThoiGian)
+            .ThenBy(x => x.MaChungTu, StringComparer.Ordinal)
+            .LastOrDefault();
+
+        return new TongHopSnapshotCongNo
+        {
+            TongSoGiaoDich = danhSach.Count,
+            TongTienDaMua = danhSach.Where(x => x.LaHoaDon).Sum(x => x.TongTienHoaDon),
+            TongTienDaThanhToan = danhSach.Sum(x => x.SoTienThanhToan),
+            CongNoHienTai = cuoi?.CongNoSau ?? 0m,
+            SoDuTraTruoc = cuoi?.SoDuTraTruocSau ?? 0m
+        };
+    }
+
+    private static int XepLoai(LoaiGiaoDichCongNo loai) => loai switch
+    {
+        LoaiGiaoDichCongNo.BanHang => 0,
+        LoaiGiaoDichCongNo.NhapHang => 0,
+        LoaiGiaoDichCongNo.ThuNo => 1,
+        LoaiGiaoDichCongNo.ThanhToan => 1,
+        _ => 2
+    };
+
+    private static string NguonTienTheoLoai(LoaiGiaoDichCongNo loai) => loai switch
+    {
+        LoaiGiaoDichCongNo.BanHang or LoaiGiaoDichCongNo.ThuNo => "KHACH_HANG",
+        LoaiGiaoDichCongNo.NhapHang or LoaiGiaoDichCongNo.ThanhToan => "NHA_CUNG_CAP",
+        _ => string.Empty
+    };
+}

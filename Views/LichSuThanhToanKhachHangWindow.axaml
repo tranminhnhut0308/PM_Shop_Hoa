@@ -119,7 +119,7 @@
             </Grid>
 
             <!-- TÌM KIẾM -->
-            <Grid Grid.Row="3" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+            <Grid Grid.Row="3" ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="8">
                 <TextBlock Text="⌕" FontSize="22" Foreground="#087F6E"
                     VerticalAlignment="Center" />
                 <TextBox x:Name="TimKiemBox" Grid.Column="1"
@@ -134,61 +134,96 @@
                 <Button Grid.Column="3" Content="Đặt lại" Padding="14,8"
                     Background="#FFFFFF" Foreground="#52645E" BorderBrush="#D8E5E0"
                     BorderThickness="1" CornerRadius="8" Click="OnLamMoiClick" />
+                <CheckBox x:Name="ChkSnapshotMode" Grid.Column="4" IsChecked="True"
+                    Content="Lịch sử công nợ (đầy đủ)" FontSize="12" Foreground="#31534B"
+                    Checked="OnSnapshotModeChanged" Unchecked="OnSnapshotModeChanged" />
             </Grid>
 
-            <!-- THỐNG KÊ -->
-            <Grid Grid.Row="4" ColumnDefinitions="*,*,*,*,*" ColumnSpacing="12">
+            <!-- THỐNG KÊ THEO SNAPSHOT -->
+            <Grid Grid.Row="4" ColumnDefinitions="*,*,*,*,Auto" ColumnSpacing="12">
                 <Border Background="#F0F9F6" BorderBrush="#D8EDE6" BorderThickness="1"
                     CornerRadius="10" Padding="14,12">
                     <StackPanel>
-                        <TextBlock Text="TỔNG SỐ GIAO DỊCH" FontSize="11"
+                        <TextBlock Text="TỔNG TIỀN ĐÃ MUA" FontSize="11"
                             FontWeight="SemiBold" Foreground="#61736E" />
-                        <TextBlock x:Name="TxtTongGiaoDich" Margin="0,5,0,0"
-                            FontSize="20" FontWeight="Bold" Foreground="#163F38" />
+                        <TextBlock x:Name="TxtTongMua" Margin="0,5,0,0"
+                            FontSize="18" FontWeight="Bold" Foreground="#163F38" />
                     </StackPanel>
                 </Border>
                 <Border Grid.Column="1" Background="#F4F7FB" BorderBrush="#E1E8F0"
                     BorderThickness="1" CornerRadius="10" Padding="14,12">
                     <StackPanel>
-                        <TextBlock Text="TỔNG ĐÃ THANH TOÁN" FontSize="11"
+                        <TextBlock Text="TỔNG TIỀN ĐÃ THANH TOÁN" FontSize="11"
                             FontWeight="SemiBold" Foreground="#61736E" />
-                        <TextBlock x:Name="TxtTongTien" Margin="0,5,0,0"
+                        <TextBlock x:Name="TxtDaThanhToan" Margin="0,5,0,0"
                             FontSize="18" FontWeight="Bold" Foreground="#087F6E" />
                     </StackPanel>
                 </Border>
-                <Border Grid.Column="2" Background="#F4F7FB" BorderBrush="#E1E8F0"
+                <Border Grid.Column="2" Background="#FEF3F2" BorderBrush="#FECDCA"
                     BorderThickness="1" CornerRadius="10" Padding="14,12">
                     <StackPanel>
-                        <TextBlock Text="CÔNG NỢ TRƯỚC TT" FontSize="11"
+                        <TextBlock Text="TỔNG CÒN NỢ HIỆN TẠI" FontSize="11"
                             FontWeight="SemiBold" Foreground="#61736E" />
-                        <TextBlock x:Name="TxtCongNoTruoc" Margin="0,5,0,0"
-                            FontSize="18" FontWeight="Bold" Foreground="#31534B" />
+                        <TextBlock x:Name="TxtConNoHienTai" Margin="0,5,0,0"
+                            FontSize="18" FontWeight="Bold" Foreground="#B42318" />
                     </StackPanel>
                 </Border>
                 <Border Grid.Column="3" Background="#FFFBEB" BorderBrush="#F5E9C8"
                     BorderThickness="1" CornerRadius="10" Padding="14,12">
                     <StackPanel>
-                        <TextBlock Text="CÔNG NỢ SAU TT" FontSize="11"
+                        <TextBlock Text="SỐ DƯ TRẢ TRƯỚC" FontSize="11"
                             FontWeight="SemiBold" Foreground="#61736E" />
-                        <TextBlock x:Name="TxtCongNoSau" Margin="0,5,0,0"
+                        <TextBlock x:Name="TxtSoDuTraTruoc" Margin="0,5,0,0"
                             FontSize="18" FontWeight="Bold" Foreground="#8A5A00" />
                     </StackPanel>
                 </Border>
-                <Border Grid.Column="4" Background="#FEF3F2" BorderBrush="#FECDCA"
-                    BorderThickness="1" CornerRadius="10" Padding="14,12">
-                    <StackPanel>
-                        <TextBlock Text="CÔNG NỢ HIỆN TẠI" FontSize="11"
-                            FontWeight="SemiBold" Foreground="#61736E" />
-                        <TextBlock x:Name="TxtCongNoHienTai" Margin="0,5,0,0"
-                            FontSize="18" FontWeight="Bold" Foreground="#B42318" />
-                    </StackPanel>
-                </Border>
+                <StackPanel Grid.Column="4" VerticalAlignment="Center" MinWidth="110">
+                    <TextBlock Text="SỐ GIAO DỊCH" FontSize="11"
+                        FontWeight="SemiBold" Foreground="#61736E" />
+                    <TextBlock x:Name="TxtTongGiaoDich" Margin="0,5,0,0"
+                        FontSize="18" FontWeight="Bold" Foreground="#31534B" />
+                </StackPanel>
             </Grid>
 
             <!-- DANH SÁCH LỊCH SỬ -->
             <Grid Grid.Row="5">
+            <DataGrid x:Name="SnapshotGrid"
+                AutoGenerateColumns="False"
+                IsReadOnly="True"
+                CanUserReorderColumns="True"
+                CanUserResizeColumns="True"
+                GridLinesVisibility="Horizontal"
+                BorderBrush="#E2ECE8"
+                BorderThickness="1"
+                SelectionMode="Single"
+                HorizontalScrollBarVisibility="Auto"
+                VerticalScrollBarVisibility="Auto"
+                IsVisible="True"
+                DoubleTapped="OnSnapshotGridDoubleTapped">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Mã hóa đơn / phiếu thu" Binding="{Binding MaChungTu}" Width="160" />
+                    <DataGridTextColumn Header="Thời gian" Binding="{Binding ThoiGianHienThi}" Width="145" />
+                    <DataGridTextColumn Header="Loại giao dịch" Binding="{Binding LoaiGiaoDichHienThi}" Width="115" />
+                    <DataGridTextColumn Header="Tổng tiền hóa đơn" Binding="{Binding TongTienHoaDonText}" Width="150" />
+                    <DataGridTextColumn Header="Số tiền thanh toán" Binding="{Binding SoTienThanhToanText}" Width="150" />
+                    <DataGridTextColumn Header="Nguồn tiền TT" Binding="{Binding NguonTienHienThi}" Width="140" />
+                    <DataGridTextColumn Header="Còn nợ tại thời điểm" Binding="{Binding CongNoSauText}" Width="160" />
+                    <DataGridTextColumn Header="Số dư trả trước" Binding="{Binding SoDuTraTruocSauText}" Width="150" />
+                    <DataGridTemplateColumn Header="Thao tác" Width="120">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Button Content="Xem chi tiết" FontSize="11" Padding="8,4"
+                                    Background="#F3F8F6" Foreground="#087F6E"
+                                    BorderThickness="0" CornerRadius="6"
+                                    Click="OnSnapshotDetailClick" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                </DataGrid.Columns>
+            </DataGrid>
             <DataGrid x:Name="LichSuGrid"
                 AutoGenerateColumns="False"
+                IsVisible="False"
                 IsReadOnly="True"
                 CanUserReorderColumns="True"
                 CanUserResizeColumns="True"

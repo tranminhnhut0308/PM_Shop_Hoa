@@ -459,6 +459,8 @@ public sealed partial class DatabaseService
                 await transaction.CommitAsync();
                 daCommit = true;
 
+                await RecalculateDebtSnapshotsAsync(false, record.NhaCungCapId, record.ThoiGian);
+
                 return new HuyThanhToanCongNoNhaCungCapKetQua
                 {
                     MaGiaoDich = record.MaGiaoDich,

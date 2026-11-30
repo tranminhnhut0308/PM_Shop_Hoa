@@ -21,6 +21,8 @@ public partial class LichSuThanhToanNhaCungCapWindow : Window
     private readonly string _supplierName;
     private IReadOnlyList<ThanhToanCongNoNhaCungCap> _visibleRecords = [];
     private ThanhToanCongNoLichSuThongKe _summary = new();
+    private IReadOnlyList<SnapshotCongNo> _snapshotRecords = [];
+    private TongHopSnapshotCongNo _snapshotSummary = new();
     private string _appliedKeyword = "";
     private int _totalCount;
     private int _currentPage = 1;
@@ -31,6 +33,8 @@ public partial class LichSuThanhToanNhaCungCapWindow : Window
     private int _loadVersion;
 
     public bool CoThayDoi { get; private set; }
+
+    private bool CheDoSnapshot => ChkSnapshotMode.IsChecked == true;
 
     public LichSuThanhToanNhaCungCapWindow()
         : this(new DatabaseService(), null, "", "Nhà cung cấp")
@@ -89,12 +93,51 @@ public partial class LichSuThanhToanNhaCungCapWindow : Window
                 return;
 
             DateTime? from = TuNgayPicker.SelectedDate?.Date;
-            DateTime? toExclusive = DenNgayPicker.SelectedDate?.Date.AddDays(1);
+            DateTime? den = DenNgayPicker.SelectedDate?.Date;
             var supplierId = (CboNhaCungCap.SelectedItem as NhaCungCapThanhToanLuaChon)?.Id;
+
+            if (CheDoSnapshot)
+            {
+                if (supplierId is not uint doiTacId || doiTacId == 0)
+                {
+                    _snapshotRecords = [];
+                    _totalCount = 0;
+                    SnapshotGrid.ItemsSource = _snapshotRecords;
+                    CapNhatThongKe();
+                    CapNhatPhanTrang();
+                    TxtTrangThai.Text = "Chọn một nhà cung cấp để xem lịch sử công nợ đầy đủ.";
+                    return;
+                }
+
+                await _database.RecalculateDebtSnapshotsAsync(false, doiTacId, null);
+                var recordsTask = _database.GetDebtSnapshotsAsync(
+                    false, doiTacId, from, den, _appliedKeyword, _currentPage, _pageSize);
+                var countTask = _database.CountDebtSnapshotsAsync(
+                    false, doiTacId, from, den, _appliedKeyword);
+                var summaryTask = _database.GetDebtSnapshotSummaryAsync(false, doiTacId);
+                await Task.WhenAll(recordsTask, countTask, summaryTask);
+
+                if (loadVersion != _loadVersion)
+                    return;
+
+                _snapshotRecords = await recordsTask;
+                _snapshotSummary = await summaryTask;
+                _totalCount = await countTask;
+                _currentPage = Math.Clamp(_currentPage, 1, TongSoTrang);
+                SnapshotGrid.ItemsSource = _snapshotRecords;
+                CapNhatThongKe();
+                CapNhatPhanTrang();
+                return;
+            }
+
             var (summary, records) = await TaiTrangAsync(
-                supplierId, from, toExclusive, _appliedKeyword, _currentPage, _pageSize);
-            if (loadVersion == _loadVersion)
-                HienThiTrang(summary, records);
+                supplierId, from, den?.AddDays(1), _appliedKeyword, _currentPage, _pageSize);
+            if (loadVersion != _loadVersion)
+                return;
+
+            if (supplierId is uint doiTacIdChet && doiTacIdChet > 0)
+                _snapshotSummary = await _database.GetDebtSnapshotSummaryAsync(false, doiTacIdChet);
+            HienThiTrang(summary, records);
         }
         catch (Exception ex)
         {
@@ -256,9 +299,12 @@ public partial class LichSuThanhToanNhaCungCapWindow : Window
     private void XoaDuLieuTrang()
     {
         _summary = new ThanhToanCongNoLichSuThongKe();
+        _snapshotSummary = new TongHopSnapshotCongNo();
         _totalCount = 0;
         _visibleRecords = [];
+        _snapshotRecords = [];
         LichSuGrid.ItemsSource = _visibleRecords;
+        SnapshotGrid.ItemsSource = _snapshotRecords;
         BtnDetail.IsEnabled = false;
         BtnHuy.IsEnabled = false;
         CapNhatThongKe();
@@ -267,18 +313,24 @@ public partial class LichSuThanhToanNhaCungCapWindow : Window
 
     private void CapNhatThongKe()
     {
-        TxtTongTien.Text = $"{_summary.TongTienDaThanhToan:N0} đ";
-        TxtTongGiaoDich.Text = $"{_summary.TongSoGiaoDich:N0}";
-        TxtCongNoTruoc.Text = $"{_summary.CongNoTruocThanhToan:N0} đ";
-        TxtCongNoSau.Text = $"{_summary.CongNoSauThanhToan:N0} đ";
-        TxtCongNoHienTai.Text = $"{_summary.CongNoHienTai:N0} đ";
+        var tongMua = _snapshotSummary.TongTienDaMua;
+        var daTra = _snapshotSummary.TongTienDaThanhToan;
+        var conNo = _snapshotSummary.CongNoHienTai;
+        var traTruoc = _snapshotSummary.SoDuTraTruoc;
+
+        TxtTongMua.Text = $"{tongMua:N0} đ";
+        TxtDaThanhToan.Text = $"{daTra:N0} đ";
+        TxtConNoHienTai.Text = $"{conNo:N0} đ";
+        TxtSoDuTraTruoc.Text = $"{traTruoc:N0} đ";
+        TxtTongGiaoDich.Text = $"{_totalCount:N0}";
+
         if (_initialSupplierId.HasValue)
         {
             var baseText = string.IsNullOrWhiteSpace(_supplierCode)
                 ? (string.IsNullOrWhiteSpace(_supplierName) ? "Nhà cung cấp" : _supplierName)
                 : (_supplierName.StartsWith(_supplierCode, StringComparison.OrdinalIgnoreCase) ? _supplierName : $"{_supplierCode} - {_supplierName}");
-            var traTruocStr = _summary.SoDuTraTruoc > 0 ? $" • Trả trước: {_summary.SoDuTraTruoc:N0} đ" : "";
-            TxtNhaCungCap.Text = $"{baseText} • Công nợ hiện tại: {_summary.CongNoHienTai:N0} đ{traTruocStr}";
+            var traTruocStr = traTruoc > 0 ? $" • Trả trước: {traTruoc:N0} đ" : "";
+            TxtNhaCungCap.Text = $"{baseText} • Công nợ hiện tại: {conNo:N0} đ{traTruocStr}";
         }
     }
 
@@ -287,8 +339,9 @@ public partial class LichSuThanhToanNhaCungCapWindow : Window
     private void CapNhatPhanTrang()
     {
         TxtPage.Text = $"Trang {_currentPage:N0} / {TongSoTrang:N0}";
+        var soDong = CheDoSnapshot ? _snapshotRecords.Count : _visibleRecords.Count;
         var first = _totalCount == 0 ? 0 : (_currentPage - 1) * _pageSize + 1;
-        var last = Math.Min((_currentPage - 1) * _pageSize + _visibleRecords.Count, _totalCount);
+        var last = Math.Min((_currentPage - 1) * _pageSize + soDong, _totalCount);
         TxtResultRange.Text = $"Hiển thị {first:N0}–{last:N0} / {_totalCount:N0} giao dịch";
     }
 
@@ -696,6 +749,64 @@ public partial class LichSuThanhToanNhaCungCapWindow : Window
         sheet.Columns(6, 8).Style.NumberFormat.Format = "#,##0";
         sheet.Columns().AdjustToContents();
         workbook.SaveAs(path);
+    }
+
+    private async void OnSnapshotModeChanged(object? sender, RoutedEventArgs e)
+    {
+        var cheDoSnapshot = CheDoSnapshot;
+        SnapshotGrid.IsVisible = cheDoSnapshot;
+        LichSuGrid.IsVisible = !cheDoSnapshot;
+        _currentPage = 1;
+        await NapDuLieuAsync();
+    }
+
+    private void OnSnapshotGridDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (SnapshotGrid.SelectedItem is SnapshotCongNo)
+            OnSnapshotDetailClick(sender, e);
+    }
+
+    private async void OnSnapshotDetailClick(object? sender, RoutedEventArgs e)
+    {
+        var snapshot = sender is Button { DataContext: SnapshotCongNo tuNut }
+            ? tuNut
+            : SnapshotGrid.SelectedItem as SnapshotCongNo;
+        if (snapshot is null)
+            return;
+
+        try
+        {
+            var noiDung = new StringBuilder();
+            noiDung.AppendLine($"Mã chứng từ: {snapshot.MaChungTu}");
+            noiDung.AppendLine($"Thời gian: {snapshot.ThoiGianHienThi}");
+            noiDung.AppendLine($"Loại giao dịch: {snapshot.LoaiGiaoDichHienThi}");
+            noiDung.AppendLine($"Tổng tiền hóa đơn: {snapshot.TongTienHoaDonText}");
+            noiDung.AppendLine($"Số tiền thanh toán: {snapshot.SoTienThanhToanText}");
+            noiDung.AppendLine($"Nguồn tiền thanh toán: {snapshot.NguonTienHienThi}");
+            noiDung.AppendLine($"Công nợ trước giao dịch: {snapshot.CongNoTruoc:N0} đ");
+            noiDung.AppendLine($"Công nợ sau giao dịch: {snapshot.CongNoSauText}");
+            noiDung.AppendLine($"Số dư trả trước sau giao dịch: {snapshot.SoDuTraTruocSauText}");
+
+            if (snapshot.Loai == LoaiGiaoDichCongNo.ThanhToan)
+            {
+                var allocations = await _database.GetPhanBoThanhToanNhaCungCapAsync(snapshot.MaChungTu);
+                if (allocations.Count > 0)
+                {
+                    noiDung.AppendLine();
+                    noiDung.AppendLine("Phân bổ vào phiếu nhập:");
+                    foreach (var allocation in allocations)
+                        noiDung.AppendLine($"  {allocation.MaPhieuNhap}: {allocation.SoTien:N0} đ");
+                }
+            }
+
+            var dialog = new ConfirmationWindow(
+                "Chi tiết giao dịch công nợ nhà cung cấp", noiDung.ToString(), "Đóng");
+            await dialog.ShowDialog(this);
+        }
+        catch (Exception ex)
+        {
+            TxtTrangThai.Text = "Không đọc được chi tiết giao dịch: " + ex.Message;
+        }
     }
 
     private void OnCloseClick(object? sender, RoutedEventArgs e) => Close();
