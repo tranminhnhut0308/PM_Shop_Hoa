@@ -43,6 +43,7 @@ public partial class MainWindowViewModel : ObservableObject
     private string _lastScheduledImportProductSearchKeyword = string.Empty;
     private CancellationTokenSource? _phieuNhapSupplierSearchCts;
     private int _phieuNhapSupplierSearchVersion;
+    private bool _dangHoanThanhPhieuNhap;
     private string _importSupplierSearchCompositionText = string.Empty;
     private string _saleSearchKeywordDaTim = string.Empty;
     private string _phieuNhapKeywordDaTim = string.Empty;
@@ -3518,6 +3519,51 @@ public partial class MainWindowViewModel : ObservableObject
 
         var dialog = new ConfirmationWindow(title, message, confirmButtonText, cancelButtonText);
         return await dialog.ShowDialog<bool>(OwnerWindow);
+    }
+
+    /// <summary>
+    /// Chỉ lấy các dòng THỰC CÓ trong phiếu (đã gắn sản phẩm, số lượng &gt; 0)
+    /// và có giá nhập bằng 0. Không lấy sản phẩm chưa thêm vào phiếu, không sửa giá.
+    /// </summary>
+    internal static IReadOnlyList<SanPhamChuaCoGia> LayDanhSachSanPhamChuaCoGia(
+        IEnumerable<ChiTietPhieuNhapHang>? dongHopLe)
+        => (dongHopLe ?? [])
+            .Where(item => item.SanPham.Id != 0 && item.SoLuong > 0 && item.DonGiaNhap <= 0m)
+            .Select(item => new SanPhamChuaCoGia
+            {
+                SanPhamId = item.SanPham.Id,
+                TenSanPham = item.SanPham.TenSanPham ?? "",
+                MaSanPham = item.SanPham.MaSanPham ?? "",
+                DonViTinh = LayDonViTinhHienThi(item),
+                SoLuong = item.SoLuong,
+                GiaNhap = item.DonGiaNhap
+            })
+            .ToList();
+
+    private static string LayDonViTinhHienThi(ChiTietPhieuNhapHang item)
+    {
+        if (!string.IsNullOrWhiteSpace(item.SelectedDonViTinh?.Name))
+            return item.SelectedDonViTinh.Name;
+        if (!string.IsNullOrWhiteSpace(item.DonViTinh))
+            return item.DonViTinh;
+        return item.SanPham.DonViTinh ?? "";
+    }
+
+    /// <summary>
+    /// Trả về false nếu người dùng chọn quay lại thiết lập giá; true nếu không có
+    /// sản phẩm nào thiếu giá hoặc người dùng chủ động bỏ qua cảnh báo.
+    /// </summary>
+    private async Task<bool> XacNhanGiaNhapBangKhongAsync(IReadOnlyList<ChiTietPhieuNhapHang> dongHopLe)
+    {
+        var danhSach = LayDanhSachSanPhamChuaCoGia(dongHopLe);
+        if (danhSach.Count == 0)
+            return true;
+
+        var cuaSo = OwnerWindow ?? ReportExportService.LayCuaSoChinh();
+        if (cuaSo is null)
+            return true;
+
+        return await CanhBaoGiaNhapWindow.ShowAsync(cuaSo, danhSach);
     }
 
     /// <summary>
@@ -7604,6 +7650,23 @@ public partial class MainWindowViewModel : ObservableObject
     [RelayCommand]
     private async Task HoanThanhPhieuNhapAsync()
     {
+        // Chặn trường hợp bấm Hoàn thành nhiều lần (kể cả khi dialog đang mở).
+        if (_dangHoanThanhPhieuNhap || IsSavingPhieuNhap)
+            return;
+
+        _dangHoanThanhPhieuNhap = true;
+        try
+        {
+            await HoanThanhPhieuNhapCoreAsync();
+        }
+        finally
+        {
+            _dangHoanThanhPhieuNhap = false;
+        }
+    }
+
+    private async Task HoanThanhPhieuNhapCoreAsync()
+    {
         if (!await KiemTraQuyenAsync(PermissionKeys.PurchasesCreate, "Bạn không có quyền lưu phiếu nhập hàng."))
         {
             return;
@@ -7689,6 +7752,11 @@ public partial class MainWindowViewModel : ObservableObject
         }
 
         // 6. Mã phiếu: nếu rỗng sẽ được sinh duy nhất tự động khi lưu (nguyên tử trong transaction)
+
+        // 6.1 Cảnh báo giá nhập bằng 0. Người dùng chọn quay lại sửa giá thì DỪNG ở đây
+        // (không lưu, giữ nguyên phiếu); chọn bỏ qua thì tiếp tục đúng luồng lưu cũ.
+        if (!await XacNhanGiaNhapBangKhongAsync(dongHopLe))
+            return;
 
         var soHangCapNhatDvt = dongHopLe.Count(item => item.DonViTinhIdMoi is > 0);
         var thongBaoDvtConfirm = soHangCapNhatDvt > 0
