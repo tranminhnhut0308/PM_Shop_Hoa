@@ -42,7 +42,9 @@ public static class DebtSnapshotCalculator
                         traTruocTruoc - soDuTraTruocSau));
                     congNo = congNoTruoc + tongTien - tienThanhToan - tienTraTruocSuDung;
 
-                    nguonTien = tienTraTruocSuDung > 0m
+                    // Số tiền thanh toán lưu trên hóa đơn đã bao gồm tiền trả trước,
+                    // nên nguồn tiền được xác định bằng mức giảm thực tế của số dư.
+                    nguonTien = traTruocTruoc > soDuTraTruocSau
                         ? "SO_DU_TRA_TRUOC"
                         : tienThanhToan > 0m ? NguonTienTheoLoai(giaoDich.Loai) : string.Empty;
                 }
@@ -110,6 +112,50 @@ public static class DebtSnapshotCalculator
             CongNoCuoi = congNo,
             SoDuTraTruocCuoi = traTruoc
         };
+    }
+
+    /// <summary>
+    /// Tính số dư trả trước ngay sau mỗi giao dịch theo trình tự thời gian thực tế.
+    /// Không dùng so_du_sau đã lưu vì cột này phản ánh thứ tự thao tác ghi nhận,
+    /// có thể khác thứ tự ngày giờ phát sinh của chứng từ (ví dụ phiếu thu ghi sau nhưng ghi ngày cũ).
+    /// </summary>
+    public static IReadOnlyDictionary<string, decimal> TinhSoDuTraTruocTheoLichSu(
+        IEnumerable<SuKienTraTruoc> suKiens,
+        IEnumerable<GiaoDichCongNo> giaoDichs)
+    {
+        var danhSachSuKien = (suKiens ?? Enumerable.Empty<SuKienTraTruoc>())
+            .OrderBy(x => x.ThoiGian)
+            .ThenBy(x => x.Id)
+            .ToList();
+
+        // Lũy kế chiều phát sinh thực tế theo thời gian: nộp tiền cộng, cấn trừ/hoàn trả trừ.
+        var soDuSauTheoId = new Dictionary<ulong, decimal>();
+        decimal soDuChay = 0m;
+        foreach (var suKien in danhSachSuKien)
+        {
+            soDuChay += suKien.ThayDoi;
+            soDuSauTheoId[suKien.Id] = soDuChay;
+        }
+
+        var ketQua = new Dictionary<string, decimal>(StringComparer.Ordinal);
+        foreach (var giaoDich in giaoDichs ?? Enumerable.Empty<GiaoDichCongNo>())
+        {
+            if (string.IsNullOrWhiteSpace(giaoDich.MaChungTu))
+                continue;
+
+            // Ưu tiên biến động của chính chứng từ nếu trùng thời điểm.
+            // Các biến động cùng thời điểm còn lại xếp theo id để kết quả ổn định.
+            var suKienCuaGiaoDich = danhSachSuKien.LastOrDefault(
+                x => x.ThoiGian == giaoDich.ThoiGian
+                     && string.Equals(x.MaChungTu, giaoDich.MaChungTu, StringComparison.Ordinal))
+                ?? danhSachSuKien.LastOrDefault(x => x.ThoiGian <= giaoDich.ThoiGian);
+
+            ketQua[giaoDich.MaChungTu] = suKienCuaGiaoDich is null
+                ? 0m
+                : soDuSauTheoId[suKienCuaGiaoDich.Id];
+        }
+
+        return ketQua;
     }
 
     public static TongHopSnapshotCongNo TongHop(IEnumerable<SnapshotCongNo> snapshots)

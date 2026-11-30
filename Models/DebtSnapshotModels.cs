@@ -25,6 +25,25 @@ public sealed class GiaoDichCongNo
     public bool LaHoaDon => Loai is LoaiGiaoDichCongNo.BanHang or LoaiGiaoDichCongNo.NhapHang;
 }
 
+/// <summary>
+/// Một biến động số dư trả trước (thanh toán dư, cấn trừ hóa đơn, hoàn trả, điều chỉnh).
+/// ThayDoi là chiều phát sinh thực tế của biến động, không suy ra từ loại chứng từ.
+/// </summary>
+public sealed class SuKienTraTruoc
+{
+    public ulong Id { get; set; }
+    public string MaGiaoDich { get; set; } = string.Empty;
+    public string LoaiGiaoDich { get; set; } = string.Empty;
+    public string? LoaiChungTu { get; set; }
+    public string? MaChungTu { get; set; }
+    public decimal SoTien { get; set; }
+    public decimal SoDuTruoc { get; set; }
+    public decimal SoDuSau { get; set; }
+    public DateTime ThoiGian { get; set; }
+
+    public decimal ThayDoi => SoDuSau - SoDuTruoc;
+}
+
 public sealed class SnapshotCongNo
 {
     public string MaChungTu { get; set; } = string.Empty;

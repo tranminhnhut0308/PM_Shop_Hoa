@@ -148,7 +148,7 @@ public sealed partial class DatabaseService
 
         decimal initialDebt = slips[0].CongNoTruoc;
         decimal runningDebt = initialDebt;
-        decimal runningPrepaid = 0m;
+        decimal runningPrepaidTuPhieuThu = 0m;
 
         for (int k = 0; k < validSlips.Count; k++)
         {
@@ -160,7 +160,7 @@ public sealed partial class DatabaseService
             decimal newCongNoSau = newCongNoTruoc - slip.SoTien;
 
             runningDebt -= tienTraNo;
-            runningPrepaid += tienDu;
+            runningPrepaidTuPhieuThu += tienDu;
 
             // Cập nhật công nợ trước/sau của phiếu hợp lệ nếu thay đổi
             if (slip.CongNoTruoc != newCongNoTruoc || slip.CongNoSau != newCongNoSau)
@@ -179,6 +179,15 @@ public sealed partial class DatabaseService
                 slip.CongNoSau = newCongNoSau;
             }
         }
+
+        // Số dư trả trước phải lấy từ toàn bộ biến động thực tế (nộp dư, cấn trừ hóa đơn,
+        // hoàn trả, điều chỉnh). Chỉ dùng tổng tiền dư của phiếu thu khi chưa có lịch sử
+        // biến động, tránh cộng trùng số đã cấn trừ vào hóa đơn.
+        var suKienTraTruoc = await DocSuKienTraTruocAsync(
+            connection, transaction, laKhachHang: true, khachHangId);
+        decimal runningPrepaid = suKienTraTruoc.Count > 0
+            ? suKienTraTruoc.Sum(x => x.ThayDoi)
+            : runningPrepaidTuPhieuThu;
 
         // 4. Cập nhật số dư trả trước của khách hàng
         if (khach.SoDuTraTruoc != runningPrepaid)
@@ -504,7 +513,7 @@ public sealed partial class DatabaseService
 
         decimal initialDebt = slips[0].CongNoTruoc;
         decimal runningDebt = initialDebt;
-        decimal runningPrepaid = 0m;
+        decimal runningPrepaidTuPhieuChi = 0m;
 
         for (int k = 0; k < validSlips.Count; k++)
         {
@@ -515,7 +524,7 @@ public sealed partial class DatabaseService
             decimal tienDu = Math.Max(0m, slip.SoTien - runningDebt);
 
             runningDebt -= tienTraNo;
-            runningPrepaid += tienDu;
+            runningPrepaidTuPhieuChi += tienDu;
             decimal newCongNoSau = runningDebt;
 
             if (slip.CongNoTruoc != newCongNoTruoc || slip.CongNoSau != newCongNoSau)
@@ -534,6 +543,12 @@ public sealed partial class DatabaseService
                 slip.CongNoSau = newCongNoSau;
             }
         }
+
+        var suKienTraTruoc = await DocSuKienTraTruocAsync(
+            connection, transaction, laKhachHang: false, nhaCungCapId);
+        decimal runningPrepaid = suKienTraTruoc.Count > 0
+            ? suKienTraTruoc.Sum(x => x.ThayDoi)
+            : runningPrepaidTuPhieuChi;
 
         // 4. Cập nhật số dư trả trước của nhà cung cấp
         if (supplier.SoDuTraTruoc != runningPrepaid)

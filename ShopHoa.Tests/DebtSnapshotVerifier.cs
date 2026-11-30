@@ -43,16 +43,19 @@ internal static class DebtSnapshotVerifier
             || !VerifyScenario7DeletePayment()
             || !VerifyScenario8SameTimestamp()
             || !VerifyScenario9Supplier()
-            || !VerifyScenario10Idempotent()
-            || !VerifyExplicitPrepaidTimeline()
-            || !ReceiptVerifier.Run())
+             || !VerifyScenario10Idempotent()
+             || !VerifyExplicitPrepaidTimeline()
+             || !VerifyScenario11PrepaidEventTimeline()
+             || !VerifyScenario12RefundAndAdjustment()
+             || !ReceiptVerifier.Run())
         {
             return false;
         }
 
-        Console.WriteLine("Logic snapshot công nợ khách hàng/nhà cung cấp: 11/11 tình huống nghiệp vụ đạt.");
+        Console.WriteLine("Logic snapshot công nợ khách hàng/nhà cung cấp: 13/13 tình huống nghiệp vụ đạt.");
         return true;
     }
+
 
     private static bool VerifyPlacement()
     {
@@ -390,6 +393,103 @@ internal static class DebtSnapshotVerifier
             lan2.TatCaSnapshot.Select(x => $"{x.MaChungTu}:{x.CongNoSau}:{x.SoDuTraTruocSau}")
                 .SequenceEqual(ketQua.TatCaSnapshot.Select(x => $"{x.MaChungTu}:{x.CongNoSau}:{x.SoDuTraTruocSau}")),
             "Chạy lại với snapshot trả trước thực tế không được cộng trừ trùng.");
+    }
+
+    private static bool VerifyScenario11PrepaidEventTimeline()
+    {
+        var ngayThu1 = new DateTime(2026, 11, 27, 13, 34, 0);
+        var ngayThu2 = new DateTime(2026, 11, 27, 17, 21, 0);
+        var ngayHoaDon = new DateTime(2026, 11, 30, 17, 21, 6);
+
+        // Lịch sử biến động được ghi theo thứ tự thao tác: hóa đơn cấn trừ (id 2)
+        // được ghi trước phiếu thu thứ hai (id 3), nhưng ngày giờ của phiếu thu lại sớm hơn.
+        var suKiens = new[]
+        {
+            new SuKienTraTruoc
+            {
+                Id = 1, MaChungTu = "PT0086", LoaiGiaoDich = "THANH_TOAN_DU",
+                SoTien = 200_000m, SoDuTruoc = 0m, SoDuSau = 200_000m, ThoiGian = ngayThu1
+            },
+            new SuKienTraTruoc
+            {
+                Id = 2, MaChungTu = "HD261130-004", LoaiGiaoDich = "CAN_TRU_HOA_DON",
+                SoTien = 50_000m, SoDuTruoc = 200_000m, SoDuSau = 150_000m, ThoiGian = ngayHoaDon
+            },
+            new SuKienTraTruoc
+            {
+                Id = 3, MaChungTu = "PT0092", LoaiGiaoDich = "THANH_TOAN_DU",
+                SoTien = 100_000m, SoDuTruoc = 150_000m, SoDuSau = 250_000m, ThoiGian = ngayThu2
+            }
+        };
+
+        var giaoDichs = new[]
+        {
+            TT("PT0092", ngayThu2, 100_000m),
+            HD("HD261130-004", ngayHoaDon, 50_000m),
+            TT("PT0086", ngayThu1, 200_000m)
+        };
+
+        var soDu = DebtSnapshotCalculator.TinhSoDuTraTruocTheoLichSu(suKiens, giaoDichs);
+        foreach (var giaoDich in giaoDichs)
+            giaoDich.SoDuTraTruocTaiThoiDiem = soDu[giaoDich.MaChungTu];
+
+        var ketQua = DebtSnapshotCalculator.TinhLai(giaoDichs);
+        var pt86 = ketQua.TatCaSnapshot.Single(x => x.MaChungTu == "PT0086");
+        var pt92 = ketQua.TatCaSnapshot.Single(x => x.MaChungTu == "PT0092");
+        var hd = ketQua.TatCaSnapshot.Single(x => x.MaChungTu == "HD261130-004");
+
+        var lanDaoNguoc = DebtSnapshotCalculator.TinhSoDuTraTruocTheoLichSu(
+            suKiens.Reverse(), giaoDichs.Reverse());
+        var onDinh = pt86.SoDuTraTruocSau == lanDaoNguoc["PT0086"]
+                     && pt92.SoDuTraTruocSau == lanDaoNguoc["PT0092"]
+                     && hd.SoDuTraTruocSau == lanDaoNguoc["HD261130-004"];
+
+        var tongHop = DebtSnapshotCalculator.TongHop(ketQua.TatCaSnapshot);
+        return KiemTra(pt86.SoDuTraTruocSau == 200_000m
+                       && pt92.SoDuTraTruocSau == 300_000m
+                       && hd.SoDuTraTruocSau == 250_000m
+                       && hd.NguonTienThanhToan == "SO_DU_TRA_TRUOC"
+                       && tongHop.SoDuTraTruoc == 250_000m
+                       && onDinh,
+            "Scenario 11: PT0086=200.000, PT0092=300.000, HD=250.000 theo thời gian thực tế (không lấy số dư hiện tại áp ngược).");
+    }
+
+    private static bool VerifyScenario12RefundAndAdjustment()
+    {
+        var t1 = new DateTime(2026, 11, 20, 8, 0, 0);
+        var t2 = new DateTime(2026, 11, 21, 8, 0, 0);
+        var t3 = new DateTime(2026, 11, 22, 8, 0, 0);
+        var t4 = new DateTime(2026, 11, 23, 8, 0, 0);
+
+        var suKiens = new[]
+        {
+            new SuKienTraTruoc { Id = 1, MaChungTu = "PT_DU", LoaiGiaoDich = "THANH_TOAN_DU", SoTien = 500_000m, SoDuTruoc = 0m, SoDuSau = 500_000m, ThoiGian = t1 },
+            new SuKienTraTruoc { Id = 2, MaChungTu = "HD_1", LoaiGiaoDich = "CAN_TRU_HOA_DON", SoTien = 200_000m, SoDuTruoc = 500_000m, SoDuSau = 300_000m, ThoiGian = t2 },
+            new SuKienTraTruoc { Id = 3, MaChungTu = "PT_HUY", LoaiGiaoDich = "HOAN_TRA", LoaiChungTu = "PHIEU_THU", SoTien = 100_000m, SoDuTruoc = 300_000m, SoDuSau = 200_000m, ThoiGian = t3 },
+            new SuKienTraTruoc { Id = 4, MaChungTu = "HD_HUY", LoaiGiaoDich = "HOAN_TRA", LoaiChungTu = "HOA_DON", SoTien = 150_000m, SoDuTruoc = 200_000m, SoDuSau = 350_000m, ThoiGian = t4 }
+        };
+
+        var giaoDichs = new[]
+        {
+            TT("PT_HUY", t3, 0m),
+            TT("PT_DU", t1, 500_000m),
+            HD("HD_HUY", t4, 0m),
+            HD("HD_1", t2, 200_000m)
+        };
+
+        var soDu = DebtSnapshotCalculator.TinhSoDuTraTruocTheoLichSu(suKiens, giaoDichs);
+        foreach (var giaoDich in giaoDichs)
+            giaoDich.SoDuTraTruocTaiThoiDiem = soDu[giaoDich.MaChungTu];
+
+        var snapshots = DebtSnapshotCalculator.TinhLai(giaoDichs).TatCaSnapshot;
+        var lay = (string ma) => snapshots.Single(x => x.MaChungTu == ma).SoDuTraTruocSau;
+
+        return KiemTra(lay("PT_DU") == 500_000m
+                       && lay("HD_1") == 300_000m
+                       && lay("PT_HUY") == 200_000m
+                       && lay("HD_HUY") == 350_000m
+                       && giaoDichs.All(x => x.SoDuTraTruocTaiThoiDiem.HasValue),
+            "Scenario 12: hoàn tiền phiếu thu (trừ) và hoàn tiền hóa đơn hủy (cộng) theo chiều phát sinh thực tế.");
     }
 
     private static GiaoDichCongNo HD(string ma, DateTime thoiGian, decimal tongTien) => new()

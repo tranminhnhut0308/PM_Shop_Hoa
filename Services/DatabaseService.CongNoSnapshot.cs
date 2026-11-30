@@ -144,16 +144,25 @@ public sealed partial class DatabaseService
 
         var suKienTraTruoc = await DocSuKienTraTruocAsync(
             connection, transaction, laKhachHang, doiTacId);
+        var soDuTheoChungTu = DebtSnapshotCalculator.TinhSoDuTraTruocTheoLichSu(
+            suKienTraTruoc, giaoDichs);
         foreach (var giaoDich in giaoDichs)
         {
-            var suKienTaiThoiDiem = suKienTraTruoc
-                .LastOrDefault(x => x.ThoiGian <= giaoDich.ThoiGian);
-            if (suKienTaiThoiDiem is not null)
-                giaoDich.SoDuTraTruocTaiThoiDiem = suKienTaiThoiDiem.SoDuSau;
+            if (soDuTheoChungTu.TryGetValue(giaoDich.MaChungTu, out var soDu))
+                giaoDich.SoDuTraTruocTaiThoiDiem = soDu;
         }
 
         var ketQua = DebtSnapshotCalculator.TinhLai(giaoDichs, tuThoiDiem);
+
+        // Số dư hiện tại chỉ được dùng để đối chiếu. Không áp dụng ngược số dư này
+        // cho một giao dịch trong quá khứ khi có biến động phát sinh sau giao dịch đó.
+        var thoiDienGiaoDichCuoi = ketQua.TatCaSnapshot.Count > 0
+            ? ketQua.TatCaSnapshot[^1].ThoiGian
+            : (DateTime?)null;
+        var coBienDongSauGiaoDichCuoi = suKienTraTruoc.Count > 0 && thoiDienGiaoDichCuoi.HasValue
+            && suKienTraTruoc.Any(x => x.ThoiGian > thoiDienGiaoDichCuoi.Value);
         if (suKienTraTruoc.Count > 0
+            && !coBienDongSauGiaoDichCuoi
             && ketQua.TatCaSnapshot.Count > 0
             && ketQua.TatCaSnapshot[^1].SoDuTraTruocSau != soDuTraTruocHienTai.Value)
         {
@@ -213,9 +222,7 @@ public sealed partial class DatabaseService
         }
     }
 
-    private sealed record SuKienTraTruocDoc(DateTime ThoiGian, decimal SoDuSau, ulong Id);
-
-    private static async Task<IReadOnlyList<SuKienTraTruocDoc>> DocSuKienTraTruocAsync(
+    private static async Task<IReadOnlyList<SuKienTraTruoc>> DocSuKienTraTruocAsync(
         MySqlConnection connection,
         MySqlTransaction transaction,
         bool laKhachHang,
@@ -226,9 +233,17 @@ public sealed partial class DatabaseService
             : "lich_su_tra_truoc_ncc";
         var cot = CotDoiTac(laKhachHang);
 
-        var rows = await connection.QueryAsync<SuKienTraTruocDoc>(
+        var rows = await connection.QueryAsync<SuKienTraTruoc>(
             $"""
-            SELECT thoi_gian AS ThoiGian, so_du_sau AS SoDuSau, id AS Id
+            SELECT id AS Id,
+                   ma_giao_dich AS MaGiaoDich,
+                   loai_giao_dich AS LoaiGiaoDich,
+                   loai_chung_tu AS LoaiChungTu,
+                   ma_chung_tu AS MaChungTu,
+                   so_tien AS SoTien,
+                   so_du_truoc AS SoDuTruoc,
+                   so_du_sau AS SoDuSau,
+                   thoi_gian AS ThoiGian
             FROM {bang}
             WHERE {cot}=@Id
             ORDER BY thoi_gian ASC, id ASC;
