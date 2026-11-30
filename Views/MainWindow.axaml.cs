@@ -2305,6 +2305,17 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (e.Key == Key.Tab && sender is TextBox tabTb)
+        {
+            // Issue #138: Tab sau khi nhập số lượng phải chuyển thẳng sang ô giá
+            // (không cần dùng chuột), đồng thời giữ lại số lượng vừa gõ.
+            e.Handled = true;
+            CommitImportQuantityTextBox(tabTb);
+            if (tabTb.DataContext is ChiTietPhieuNhapHang tabItem)
+                FocusImportItemPrice(tabItem);
+            return;
+        }
+
         if (e.Key != Key.Enter || sender is not TextBox tb)
             return;
 

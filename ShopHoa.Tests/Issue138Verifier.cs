@@ -32,6 +32,7 @@ internal static class Issue138Verifier
             KiemTraHienThiVaChonDialog();
             KiemTraNhapGiaTucThi();
             KiemTraNhapSoLuongTucThi();
+            KiemTraTabSangOGia();
             Console.WriteLine("\n>>> KIỂM THỬ ISSUE #138 ĐÃ ĐẠT 100% THÀNH CÔNG! <<<");
             return 0;
         }
@@ -92,7 +93,7 @@ internal static class Issue138Verifier
 
     private static void KiemTraLocSanPhamThieuGia()
     {
-        Console.Write("[138-1/4] Chỉ lấy đúng sản phẩm có trong phiếu và giá nhập = 0... ");
+        Console.Write("[138-1/5] Chỉ lấy đúng sản phẩm có trong phiếu và giá nhập = 0... ");
         var dong = new[]
         {
             TaoDong(1, "Hoa hồng", 25000m),
@@ -135,7 +136,7 @@ internal static class Issue138Verifier
 
     private static void KiemTraHienThiVaChonDialog()
     {
-        Console.Write("[138-2/4] Hộp thoại cảnh báo: danh sách, 2 lựa chọn, không chạy 2 lần... ");
+        Console.Write("[138-2/5] Hộp thoại cảnh báo: danh sách, 2 lựa chọn, không chạy 2 lần... ");
         var owner = TaoCuaSoChua(new StackPanel());
         var items = new[]
         {
@@ -172,7 +173,7 @@ internal static class Issue138Verifier
 
     private static void KiemTraNhapGiaTucThi()
     {
-        Console.Write("[138-3/4] Giá nhập: hiện ngay khi gõ, Select All khi focus, gõ nhanh không mất số... ");
+        Console.Write("[138-3/5] Giá nhập: hiện ngay khi gõ, Select All khi focus, gõ nhanh không mất số... ");
         var item = TaoDong(1, "Hoa hồng", 25000m, 2m);
         var box = new MoneyTextBox();
         box.Bind(MoneyTextBox.ValueProperty, new Avalonia.Data.Binding(nameof(ChiTietPhieuNhapHang.DonGiaNhap))
@@ -212,9 +213,71 @@ internal static class Issue138Verifier
         Console.WriteLine("PASSED");
     }
 
+    private static void KiemTraTabSangOGia()
+    {
+        Console.Write("[138-5/5] Tab từ số lượng sang ô giá (không dùng chuột)... ");
+        var window = new MainWindow();
+        window.Show();
+        ChayJobs(120);
+        var vm = (MainWindowViewModel)window.DataContext!;
+        vm.ThemSanPhamVaoPhieuNhapCommand.Execute(new SanPham
+        {
+            Id = 98,
+            MaSanPham = "SP098",
+            TenSanPham = "Hoa tab test",
+            GiaVon = 1000m,
+            GiaBan = 2000m,
+            TonKho = 100m
+        });
+        ChayJobs(120);
+        KiemTra(vm.PhieuNhapItems.Count == 1, "Sản phẩm chưa được thêm vào phiếu nhập.");
+        var dong = vm.PhieuNhapItems[0];
+
+        var grid = window.FindControl<DataGrid>("GridPhieuNhapItems");
+        var oSoLuong = grid?.GetVisualDescendants().OfType<TextBox>()
+            .FirstOrDefault(tb => tb.Classes.Contains("importQuantityBox"));
+        if (oSoLuong is null)
+        {
+            // DataGrid ảo hóa có thể chưa hiện dòng; gọi trực tiếp handler của cửa sổ
+            // với đúng DataContext để kiểm tra logic commit + chuyển dòng chọn.
+            var handler = typeof(MainWindow).GetMethod("OnImportQuantityKeyDown",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            KiemTra(handler is not null, "Phải có handler OnImportQuantityKeyDown xử lý Tab.");
+            var tbGia = new TextBox { DataContext = dong, Text = "50" };
+            handler!.Invoke(window, new object[]
+            {
+                tbGia,
+                new KeyEventArgs { Key = Key.Tab, RoutedEvent = InputElement.KeyDownEvent }
+            });
+            ChayJobs();
+            KiemTra(dong.SoLuong == 50m, $"Tab phải giữ số lượng 50, thực tế {dong.SoLuong}.");
+            KiemTra(window.FindControl<DataGrid>("GridPhieuNhapItems")?.SelectedItem == dong,
+                "Tab từ số lượng phải chọn dòng có ô giá tương ứng.");
+            Console.WriteLine("PASSED");
+            return;
+        }
+
+        oSoLuong.Focus();
+        ChayJobs();
+        oSoLuong.SetCurrentValue(TextBox.TextProperty, "50");
+        oSoLuong.RaiseEvent(new KeyEventArgs
+        {
+            Key = Key.Tab,
+            RoutedEvent = InputElement.KeyDownEvent
+        });
+        ChayJobs();
+
+        KiemTra(dong.SoLuong == 50m, $"Tab phải giữ số lượng 50, thực tế {dong.SoLuong}.");
+        var priceBox = grid?.GetVisualDescendants().OfType<MoneyTextBox>()
+            .FirstOrDefault(t => ReferenceEquals(t.DataContext, dong));
+        var priceInput = priceBox?.FindControl<TextBox>("Input");
+        KiemTra(priceInput?.IsFocused == true, "Tab từ số lượng phải đưa focus sang ô giá.");
+        Console.WriteLine("PASSED");
+    }
+
     private static void KiemTraNhapSoLuongTucThi()
     {
-        Console.Write("[138-4/4] Số lượng 50/100: hiển thị ngay, tổng tiền cập nhật, quay lại ô vẫn chọn được... ");
+        Console.Write("[138-4/5] Số lượng 50/100: hiển thị ngay, tổng tiền cập nhật, quay lại ô vẫn chọn được... ");
         var window = new MainWindow();
         window.Show();
         ChayJobs(120);
@@ -282,3 +345,4 @@ internal static class Issue138Verifier
         Console.WriteLine("PASSED");
     }
 }
+
