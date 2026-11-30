@@ -517,12 +517,17 @@ public partial class LichSuThanhToanNhaCungCapWindow : Window
         try
         {
             TxtTrangThai.Text = "";
-            var allocations = await _database.GetPhanBoThanhToanNhaCungCapAsync(record.MaGiaoDich);
-            var dialog = new ConfirmationWindow(
-                "Chi tiết giao dịch thanh toán nhà cung cấp",
-                TaoNoiDungChiTiet(record, allocations),
-                "Đóng");
-            await dialog.ShowDialog<bool>(this);
+            var snapshot = record.NhaCungCapId > 0
+                ? await _database.GetDebtSnapshotByCodeAsync(false, record.NhaCungCapId, record.MaGiaoDich)
+                : null;
+            var chiTiet = ChiTietThanhToanNhaCungCap.Tao(record, snapshot);
+            var supplier = record.NhaCungCapId > 0
+                ? await _database.GetNhaCungCapByIdAsync(record.NhaCungCapId)
+                : null;
+            chiTiet.SoDienThoai = supplier?.SoDienThoai ?? "";
+
+            var dialog = new ChiTietThanhToanNhaCungCapWindow(_database, chiTiet);
+            await dialog.ShowDialog(this);
         }
         catch (Exception ex)
         {
@@ -530,68 +535,6 @@ public partial class LichSuThanhToanNhaCungCapWindow : Window
         }
     }
 
-    private static string TaoNoiDungChiTiet(
-        ThanhToanCongNoNhaCungCap record,
-        IReadOnlyList<PhanBoThanhToanNhaCungCap> allocations)
-    {
-        var detail = new StringBuilder();
-        detail.AppendLine($"Mã giao dịch / Phiếu chi: {record.MaGiaoDich}");
-        detail.AppendLine($"Nhà cung cấp: {record.MaNhaCungCap} - {record.TenNhaCungCap}");
-        detail.AppendLine($"Đơn vị nhận: {record.DonViNhan}");
-        detail.AppendLine($"Ngày giờ thanh toán: {record.ThoiGianText}");
-        detail.AppendLine($"Công nợ trước thanh toán: {record.CongNoTruoc:N0} đ");
-        detail.AppendLine($"Số tiền thanh toán: {record.SoTien:N0} đ");
-        detail.AppendLine($"Công nợ sau thanh toán: {record.CongNoSau:N0} đ");
-        detail.AppendLine($"Phương thức thanh toán: {record.PhuongThucHienThi}");
-        detail.AppendLine($"Nguồn quỹ: {LayNguonThanhToan(record)}");
-        detail.AppendLine($"Mã tham chiếu: {record.MaThamChieuHienThi}");
-        detail.AppendLine($"Trạng thái: {record.TrangThaiHienThi}");
-        detail.AppendLine($"Người thực hiện: {record.NguoiThucHien}");
-        detail.AppendLine($"Nội dung, ghi chú: {record.GhiChuHienThi}");
-        if (record.DaHuy)
-        {
-            detail.AppendLine($"Người hủy: {record.NguoiHuy}");
-            detail.AppendLine($"Thời gian hủy: {record.ThoiGianHuyText}");
-            detail.AppendLine($"Lý do hủy: {record.LyDoHuy}");
-        }
-
-        ThemThongTinPhanBo(detail, record, allocations);
-        return detail.ToString();
-    }
-
-    private static string LayNguonThanhToan(ThanhToanCongNoNhaCungCap record)
-    {
-        if (record.DaHuy)
-            return $"Giao dịch phiếu chi {record.MaGiaoDich} đã được hủy/hoàn tác";
-        return record.PhuongThuc.Trim().Equals("CAN_TRU", StringComparison.OrdinalIgnoreCase)
-            ? "Cấn trừ khoản trả trước"
-            : $"Sổ quỹ / phiếu chi {record.MaGiaoDich}";
-    }
-
-    private static void ThemThongTinPhanBo(
-        StringBuilder detail,
-        ThanhToanCongNoNhaCungCap record,
-        IReadOnlyList<PhanBoThanhToanNhaCungCap> allocations)
-    {
-        detail.AppendLine();
-        detail.AppendLine("Phân bổ vào phiếu nhập hàng:");
-        for (var index = 0; index < allocations.Count; index++)
-        {
-            var allocation = allocations[index];
-            detail.AppendLine($"{index + 1}. Phiếu nhập {allocation.MaPhieuNhap}: {allocation.SoTien:N0} đ");
-        }
-
-        if (allocations.Count == 0)
-        {
-            detail.AppendLine("Không có dữ liệu phân bổ phiếu nhập cho giao dịch này.");
-            return;
-        }
-
-        var allocatedTotal = allocations.Sum(allocation => allocation.SoTien);
-        detail.AppendLine($"Tổng tiền đã phân bổ: {allocatedTotal:N0} đ");
-        if (record.SoTien > allocatedTotal)
-            detail.AppendLine($"Số tiền chưa gắn phiếu nhập: {record.SoTien - allocatedTotal:N0} đ");
-    }
 
     private async void OnExportClick(object? sender, RoutedEventArgs e)
     {

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using ShopHoa.Helpers;
 
 namespace ShopHoa.Models;
 
@@ -25,7 +26,7 @@ public sealed class ChungTuLienQuanItem
             : "Tham chiếu";
 
     public string SoTienPhanBoHienThi =>
-        SoTienPhanBo > 0 ? $"{SoTienPhanBo:N0} đ" : "—";
+        SoTienPhanBo > 0 ? $"{MoneyInput.Format(SoTienPhanBo)} đ" : "—";
 }
 
 /// <summary>
@@ -41,6 +42,7 @@ public sealed class ChiTietThanhToanKhachHang
     public ThanhToanCongNoKhachHang GiaoDich { get; set; } = new();
     public string MaKhachHang { get; set; } = "";
     public string TenKhachHang { get; set; } = "";
+    public string SoDienThoai { get; set; } = "";
     public IReadOnlyList<ChungTuLienQuanItem> ChungTuLienQuans { get; set; } = [];
     public ThongTinTiem? ThongTinTiem { get; set; }
 
@@ -63,13 +65,25 @@ public sealed class ChiTietThanhToanKhachHang
     // CHI TIẾT CÔNG NỢ (số liệu gốc từ database, không tự tính lại)
     // =========================================================
 
-    public decimal CongNoTruoc => GiaoDich.CongNoTruoc;
-    public decimal SoTien => GiaoDich.SoTien;
-    public decimal CongNoSau => GiaoDich.CongNoSau;
+    public decimal? SnapshotCongNoTruoc { get; set; }
+    public decimal? SnapshotCongNoSau { get; set; }
+    public decimal? SnapshotSoDuTraTruocSau { get; set; }
 
-    public string CongNoTruocText => $"{CongNoTruoc:N0} đ";
-    public string SoTienText => $"{SoTien:N0} đ";
-    public string CongNoSauText => $"{CongNoSau:N0} đ";
+    public decimal CongNoTruoc => SnapshotCongNoTruoc ?? GiaoDich.CongNoTruoc;
+    public decimal SoTien => GiaoDich.SoTien;
+    public decimal CongNoSau => SnapshotCongNoSau ?? GiaoDich.CongNoSau;
+
+    public decimal TienCanTru => Math.Min(SoTien, Math.Max(0m, CongNoTruoc));
+    public decimal TienDu => Math.Max(0m, SoTien - TienCanTru);
+    public decimal SoDuTraTruocSau => Math.Max(0m, SnapshotSoDuTraTruocSau ?? 0m);
+    public string NguonQuyHienThi => PhuongThucHienThi;
+
+    public string CongNoTruocText => $"{MoneyInput.Format(CongNoTruoc)} đ";
+    public string SoTienText => $"{MoneyInput.Format(SoTien)} đ";
+    public string CongNoSauText => $"{MoneyInput.Format(CongNoSau)} đ";
+    public string TienCanTruText => $"{MoneyInput.Format(TienCanTru)} đ";
+    public string TienDuText => $"{MoneyInput.Format(TienDu)} đ";
+    public string SoDuTraTruocSauText => $"{MoneyInput.Format(SoDuTraTruocSau)} đ";
 
     public bool DaTraHet => CongNoSau <= 0;
 
@@ -102,13 +116,17 @@ public sealed class ChiTietThanhToanKhachHang
         string maKhachHang,
         string tenKhachHang,
         IReadOnlyList<PhanBoThanhToanKhachHang> allocations,
-        string? maThamChieu = null)
+        string? maThamChieu = null,
+        SnapshotCongNo? snapshot = null)
     {
         var result = new ChiTietThanhToanKhachHang
         {
             GiaoDich = record,
             MaKhachHang = string.IsNullOrWhiteSpace(maKhachHang) ? record.MaKhachHang : maKhachHang.Trim(),
-            TenKhachHang = tenKhachHang
+            TenKhachHang = tenKhachHang,
+            SnapshotCongNoTruoc = snapshot?.CongNoTruoc,
+            SnapshotCongNoSau = snapshot?.CongNoSau,
+            SnapshotSoDuTraTruocSau = snapshot?.SoDuTraTruocSau
         };
 
         var danhSach = new List<ChungTuLienQuanItem>();
@@ -184,34 +202,42 @@ public sealed class ChiTietThanhToanKhachHang
 
         sb.AppendLine("BIÊN NHẬN THANH TOÁN CÔNG NỢ");
         if (!string.IsNullOrWhiteSpace(TenCuaHang))
-            sb.AppendLine(TenCuaHang);
-        sb.AppendLine("----------------------------------------");
-        sb.AppendLine($"Mã phiếu thu: {MaPhieuThu}");
-        sb.AppendLine($"Thời gian: {ThoiGianText}");
-        sb.AppendLine($"Khách hàng: {MaKhachHang} - {TenKhachHang}");
-        sb.AppendLine($"Phương thức thanh toán: {PhuongThucHienThi}");
-        sb.AppendLine("----------------------------------------");
-        sb.AppendLine($"Công nợ trước thanh toán: {CongNoTruoc:N0} đ");
-        sb.AppendLine($"Số tiền đã thanh toán: {SoTien:N0} đ");
-        sb.AppendLine($"Công nợ còn lại: {CongNoSau:N0} đ");
+            sb.AppendLine($"Đơn vị: {TenCuaHang}");
+        ThemMotDong(sb, "Mã phiếu", MaPhieuThu);
+        ThemMotDong(sb, "Thời gian", ThoiGianText);
+        ThemMotDong(sb, "Khách hàng", string.IsNullOrWhiteSpace(MaKhachHang)
+            ? TenKhachHang
+            : $"{MaKhachHang} - {TenKhachHang}");
+        ThemMotDong(sb, "Số điện thoại", SoDienThoai);
+        ThemMotDong(sb, "Phương thức", PhuongThucHienThi);
+        ThemMotDong(sb, "Nguồn quỹ", NguonQuyHienThi);
+        ThemMotDong(sb, "Mã tham chiếu", MaThamChieuHienThi);
+        ThemMotDong(sb, "Người thực hiện", NguoiThucHien);
 
-        if (ChungTuLienQuans.Count > 0)
-            sb.AppendLine($"Chứng từ liên quan: {MaChungTuLienQuanText}");
+        sb.AppendLine($"Công nợ trước thanh toán: {MoneyInput.Format(CongNoTruoc)} đ");
+        sb.AppendLine($"Số tiền thanh toán đợt này: {MoneyInput.Format(SoTien)} đ");
+        sb.AppendLine($"Công nợ được thanh toán: {MoneyInput.Format(TienCanTru)} đ");
+        sb.AppendLine($"Công nợ còn lại: {MoneyInput.Format(CongNoSau)} đ");
+        if (TienDu > 0m)
+            sb.AppendLine($"Tiền thanh toán dư: {MoneyInput.Format(TienDu)} đ");
+        if (SoDuTraTruocSau > 0m)
+            sb.AppendLine($"Số dư trả trước: {MoneyInput.Format(SoDuTraTruocSau)} đ");
 
-        if (DaTraHet && !DaHuy)
-            sb.AppendLine("Trạng thái: Đã thanh toán hết công nợ.");
-        else if (DaHuy)
+        ThemMotDong(sb, "Nội dung", GiaoDich.GhiChu);
+
+        if (DaHuy)
             sb.AppendLine($"Trạng thái: Phiếu đã hủy ({GiaoDich.ThoiGianHuyText}).");
-
-        if (!string.IsNullOrWhiteSpace(GiaoDich.GhiChu))
-            sb.AppendLine($"Ghi chú: {GiaoDich.GhiChu.Trim()}");
-
-        sb.AppendLine($"Người thực hiện: {NguoiThucHien}");
 
         var loiCamOn = ThongTinTiem?.LoiCamOnHienThi;
         if (!string.IsNullOrWhiteSpace(loiCamOn))
             sb.AppendLine(loiCamOn);
 
         return sb.ToString().TrimEnd();
+    }
+
+    private static void ThemMotDong(StringBuilder sb, string nhan, string? giaTri)
+    {
+        if (!string.IsNullOrWhiteSpace(giaTri) && giaTri.Trim() != "—")
+            sb.AppendLine($"{nhan}: {giaTri.Trim()}");
     }
 }

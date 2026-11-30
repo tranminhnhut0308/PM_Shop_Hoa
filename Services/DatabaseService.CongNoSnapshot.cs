@@ -352,6 +352,34 @@ public sealed partial class DatabaseService
         return rows.AsList();
     }
 
+    public async Task<SnapshotCongNo?> GetDebtSnapshotByCodeAsync(
+        bool laKhachHang,
+        uint doiTacId,
+        string maChungTu)
+    {
+        if (string.IsNullOrWhiteSpace(maChungTu))
+            return null;
+
+        await EnsureDebtSnapshotSchemaAsync();
+        await RecalculateDebtSnapshotsAsync(laKhachHang, doiTacId);
+
+        var bang = TenBangSnapshot(laKhachHang);
+        var cot = CotDoiTac(laKhachHang);
+
+        await using var connection = await OpenAsync();
+
+        return await connection.QueryFirstOrDefaultAsync<SnapshotCongNo>(
+            $"""
+            SELECT ma_chung_tu AS MaChungTu, loai_giao_dich AS Loai, thoi_gian AS ThoiGian,
+                   tong_tien_hoa_don AS TongTienHoaDon, so_tien_thanh_toan AS SoTienThanhToan,
+                   nguon_tien_tt AS NguonTienThanhToan, cong_no_truoc AS CongNoTruoc,
+                   cong_no_sau AS CongNoSau, so_du_tra_truoc_sau AS SoDuTraTruocSau
+            FROM {bang}
+            WHERE {cot}=@Id AND ma_chung_tu=@Ma
+            ORDER BY id DESC LIMIT 1;
+            """, new { Id = doiTacId, Ma = maChungTu.Trim() });
+    }
+
     public async Task<int> CountDebtSnapshotsAsync(
         bool laKhachHang,
         uint doiTacId,

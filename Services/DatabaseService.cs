@@ -4161,23 +4161,29 @@ public sealed partial class DatabaseService
         if (record is null)
             return null;
 
-        var tenKhachHang = await connection.ExecuteScalarAsync<string?>(
+        var khachHang = await connection.QueryFirstOrDefaultAsync<Models.KhachHang>(
             """
-            SELECT kh.ten_khach_hang
+            SELECT kh.ten_khach_hang AS TenKhachHang, kh.so_dien_thoai AS SoDienThoai
             FROM lich_su_thanh_toan_cong_no_khach_hang ls
             INNER JOIN khach_hang kh ON kh.id = ls.khach_hang_id
             WHERE ls.id = @Id
             LIMIT 1;
             """,
-            new { record.Id }) ?? "";
+            new { record.Id });
 
         var allocations = await GetPhanBoThanhToanKhachHangAsync(record.MaGiaoDich);
-        return ChiTietThanhToanKhachHang.Tao(
+        var snapshot = record.KhachHangId > 0
+            ? await GetDebtSnapshotByCodeAsync(true, record.KhachHangId, record.MaGiaoDich)
+            : null;
+        var chiTiet = ChiTietThanhToanKhachHang.Tao(
             record,
             record.MaKhachHang,
-            tenKhachHang,
+            khachHang?.TenKhachHang ?? "",
             allocations,
-            record.MaThamChieu);
+            record.MaThamChieu,
+            snapshot);
+        chiTiet.SoDienThoai = khachHang?.SoDienThoai ?? "";
+        return chiTiet;
     }
 
     public async Task<(uint NhaCungCapId, string? MaNhaCungCap, string TenNhaCungCap, string MaGiaoDich)?> GetThongTinThanhToanNhaCungCapTheoMaAsync(

@@ -44,7 +44,8 @@ internal static class DebtSnapshotVerifier
             || !VerifyScenario8SameTimestamp()
             || !VerifyScenario9Supplier()
             || !VerifyScenario10Idempotent()
-            || !VerifyExplicitPrepaidTimeline())
+            || !VerifyExplicitPrepaidTimeline()
+            || !ReceiptVerifier.Run())
         {
             return false;
         }

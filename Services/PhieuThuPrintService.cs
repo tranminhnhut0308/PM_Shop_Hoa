@@ -141,13 +141,6 @@ public static class PhieuThuPrintService
         sb.Append(".k58 .sum .row.pay{font-size:13px;}.ka4 .sum .row.pay{font-size:17px;}");
         sb.Append(".sum .row.debt{color:#c0392b;font-weight:700;}");
         sb.Append(".sum .row.paidoff{color:#0a6b5c;font-weight:700;}");
-        sb.Append("table.items{table-layout:fixed;font-size:11px;margin-top:1mm;}");
-        sb.Append(".k58 table.items{font-size:10px;}.ka4 table.items{font-size:12.5px;}");
-        sb.Append("table.items th{font-weight:700;text-align:left;border-bottom:1px solid #555;");
-        sb.Append("padding:1.2mm .8mm;color:#111;}");
-        sb.Append("table.items td{border-bottom:1px solid #e3e3e3;padding:1.2mm .8mm;");
-        sb.Append("vertical-align:top;word-wrap:break-word;overflow-wrap:anywhere;}");
-        sb.Append("table.items .r{text-align:right;}");
         sb.Append(".note{margin-top:2mm;padding:1.5mm 2mm;border:1px solid #d8d8d8;");
         sb.Append("border-radius:1.5mm;font-size:11.5px;word-wrap:break-word;}");
         sb.Append(".k58 .note{font-size:10px;}");
@@ -211,56 +204,29 @@ public static class PhieuThuPrintService
         DongInfo(sb, "Ngày giờ thanh toán", chiTiet.ThoiGianText);
         DongInfo(sb, "Mã khách hàng", chiTiet.MaKhachHang);
         DongInfo(sb, "Tên khách hàng", chiTiet.TenKhachHang);
+        DongInfo(sb, "Số điện thoại", chiTiet.SoDienThoai);
         DongInfo(sb, "Phương thức thanh toán", chiTiet.PhuongThucHienThi);
-        if (chiTiet.ChungTuLienQuans.Count > 0)
-            DongInfo(sb, "Chứng từ liên quan", chiTiet.MaChungTuLienQuanText);
-        else
-            DongInfo(sb, "Mã tham chiếu", chiTiet.MaThamChieuHienThi);
+        DongInfo(sb, "Nguồn quỹ", chiTiet.NguonQuyHienThi);
+        DongInfo(sb, "Mã tham chiếu", chiTiet.MaThamChieuHienThi);
         DongInfo(sb, "Người lập phiếu", chiTiet.NguoiThucHien);
         sb.Append("</table>");
 
         // =========================================================
-        // NHÓM 4: PHÂN BỔ VÀO CHỨNG TỪ (nếu có)
-        // =========================================================
-        var coPhanBo = chiTiet.ChungTuLienQuans.Count > 0;
-        if (coPhanBo)
-        {
-            sb.Append("<hr class=\"sep\">");
-            sb.Append("<table class=\"items\">");
-            sb.Append("<thead><tr>");
-            sb.Append("<th style=\"width:10%;\" class=\"right\">STT</th>");
-            sb.Append("<th style=\"width:52%;\">Chứng từ liên quan</th>");
-            sb.Append("<th style=\"width:38%;\" class=\"right\">Số tiền phân bổ</th>");
-            sb.Append("</tr></thead><tbody>");
-
-            for (var index = 0; index < chiTiet.ChungTuLienQuans.Count; index++)
-            {
-                var chungTu = chiTiet.ChungTuLienQuans[index];
-                sb.Append("<tr>");
-                sb.Append("<td class=\"right\">").Append(index + 1).Append("</td>");
-                sb.Append("<td>")
-                  .Append(Enc(chungTu.MaChungTu))
-                  .Append(" <span style=\"color:#666;\">(")
-                  .Append(Enc(chungTu.LoaiHienThi))
-                  .Append(")</span></td>");
-                sb.Append("<td class=\"right\">").Append(Enc(chungTu.SoTienPhanBoHienThi)).Append("</td>");
-                sb.Append("</tr>");
-            }
-
-            sb.Append("</tbody></table>");
-        }
-
-        // =========================================================
-        // NHÓM 5: TỔNG KẾT CÔNG NỢ
+        // NHÓM 4: TỔNG KẾT CÔNG NỢ
         // =========================================================
         sb.Append("<hr class=\"sep\">");
         sb.Append("<div class=\"sum\">");
         DongTien(sb, "Công nợ trước thanh toán", chiTiet.CongNoTruoc);
 
-        sb.Append("<div class=\"row pay\"><span>SỐ TIỀN THỰC NHẬN</span>")
+        sb.Append("<div class=\"row pay\"><span>SỐ TIỀN THANH TOÁN ĐỢT NÀY</span>")
           .Append("<span class=\"val\">").Append(Tien(chiTiet.SoTien)).Append("</span></div>");
 
+        DongTien(sb, "Công nợ được thanh toán", chiTiet.TienCanTru);
         DongTien(sb, "Công nợ còn lại", chiTiet.CongNoSau, chiTiet.DaTraHet ? "paidoff" : "debt");
+        if (chiTiet.TienDu > 0m)
+            DongTien(sb, "Tiền thanh toán dư", chiTiet.TienDu);
+        if (chiTiet.SoDuTraTruocSau > 0m)
+            DongTien(sb, "Số dư trả trước", chiTiet.SoDuTraTruocSau);
 
         sb.Append("</div>");
 
@@ -344,7 +310,7 @@ public static class PhieuThuPrintService
         return false;
     }
 
-    private static async Task<bool> ChayLenhInAsync(
+    internal static async Task<bool> ChayLenhInAsync(
         string trinhDuyet,
         string cheDoHeadless,
         string url,
@@ -416,7 +382,7 @@ public static class PhieuThuPrintService
         }
     }
 
-    private static string CssPageSize(string kho) => kho switch
+    internal static string CssPageSize(string kho) => kho switch
     {
         ThongTinTiem.KhoGiay58 => "58mm auto",
         ThongTinTiem.KhoGiayA4 => "A4",
@@ -447,7 +413,7 @@ public static class PhieuThuPrintService
 
     private static string Tien(decimal giaTri) => giaTri.ToString("N0", Vi) + " đ";
 
-    private static string MaAnToan(string? ma)
+    internal static string MaAnToan(string? ma)
     {
         if (string.IsNullOrWhiteSpace(ma))
             return "phieuthu";
@@ -472,7 +438,7 @@ public static class PhieuThuPrintService
     /// Đọc file ảnh và nhúng thẳng vào HTML dạng data URI để bản in không phụ
     /// thuộc đường dẫn file (tái dùng cách của HoaDonPrintService).
     /// </summary>
-    private static string AnhDataUri(string? duongDan)
+    internal static string AnhDataUri(string? duongDan)
     {
         if (string.IsNullOrWhiteSpace(duongDan) || !File.Exists(duongDan))
             return "";
@@ -498,7 +464,7 @@ public static class PhieuThuPrintService
         }
     }
 
-    private static string Enc(string? value)
+    internal static string Enc(string? value)
         => string.IsNullOrEmpty(value)
             ? ""
             : value.Replace("&", "&amp;")

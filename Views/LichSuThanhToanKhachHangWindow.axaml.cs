@@ -446,16 +446,24 @@ public partial class LichSuThanhToanKhachHangWindow : Window
 
         try
         {
-            // Đọc đúng dữ liệu thực tế từ database: công nợ trước/sau lấy
-            // nguyên vẹn từ sổ cái, danh sách phân bổ chứng từ lấy theo mã
-            // phiếu thu để hiển thị đủ mọi chứng từ liên quan.
+            // Công nợ trước/sau và số dư trả trước lấy từ snapshot Issue #142.
+            // Dữ liệu phân bổ vẫn được đọc để phục vụ đối chiếu nhưng không hiển
+            // thị trên biên nhận (Issue #131).
             var allocations = await _database.GetPhanBoThanhToanKhachHangAsync(record.MaGiaoDich);
+            var snapshot = _customerId > 0
+                ? await _database.GetDebtSnapshotByCodeAsync(true, _customerId, record.MaGiaoDich)
+                : null;
+            var khachHang = _customerId > 0
+                ? await _database.GetKhachHangByIdAsync(_customerId)
+                : null;
             var chiTiet = ChiTietThanhToanKhachHang.Tao(
                 record,
                 string.IsNullOrWhiteSpace(record.MaKhachHang) ? _customerCode : record.MaKhachHang,
                 _customerName,
                 allocations,
-                record.MaThamChieu);
+                record.MaThamChieu,
+                snapshot);
+            chiTiet.SoDienThoai = khachHang?.SoDienThoai ?? "";
 
             var dialog = new ChiTietThanhToanKhachHangWindow(_database, chiTiet);
             await dialog.ShowDialog(this);

@@ -70,15 +70,17 @@ public partial class ChiTietThanhToanKhachHangWindow : Window
         TxtThoiGian.Text = chiTiet.ThoiGianText;
         TxtPhuongThuc.Text = chiTiet.PhuongThucHienThi;
         TxtNguoiThucHien.Text = HienThi(chiTiet.NguoiThucHien);
-        TxtMaThamChieu.Text = chiTiet.ChungTuLienQuans.Count > 0
-            ? chiTiet.MaChungTuLienQuanText
-            : chiTiet.MaThamChieuHienThi;
+        TxtMaThamChieu.Text = chiTiet.MaThamChieuHienThi;
         TxtGhiChu.Text = chiTiet.GhiChuHienThi;
+        TxtNoiDungChiTiet.Text = HienThi(chiTiet.GiaoDich.GhiChu);
 
-        // Phần 2C: chi tiết công nợ — số liệu gốc từ database.
+        // Phần 2C: chi tiết công nợ — số liệu gốc/snapshot từ database.
         TxtCongNoTruoc.Text = chiTiet.CongNoTruocText;
         TxtSoTienChiTiet.Text = chiTiet.SoTienText;
         TxtCongNoSau.Text = chiTiet.CongNoSauText;
+        TxtTienCanTru.Text = chiTiet.TienCanTruText;
+        TxtTienDu.Text = chiTiet.TienDuText;
+        TxtSoDuTraTruocSau.Text = chiTiet.SoDuTraTruocSauText;
 
         if (chiTiet.DaHuy)
         {
@@ -108,13 +110,6 @@ public partial class ChiTietThanhToanKhachHangWindow : Window
             TxtSoQuy.Foreground = Brush.Parse("#027A48");
         }
 
-        // Phần 2D: chứng từ liên quan.
-        ChungTuList.ItemsSource = chiTiet.ChungTuLienQuans;
-        TxtSoChungTu.Text = chiTiet.ChungTuLienQuans.Count == 1
-            ? "1 chứng từ"
-            : $"{chiTiet.ChungTuLienQuans.Count} chứng từ";
-        TxtKhongChungTu.IsVisible = chiTiet.ChungTuLienQuans.Count == 0;
-
         // Thông tin hủy phiếu.
         HuyCard.IsVisible = chiTiet.DaHuy;
         TxtNguoiHuy.Text = HienThi(chiTiet.GiaoDich.NguoiHuy);
@@ -141,6 +136,10 @@ public partial class ChiTietThanhToanKhachHangWindow : Window
         {
             _chiTiet.ThongTinTiem = new ThongTinTiem();
         }
+
+        var tiem = _chiTiet.ThongTinTiem;
+        TxtTenCuaHang.Text = string.IsNullOrWhiteSpace(tiem.TenTiem) ? "Shop Hoa" : tiem.TenTiem.Trim();
+        TxtDiaChiCuaHang.Text = tiem.DiaChiHienThi;
     }
 
     // =========================================================
@@ -298,67 +297,6 @@ public partial class ChiTietThanhToanKhachHangWindow : Window
         finally
         {
             BtnExcel.IsEnabled = true;
-        }
-    }
-
-    // =========================================================
-    // MỞ CHỨNG TỪ LIÊN QUAN (Phần 2D)
-    // =========================================================
-
-    private async void OnMoChungTuClick(object? sender, RoutedEventArgs e)
-    {
-        if (sender is not Button { Tag: ChungTuLienQuanItem chungTu })
-            return;
-
-        try
-        {
-            if (chungTu.LaHoaDon)
-            {
-                var receipt = await _database.GetHoaDonBanHangTheoMaAsync(chungTu.MaChungTu);
-                if (receipt is null)
-                {
-                    await NotificationWindow.ShowWarningAsync(
-                        $"Không tìm thấy hóa đơn {chungTu.MaChungTu} trong cơ sở dữ liệu.",
-                        "Không tìm thấy chứng từ",
-                        this);
-                    return;
-                }
-
-                receipt.ThongTinTiem = _chiTiet.ThongTinTiem ?? new ThongTinTiem();
-                var invoiceWindow = new InvoiceWindow(receipt);
-                await invoiceWindow.ShowDialog(this);
-                return;
-            }
-
-            if (chungTu.LaPhieuNhap)
-            {
-                var detail = await _database.GetPhieuNhapHangDetailTheoMaAsync(chungTu.MaChungTu);
-                if (detail is null)
-                {
-                    await NotificationWindow.ShowWarningAsync(
-                        $"Không tìm thấy phiếu nhập {chungTu.MaChungTu} trong cơ sở dữ liệu.",
-                        "Không tìm thấy chứng từ",
-                        this);
-                    return;
-                }
-
-                var phieuNhapWindow = new PhieuNhapDetailWindow(detail);
-                await phieuNhapWindow.ShowDialog(this);
-                return;
-            }
-
-            await NotificationWindow.ShowAsync(
-                $"Mã tham chiếu {chungTu.MaChungTu} không phải hóa đơn hay phiếu nhập, không thể mở trực tiếp.",
-                "Không mở được chứng từ",
-                NotificationType.Info,
-                this);
-        }
-        catch (Exception ex)
-        {
-            await NotificationWindow.ShowErrorAsync(
-                $"Không mở được chứng từ {chungTu.MaChungTu}: {ex.Message}",
-                "Lỗi mở chứng từ",
-                this);
         }
     }
 

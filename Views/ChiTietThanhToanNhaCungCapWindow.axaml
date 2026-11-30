@@ -1,0 +1,178 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="ShopHoa.Views.ChiTietThanhToanNhaCungCapWindow"
+        x:CompileBindings="False"
+        Title="Chi tiết thanh toán công nợ nhà cung cấp"
+        Width="1020" Height="700"
+        MinWidth="920" MinHeight="600"
+        WindowStartupLocation="CenterOwner">
+
+  <Window.Styles>
+    <Style Selector="Button">
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button:disabled">
+      <Setter Property="Opacity" Value="0.5" />
+    </Style>
+  </Window.Styles>
+
+  <Border Background="White" Margin="14" CornerRadius="14"
+          BorderBrush="#D8E5E0" BorderThickness="1" Padding="22">
+    <Grid RowDefinitions="Auto,*,Auto">
+      <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+        <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+          <TextBlock Text="🧾" FontSize="28" VerticalAlignment="Center" />
+          <StackPanel Spacing="2">
+            <TextBlock x:Name="TxtTenCuaHang" Text="VỰA HOA NHÀ HUY" FontSize="11"
+                       Foreground="#7A918B" FontWeight="SemiBold" />
+            <TextBlock x:Name="TxtDiaChiCuaHang" Text="" FontSize="10.5" Foreground="#98A2B3" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock x:Name="TxtLoaiGiaoDich" Text="Thanh toán nhà cung cấp" FontSize="18"
+                         FontWeight="Bold" Foreground="#163F38" />
+              <TextBlock Text="•" FontSize="16" Foreground="#A5B8B2" VerticalAlignment="Center" />
+              <TextBlock x:Name="TxtMaPhieuThuHeader" Text="" FontSize="16"
+                         FontWeight="SemiBold" Foreground="#087F6E" VerticalAlignment="Center" />
+            </StackPanel>
+            <Border x:Name="StatusBadge" Background="#E7FBF2" CornerRadius="6"
+                    Padding="8,3" HorizontalAlignment="Left">
+              <TextBlock x:Name="TxtTrangThaiBadge" Text="Hoàn thành" FontSize="11.5"
+                         FontWeight="SemiBold" Foreground="#027A48" />
+            </Border>
+          </StackPanel>
+        </StackPanel>
+        <StackPanel Grid.Column="1" HorizontalAlignment="Right" Spacing="2">
+          <TextBlock Text="SỐ TIỀN THANH TOÁN" FontSize="10.5" FontWeight="SemiBold"
+                     Foreground="#7A918B" HorizontalAlignment="Right" />
+          <TextBlock x:Name="TxtSoTienHeader" Text="0 đ" FontSize="22" FontWeight="Bold"
+                     Foreground="#087F6E" />
+        </StackPanel>
+      </Grid>
+
+      <ScrollViewer Grid.Row="1" Margin="0,16,0,0" VerticalScrollBarVisibility="Auto">
+        <Grid ColumnDefinitions="1.15*,0.85*" ColumnSpacing="16">
+          <StackPanel Spacing="14">
+            <Border Background="#FFFFFF" BorderBrush="#D8E5E0" BorderThickness="1"
+                    CornerRadius="12" Padding="18,14">
+              <StackPanel Spacing="9">
+                <TextBlock Text="THÔNG TIN GIAO DỊCH" FontSize="11.5" FontWeight="SemiBold"
+                           Foreground="#61736E" />
+                <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"
+                      RowSpacing="7">
+                  <TextBlock Text="Mã phiếu chi" Grid.Row="0" FontSize="12.5" Foreground="#61736E" />
+                  <TextBlock x:Name="TxtMaGiaoDich" Grid.Row="0" Grid.Column="1" FontSize="13"
+                             FontWeight="SemiBold" Foreground="#163F38" />
+                  <TextBlock Text="Nhà cung cấp" Grid.Row="1" FontSize="12.5" Foreground="#61736E" />
+                  <TextBlock x:Name="TxtTenNhaCungCap" Grid.Row="1" Grid.Column="1" FontSize="13"
+                             FontWeight="SemiBold" Foreground="#163F38" TextWrapping="Wrap" />
+                  <TextBlock Text="Đơn vị nhận" Grid.Row="2" FontSize="12.5" Foreground="#61736E" />
+                  <TextBlock x:Name="TxtDonViNhan" Grid.Row="2" Grid.Column="1" FontSize="13"
+                             Foreground="#344B45" />
+                  <TextBlock Text="Số điện thoại" Grid.Row="3" FontSize="12.5" Foreground="#61736E" />
+                  <TextBlock x:Name="TxtSoDienThoai" Grid.Row="3" Grid.Column="1" FontSize="13"
+                             Foreground="#344B45" />
+                  <TextBlock Text="Thời gian" Grid.Row="4" FontSize="12.5" Foreground="#61736E" />
+                  <TextBlock x:Name="TxtThoiGian" Grid.Row="4" Grid.Column="1" FontSize="13"
+                             Foreground="#344B45" />
+                  <TextBlock Text="Phương thức" Grid.Row="5" FontSize="12.5" Foreground="#61736E" />
+                  <TextBlock x:Name="TxtPhuongThuc" Grid.Row="5" Grid.Column="1" FontSize="13"
+                             Foreground="#344B45" />
+                  <TextBlock Text="Nguồn quỹ" Grid.Row="6" FontSize="12.5" Foreground="#61736E" />
+                  <TextBlock x:Name="TxtNguonQuy" Grid.Row="6" Grid.Column="1" FontSize="13"
+                             Foreground="#344B45" />
+                  <TextBlock Text="Mã tham chiếu" Grid.Row="7" FontSize="12.5" Foreground="#61736E" />
+                  <TextBlock x:Name="TxtMaThamChieu" Grid.Row="7" Grid.Column="1" FontSize="13"
+                             Foreground="#344B45" />
+                  <TextBlock Text="Người thực hiện" Grid.Row="8" FontSize="12.5" Foreground="#61736E" />
+                  <TextBlock x:Name="TxtNguoiThucHien" Grid.Row="8" Grid.Column="1" FontSize="13"
+                             Foreground="#344B45" />
+                </Grid>
+              </StackPanel>
+            </Border>
+
+            <Border Background="#FFFFFF" BorderBrush="#D8E5E0" BorderThickness="1"
+                    CornerRadius="12" Padding="18,14">
+              <StackPanel Spacing="8">
+                <TextBlock Text="NỘI DUNG THANH TOÁN" FontSize="11.5" FontWeight="SemiBold"
+                           Foreground="#61736E" />
+                <TextBlock x:Name="TxtNoiDungChiTiet" Text="—" FontSize="13" Foreground="#344B45"
+                           TextWrapping="Wrap" />
+              </StackPanel>
+            </Border>
+
+            <Border x:Name="HuyCard" IsVisible="False" Background="#FFFBFA"
+                    BorderBrush="#FECACA" BorderThickness="1" CornerRadius="12" Padding="18,14">
+              <StackPanel Spacing="8">
+                <TextBlock Text="THÔNG TIN HỦY PHIẾU" FontSize="11.5" FontWeight="SemiBold"
+                           Foreground="#B42318" />
+                <TextBlock x:Name="TxtNguoiHuy" FontSize="13" Foreground="#991B1B" />
+                <TextBlock x:Name="TxtThoiGianHuy" FontSize="12.5" Foreground="#991B1B" />
+                <TextBlock x:Name="TxtLyDoHuy" FontSize="12.5" Foreground="#991B1B" TextWrapping="Wrap" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
+          <StackPanel Grid.Column="1" Spacing="14">
+            <Border Background="#FFFFFF" BorderBrush="#D8E5E0" BorderThickness="1"
+                    CornerRadius="12" Padding="18,14">
+              <StackPanel Spacing="12">
+                <TextBlock Text="CHI TIẾT CÔNG NỢ" FontSize="11.5" FontWeight="SemiBold"
+                           Foreground="#61736E" />
+                <Grid ColumnDefinitions="*,Auto" RowSpacing="6">
+                  <TextBlock Text="Công nợ trước thanh toán" FontSize="13" Foreground="#31534B"
+                             VerticalAlignment="Center" />
+                  <TextBlock x:Name="TxtCongNoTruoc" Grid.Column="1" Text="0 đ" FontSize="14"
+                             FontWeight="Bold" Foreground="#31534B" VerticalAlignment="Center" />
+                </Grid>
+                <Border Background="#F0F9F6" BorderBrush="#D8EDE6" BorderThickness="1"
+                        CornerRadius="10" Padding="14,10">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="SỐ TIỀN THANH TOÁN ĐỢT NÀY" FontSize="11" FontWeight="SemiBold"
+                               Foreground="#087F6E" VerticalAlignment="Center" />
+                    <TextBlock x:Name="TxtSoTienChiTiet" Grid.Column="1" Text="0 đ" FontSize="20"
+                               FontWeight="Bold" Foreground="#087F6E" VerticalAlignment="Center" />
+                  </Grid>
+                </Border>
+                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="6">
+                  <TextBlock Text="Công nợ được thanh toán" FontSize="12.5" Foreground="#31534B" />
+                  <TextBlock x:Name="TxtTienCanTru" Grid.Column="1" Text="0 đ" FontSize="13"
+                             FontWeight="SemiBold" Foreground="#31534B" />
+                  <TextBlock Grid.Row="1" Text="Công nợ còn lại" FontSize="12.5" Foreground="#31534B" />
+                  <TextBlock x:Name="TxtCongNoSau" Grid.Row="1" Grid.Column="1" Text="0 đ" FontSize="16"
+                             FontWeight="Bold" Foreground="#D92D20" />
+                  <TextBlock Grid.Row="2" Text="Tiền thanh toán dư" FontSize="12.5" Foreground="#31534B" />
+                  <TextBlock x:Name="TxtTienDu" Grid.Row="2" Grid.Column="1" Text="0 đ" FontSize="13"
+                             FontWeight="SemiBold" Foreground="#8A5A00" />
+                  <TextBlock Grid.Row="3" Text="Số dư trả trước sau giao dịch" FontSize="12.5"
+                             Foreground="#31534B" />
+                  <TextBlock x:Name="TxtSoDuTraTruocSau" Grid.Row="3" Grid.Column="1" Text="0 đ"
+                             FontSize="13" FontWeight="SemiBold" Foreground="#087F6E" />
+                </Grid>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </Grid>
+      </ScrollViewer>
+
+      <Border Grid.Row="2" Margin="0,14,0,0" Background="#F7FAF9" CornerRadius="10" Padding="12,9">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock x:Name="TxtTrangThai" Text="" FontSize="12" Foreground="#027A48"
+                     VerticalAlignment="Center" TextWrapping="Wrap" />
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <Button x:Name="BtnSaoChep" Content="⧉  Sao chép" Padding="12,7" FontSize="12"
+                    Background="#FFFFFF" Foreground="#31534B" BorderBrush="#D8E5E0"
+                    BorderThickness="1" CornerRadius="8" Click="OnSaoChepClick"
+                    ToolTip.Tip="Sao chép nội dung để gửi qua Zalo/Messenger" />
+            <Button x:Name="BtnIn" Content="🖨  In" Padding="12,7" FontSize="12"
+                    Background="#FFFFFF" Foreground="#31534B" BorderBrush="#D8E5E0"
+                    BorderThickness="1" CornerRadius="8" Click="OnInClick" />
+            <Button x:Name="BtnPdf" Content="⇩  PDF" Padding="12,7" FontSize="12"
+                    Background="#087F6E" Foreground="White" BorderThickness="0"
+                    CornerRadius="8" Click="OnPdfClick" />
+            <Button Content="Đóng" Padding="16,7" FontSize="12" Background="#F3F8F6"
+                    Foreground="#31534B" BorderThickness="0" CornerRadius="8" Click="OnDongClick" />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Grid>
+  </Border>
+</Window>

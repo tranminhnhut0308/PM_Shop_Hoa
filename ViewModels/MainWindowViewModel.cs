@@ -1179,15 +1179,20 @@ public partial class MainWindowViewModel : ObservableObject
         if (snapshot is null || OwnerWindow is null)
             return;
 
-        var noiDung = NoiDungChiTietSnapshot(snapshot, true);
-        if (snapshot.Loai == LoaiGiaoDichCongNo.ThuNo)
+        if (snapshot.Loai == LoaiGiaoDichCongNo.ThuNo && SelectedCustomerId is uint khachHangId)
         {
-            var allocations = await _db.GetPhanBoThanhToanKhachHangAsync(snapshot.MaChungTu);
-            foreach (var allocation in allocations)
-                noiDung += $"\n  {allocation.MaHoaDon}: {allocation.SoTien:N0} đ";
+            var chiTiet = await _db.GetChiTietThanhToanKhachHangTheoMaAsync(snapshot.MaChungTu, khachHangId);
+            if (chiTiet is not null)
+            {
+                await new ChiTietThanhToanKhachHangWindow(_db, chiTiet).ShowDialog(OwnerWindow);
+                return;
+            }
         }
 
-        await new ConfirmationWindow("Chi tiết giao dịch công nợ khách hàng", noiDung, "Đóng")
+        await new ConfirmationWindow(
+                "Chi tiết giao dịch công nợ khách hàng",
+                NoiDungChiTietSnapshot(snapshot, true),
+                "Đóng")
             .ShowDialog(OwnerWindow);
     }
 
@@ -1197,15 +1202,30 @@ public partial class MainWindowViewModel : ObservableObject
         if (snapshot is null || OwnerWindow is null)
             return;
 
-        var noiDung = NoiDungChiTietSnapshot(snapshot, false);
         if (snapshot.Loai == LoaiGiaoDichCongNo.ThanhToan)
         {
-            var allocations = await _db.GetPhanBoThanhToanNhaCungCapAsync(snapshot.MaChungTu);
-            foreach (var allocation in allocations)
-                noiDung += $"\n  {allocation.MaPhieuNhap}: {allocation.SoTien:N0} đ";
+            var nhaCungCapId = ExpandedSupplierRow?.SupplierId;
+            if (nhaCungCapId is uint supplierId && supplierId > 0)
+            {
+                var records = await _db.GetLichSuThanhToanCongNoNhaCungCapAsync(
+                    supplierId, null, null, snapshot.MaChungTu, 10, 0);
+                var record = records.FirstOrDefault(x =>
+                    string.Equals(x.MaGiaoDich, snapshot.MaChungTu, StringComparison.OrdinalIgnoreCase));
+                if (record is not null)
+                {
+                    var chiTiet = ChiTietThanhToanNhaCungCap.Tao(record, snapshot);
+                    var supplier = await _db.GetNhaCungCapByIdAsync(supplierId);
+                    chiTiet.SoDienThoai = supplier?.SoDienThoai ?? "";
+                    await new ChiTietThanhToanNhaCungCapWindow(_db, chiTiet).ShowDialog(OwnerWindow);
+                    return;
+                }
+            }
         }
 
-        await new ConfirmationWindow("Chi tiết giao dịch công nợ nhà cung cấp", noiDung, "Đóng")
+        await new ConfirmationWindow(
+                "Chi tiết giao dịch công nợ nhà cung cấp",
+                NoiDungChiTietSnapshot(snapshot, false),
+                "Đóng")
             .ShowDialog(OwnerWindow);
     }
 
