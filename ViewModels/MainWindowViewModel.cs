@@ -1107,6 +1107,7 @@ public partial class MainWindowViewModel : ObservableObject
             detail.NapLichSuMuaHang(await historyTask);
             detail.NapLichSuTraTruoc(await traTruocTask);
             detail.ThongKe = await statsTask;
+            await TaiSnapshotCongNoKhachHangAsync(1);
             detail.IsLoading = false;
 
             StatusMessage = full.TenKhachHang;
@@ -1116,6 +1117,109 @@ public partial class MainWindowViewModel : ObservableObject
             detail.IsLoading = false;
             StatusMessage = "Không thể tải chi tiết khách hàng: " + ex.Message;
         }
+    }
+
+    private async Task TaiSnapshotCongNoKhachHangAsync(int page)
+    {
+        var detail = SelectedCustomer?.Detail;
+        var khachHangId = SelectedCustomerId;
+        if (detail is null || khachHangId is null || khachHangId.Value == 0)
+            return;
+
+        try
+        {
+            await _db.RecalculateDebtSnapshotsAsync(true, khachHangId.Value, null);
+            var itemsTask = _db.GetDebtSnapshotsAsync(
+                true, khachHangId.Value, null, null, null, page, detail.SnapshotPageSize);
+            var countTask = _db.CountDebtSnapshotsAsync(true, khachHangId.Value, null, null, null);
+            await Task.WhenAll(itemsTask, countTask);
+            detail.NapSnapshotCongNo(await itemsTask, await countTask, page, detail.SnapshotPageSize);
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Không tải được lịch sử công nợ: {ex.Message}";
+            SafeLog.WriteError("Loi tai snapshot cong no khach hang", ex);
+        }
+    }
+
+    [RelayCommand]
+    private Task CustomerSnapshotTrangDauAsync() => TaiSnapshotCongNoKhachHangAsync(1);
+
+    [RelayCommand]
+    private Task CustomerSnapshotTrangTruocAsync()
+    {
+        var detail = SelectedCustomer?.Detail;
+        return detail is null
+            ? Task.CompletedTask
+            : TaiSnapshotCongNoKhachHangAsync(Math.Max(1, detail.SnapshotPage - 1));
+    }
+
+    [RelayCommand]
+    private Task CustomerSnapshotTrangSauAsync()
+    {
+        var detail = SelectedCustomer?.Detail;
+        return detail is null
+            ? Task.CompletedTask
+            : TaiSnapshotCongNoKhachHangAsync(Math.Min(detail.SnapshotTotalPages, detail.SnapshotPage + 1));
+    }
+
+    [RelayCommand]
+    private Task CustomerSnapshotTrangCuoiAsync()
+    {
+        var detail = SelectedCustomer?.Detail;
+        return detail is null
+            ? Task.CompletedTask
+            : TaiSnapshotCongNoKhachHangAsync(detail.SnapshotTotalPages);
+    }
+
+    [RelayCommand]
+    private async Task XemChiTietSnapshotKhachHangAsync(SnapshotCongNo? snapshot)
+    {
+        if (snapshot is null || OwnerWindow is null)
+            return;
+
+        var noiDung = NoiDungChiTietSnapshot(snapshot, true);
+        if (snapshot.Loai == LoaiGiaoDichCongNo.ThuNo)
+        {
+            var allocations = await _db.GetPhanBoThanhToanKhachHangAsync(snapshot.MaChungTu);
+            foreach (var allocation in allocations)
+                noiDung += $"\n  {allocation.MaHoaDon}: {allocation.SoTien:N0} đ";
+        }
+
+        await new ConfirmationWindow("Chi tiết giao dịch công nợ khách hàng", noiDung, "Đóng")
+            .ShowDialog(OwnerWindow);
+    }
+
+    [RelayCommand]
+    private async Task XemChiTietSnapshotNhaCungCapAsync(SnapshotCongNo? snapshot)
+    {
+        if (snapshot is null || OwnerWindow is null)
+            return;
+
+        var noiDung = NoiDungChiTietSnapshot(snapshot, false);
+        if (snapshot.Loai == LoaiGiaoDichCongNo.ThanhToan)
+        {
+            var allocations = await _db.GetPhanBoThanhToanNhaCungCapAsync(snapshot.MaChungTu);
+            foreach (var allocation in allocations)
+                noiDung += $"\n  {allocation.MaPhieuNhap}: {allocation.SoTien:N0} đ";
+        }
+
+        await new ConfirmationWindow("Chi tiết giao dịch công nợ nhà cung cấp", noiDung, "Đóng")
+            .ShowDialog(OwnerWindow);
+    }
+
+    private static string NoiDungChiTietSnapshot(SnapshotCongNo snapshot, bool laKhachHang)
+    {
+        return $"Mã chứng từ: {snapshot.MaChungTu}\n"
+            + $"Thời gian: {snapshot.ThoiGianHienThi}\n"
+            + $"Loại giao dịch: {snapshot.LoaiGiaoDichHienThi}\n"
+            + $"Tổng tiền hóa đơn: {snapshot.TongTienHoaDonText}\n"
+            + $"Số tiền thanh toán: {snapshot.SoTienThanhToanText}\n"
+            + $"Nguồn tiền thanh toán: {snapshot.NguonTienHienThi}\n"
+            + $"Công nợ trước giao dịch: {snapshot.CongNoTruoc:N0} đ\n"
+            + $"Công nợ sau giao dịch: {snapshot.CongNoSauText}\n"
+            + $"Số dư trả trước sau giao dịch: {snapshot.SoDuTraTruocSauText}\n"
+            + $"Đối tác: {(laKhachHang ? "Khách hàng" : "Nhà cung cấp")}";
     }
 
     private void DongChiTietKhachHang()

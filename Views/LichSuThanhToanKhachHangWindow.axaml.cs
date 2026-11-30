@@ -19,8 +19,6 @@ public partial class LichSuThanhToanKhachHangWindow : Window
     private readonly string _customerName;
     private IReadOnlyList<ThanhToanCongNoKhachHang> _visibleRecords = [];
     private ThanhToanCongNoLichSuThongKe _summary = new();
-    private IReadOnlyList<SnapshotCongNo> _snapshotRecords = [];
-    private TongHopSnapshotCongNo _snapshotSummary = new();
     private string _appliedKeyword = "";
     private int _totalCount;
     private int _currentPage = 1;
@@ -88,48 +86,16 @@ public partial class LichSuThanhToanKhachHangWindow : Window
         LoadingIndicator.IsVisible = true;
         LoadingState.IsVisible = true;
         LichSuGrid.IsEnabled = false;
-        SnapshotGrid.IsEnabled = false;
     }
-
-    private bool CheDoSnapshot => ChkSnapshotMode.IsChecked == true;
 
     private async Task TaiTrangHienTaiAsync(int loadVersion)
     {
         var tuNgay = TuNgayPicker.SelectedDate?.Date;
-        var denNgayDen = DenNgayPicker.SelectedDate?.Date;
-
-        if (_customerId > 0)
-            await _database.RecalculateDebtSnapshotsAsync(true, _customerId, null);
-
-        if (CheDoSnapshot)
-        {
-            var recordsTask = _database.GetDebtSnapshotsAsync(
-                true, _customerId, tuNgay, denNgayDen, _appliedKeyword, _currentPage, _pageSize);
-            var countTask = _database.CountDebtSnapshotsAsync(
-                true, _customerId, tuNgay, denNgayDen, _appliedKeyword);
-            var summaryTask = _database.GetDebtSnapshotSummaryAsync(true, _customerId);
-            await Task.WhenAll(recordsTask, countTask, summaryTask);
-
-            if (loadVersion != _loadVersion)
-                return;
-
-            _snapshotRecords = await recordsTask;
-            _snapshotSummary = await summaryTask;
-            _totalCount = await countTask;
-            _currentPage = Math.Clamp(_currentPage, 1, TongSoTrang);
-            SnapshotGrid.ItemsSource = _snapshotRecords;
-            CapNhatThongKe();
-            CapNhatTrangHienTai();
-            return;
-        }
-
+        var denNgay = DenNgayPicker.SelectedDate?.Date.AddDays(1);
         var (summary, records) = await TaiTrangAsync(
-            tuNgay, denNgayDen?.AddDays(1), _appliedKeyword, _currentPage, _pageSize);
-        if (loadVersion != _loadVersion)
-            return;
-
-        _snapshotSummary = await _database.GetDebtSnapshotSummaryAsync(true, _customerId);
-        HienThiTrang(summary, records);
+            tuNgay, denNgay, _appliedKeyword, _currentPage, _pageSize);
+        if (loadVersion == _loadVersion)
+            HienThiTrang(summary, records);
     }
 
     private void HienThiLoiTaiDuLieu(Exception exception)
@@ -144,7 +110,6 @@ public partial class LichSuThanhToanKhachHangWindow : Window
         LoadingIndicator.IsVisible = false;
         LoadingState.IsVisible = false;
         LichSuGrid.IsEnabled = true;
-        SnapshotGrid.IsEnabled = true;
         EmptyState.IsVisible = _totalCount == 0 && !TxtDateError.IsVisible;
     }
 
@@ -181,11 +146,8 @@ public partial class LichSuThanhToanKhachHangWindow : Window
     private void XoaDuLieuTrang()
     {
         _visibleRecords = [];
-        _snapshotRecords = [];
         _totalCount = 0;
         _summary = new ThanhToanCongNoLichSuThongKe();
-        _snapshotSummary = new TongHopSnapshotCongNo();
-        SnapshotGrid.ItemsSource = _snapshotRecords;
         CapNhatThongKe();
         CapNhatTrangHienTai();
     }
@@ -215,19 +177,13 @@ public partial class LichSuThanhToanKhachHangWindow : Window
 
     private void CapNhatThongKe()
     {
-        var tongMua = _snapshotSummary.TongTienDaMua;
-        var daTra = _snapshotSummary.TongTienDaThanhToan;
-        var conNo = _snapshotSummary.CongNoHienTai;
-        var traTruoc = _snapshotSummary.SoDuTraTruoc;
-
-        TxtTongMua.Text = $"{tongMua:N0} đ";
-        TxtDaThanhToan.Text = $"{daTra:N0} đ";
-        TxtConNoHienTai.Text = $"{conNo:N0} đ";
-        TxtSoDuTraTruoc.Text = $"{traTruoc:N0} đ";
-        TxtTongGiaoDich.Text = $"{_totalCount:N0}";
-
-        var traTruocStr = traTruoc > 0 ? $" • Trả trước: {traTruoc:N0} đ" : "";
-        TxtKhachHang.Text = $"{_customerCode} - {_customerName} • Công nợ hiện tại: {conNo:N0} đ{traTruocStr}";
+        TxtTongTien.Text = $"{_summary.TongTienDaThanhToan:N0} đ";
+        TxtTongGiaoDich.Text = $"{_summary.TongSoGiaoDich:N0}";
+        TxtCongNoTruoc.Text = $"{_summary.CongNoTruocThanhToan:N0} đ";
+        TxtCongNoSau.Text = $"{_summary.CongNoSauThanhToan:N0} đ";
+        TxtCongNoHienTai.Text = $"{_summary.CongNoHienTai:N0} đ";
+        var traTruocStr = _summary.SoDuTraTruoc > 0 ? $" • Trả trước: {_summary.SoDuTraTruoc:N0} đ" : "";
+        TxtKhachHang.Text = $"{_customerCode} - {_customerName} • Công nợ hiện tại: {_summary.CongNoHienTai:N0} đ{traTruocStr}";
     }
 
     private bool KiemTraKhoangNgay()
@@ -467,14 +423,11 @@ public partial class LichSuThanhToanKhachHangWindow : Window
         var skip = (_currentPage - 1) * _pageSize;
         LichSuGrid.ItemsSource = _visibleRecords;
         LichSuGrid.SelectedItem = null;
-        SnapshotGrid.ItemsSource = _snapshotRecords;
-        SnapshotGrid.SelectedItem = null;
         BtnDetail.IsEnabled = false;
         BtnHuy.IsEnabled = false;
         TxtPage.Text = $"Trang {_currentPage:N0} / {TongSoTrang:N0}";
-        var soDong = CheDoSnapshot ? _snapshotRecords.Count : _visibleRecords.Count;
         var first = _totalCount == 0 ? 0 : skip + 1;
-        var last = Math.Min(skip + soDong, _totalCount);
+        var last = Math.Min(skip + _visibleRecords.Count, _totalCount);
         TxtResultRange.Text = $"Hiển thị {first:N0}–{last:N0} / {_totalCount:N0} giao dịch";
     }
 
@@ -511,65 +464,6 @@ public partial class LichSuThanhToanKhachHangWindow : Window
         {
             TxtDateError.Text = "Không đọc được chi tiết giao dịch: " + ex.Message;
             TxtDateError.Foreground = Avalonia.Media.Brushes.Firebrick;
-            TxtDateError.IsVisible = true;
-        }
-    }
-
-    private async void OnSnapshotModeChanged(object? sender, RoutedEventArgs e)
-    {
-        var cheDoSnapshot = CheDoSnapshot;
-        SnapshotGrid.IsVisible = cheDoSnapshot;
-        LichSuGrid.IsVisible = !cheDoSnapshot;
-        _currentPage = 1;
-        await NapDuLieuAsync();
-    }
-
-    private void OnSnapshotGridDoubleTapped(object? sender, TappedEventArgs e)
-    {
-        if (SnapshotGrid.SelectedItem is SnapshotCongNo)
-            OnSnapshotDetailClick(sender, e);
-    }
-
-    private async void OnSnapshotDetailClick(object? sender, RoutedEventArgs e)
-    {
-        var snapshot = sender is Button { DataContext: SnapshotCongNo tuNut }
-            ? tuNut
-            : SnapshotGrid.SelectedItem as SnapshotCongNo;
-        if (snapshot is null)
-            return;
-
-        try
-        {
-            var noiDung = new StringBuilder();
-            noiDung.AppendLine($"Mã chứng từ: {snapshot.MaChungTu}");
-            noiDung.AppendLine($"Thời gian: {snapshot.ThoiGianHienThi}");
-            noiDung.AppendLine($"Loại giao dịch: {snapshot.LoaiGiaoDichHienThi}");
-            noiDung.AppendLine($"Tổng tiền hóa đơn: {snapshot.TongTienHoaDonText}");
-            noiDung.AppendLine($"Số tiền thanh toán: {snapshot.SoTienThanhToanText}");
-            noiDung.AppendLine($"Nguồn tiền thanh toán: {snapshot.NguonTienHienThi}");
-            noiDung.AppendLine($"Công nợ trước giao dịch: {snapshot.CongNoTruoc:N0} đ");
-            noiDung.AppendLine($"Công nợ sau giao dịch: {snapshot.CongNoSauText}");
-            noiDung.AppendLine($"Số dư trả trước sau giao dịch: {snapshot.SoDuTraTruocSauText}");
-
-            if (snapshot.Loai == LoaiGiaoDichCongNo.ThuNo)
-            {
-                var allocations = await _database.GetPhanBoThanhToanKhachHangAsync(snapshot.MaChungTu);
-                if (allocations.Count > 0)
-                {
-                    noiDung.AppendLine();
-                    noiDung.AppendLine("Phân bổ vào hóa đơn:");
-                    foreach (var allocation in allocations)
-                        noiDung.AppendLine($"  {allocation.MaHoaDon}: {allocation.SoTien:N0} đ");
-                }
-            }
-
-            var dialog = new ConfirmationWindow(
-                "Chi tiết giao dịch công nợ khách hàng", noiDung.ToString(), "Đóng");
-            await dialog.ShowDialog(this);
-        }
-        catch (Exception ex)
-        {
-            TxtDateError.Text = "Không đọc được chi tiết giao dịch: " + ex.Message;
             TxtDateError.IsVisible = true;
         }
     }

@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Reflection;
 using Avalonia.Headless;
 using ShopHoa.Helpers;
 using ShopHoa.Models;
@@ -30,7 +32,8 @@ internal static class DebtSnapshotVerifier
             return false;
         }
 
-        if (!VerifyScenario1()
+        if (!VerifyPlacement()
+            || !VerifyScenario1()
             || !VerifyScenario2Backdate()
             || !VerifyScenario3Overpayment()
             || !VerifyScenario4PrepaidInvoice()
@@ -46,6 +49,54 @@ internal static class DebtSnapshotVerifier
 
         Console.WriteLine("Logic snapshot công nợ khách hàng/nhà cung cấp: 10/10 tình huống nghiệp vụ đạt.");
         return true;
+    }
+
+    private static bool VerifyPlacement()
+    {
+        var root = TimThuMucGocRepo();
+        var mainXaml = File.ReadAllText(Path.Combine(root, "Views", "MainWindow.axaml"));
+
+        if (!mainXaml.Contains("Lịch sử công nợ và thanh toán", StringComparison.Ordinal)
+            || mainXaml.Split("Detail.SnapshotCongNos").Length - 1 < 2)
+        {
+            return KiemTra(false, "Bảng lịch sử công nợ phải nằm trong 2 tab Công nợ của MainWindow.");
+        }
+
+        if (mainXaml.Contains("Danh sách hóa đơn còn nợ", StringComparison.Ordinal))
+            return KiemTra(false, "Tiêu đề 'Danh sách hóa đơn còn nợ' phải được đổi thành 'Lịch sử công nợ và thanh toán'.");
+
+        foreach (var tenFile in new[]
+                 {
+                     "LichSuThanhToanKhachHangWindow.axaml",
+                     "LichSuThanhToanNhaCungCapWindow.axaml"
+                 })
+        {
+            var oldWindow = File.ReadAllText(Path.Combine(root, "Views", tenFile));
+            if (oldWindow.Contains("SnapshotGrid", StringComparison.Ordinal)
+                || oldWindow.Contains("ChkSnapshotMode", StringComparison.Ordinal))
+            {
+                return KiemTra(false, $"Cửa sổ {tenFile} phải giữ nguyên giao diện lịch sử thanh toán cũ.");
+            }
+        }
+
+        var flags = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+        if (typeof(ShopHoa.ViewModels.KhachHangDetailViewModel).GetProperty("SnapshotCongNos") is null
+            || typeof(ShopHoa.ViewModels.NhaCungCapDetailViewModel).GetProperty("SnapshotCongNos") is null
+            || typeof(ShopHoa.ViewModels.MainWindowViewModel).GetMethod("CustomerSnapshotTrangSauAsync", flags) is null
+            || typeof(ShopHoa.ViewModels.MainWindowViewModel).GetMethod("SupplierSnapshotTrangSauAsync", flags) is null)
+        {
+            return KiemTra(false, "ViewModel chi tiết phải có collection snapshot và lệnh phân trang.");
+        }
+
+        return true;
+    }
+
+    private static string TimThuMucGocRepo()
+    {
+        var thuMuc = AppContext.BaseDirectory;
+        while (thuMuc is not null && !File.Exists(Path.Combine(thuMuc, "ShopHoa.sln")))
+            thuMuc = Directory.GetParent(thuMuc)?.FullName;
+        return thuMuc ?? Directory.GetCurrentDirectory();
     }
 
     private static bool VerifyScenario1()
@@ -246,6 +297,7 @@ internal static class DebtSnapshotVerifier
                 .SetupWithoutStarting();
 
             var db = new ShopHoa.Services.DatabaseService();
+            _ = new ShopHoa.Views.MainWindow();
             _ = new ShopHoa.Views.LichSuThanhToanKhachHangWindow(db, 0, "", "Kiểm thử");
             _ = new ShopHoa.Views.LichSuThanhToanNhaCungCapWindow(db, null, "", "Kiểm thử");
             Console.WriteLine("UI: hai cửa sổ lịch sử công nợ khách hàng/nhà cung cấp khởi tạo thành công.");

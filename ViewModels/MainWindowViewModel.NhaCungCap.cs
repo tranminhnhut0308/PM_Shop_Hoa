@@ -526,6 +526,7 @@ public sealed partial class MainWindowViewModel
         {
             ExpandedSupplierRow = row;
             row.IsExpanded = true;
+            _ = TaiSnapshotCongNoNhaCungCapAsync(1);
             return;
         }
 
@@ -560,6 +561,7 @@ public sealed partial class MainWindowViewModel
 
             var thongKe = await _db.GetThongKeTaiChinhNhaCungCapAsync(row.SupplierId);
             detail.ThongKe = thongKe;
+            await TaiSnapshotCongNoNhaCungCapAsync(1);
         }
         catch (Exception ex)
         {
@@ -570,6 +572,59 @@ public sealed partial class MainWindowViewModel
         {
             detail.IsLoading = false;
         }
+    }
+
+    private async Task TaiSnapshotCongNoNhaCungCapAsync(int page)
+    {
+        var row = ExpandedSupplierRow;
+        var detail = row?.Detail;
+        if (row is null || detail is null || row.SupplierId == 0)
+            return;
+
+        try
+        {
+            await _db.RecalculateDebtSnapshotsAsync(false, row.SupplierId, null);
+            var itemsTask = _db.GetDebtSnapshotsAsync(
+                false, row.SupplierId, null, null, null, page, detail.SnapshotPageSize);
+            var countTask = _db.CountDebtSnapshotsAsync(false, row.SupplierId, null, null, null);
+            await Task.WhenAll(itemsTask, countTask);
+            detail.NapSnapshotCongNo(await itemsTask, await countTask, page, detail.SnapshotPageSize);
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Không tải được lịch sử công nợ nhà cung cấp: {ex.Message}";
+            SafeLog.WriteError("Loi tai snapshot cong no nha cung cap", ex);
+        }
+    }
+
+    [RelayCommand]
+    private Task SupplierSnapshotTrangDauAsync() => TaiSnapshotCongNoNhaCungCapAsync(1);
+
+    [RelayCommand]
+    private Task SupplierSnapshotTrangTruocAsync()
+    {
+        var detail = ExpandedSupplierRow?.Detail;
+        return detail is null
+            ? Task.CompletedTask
+            : TaiSnapshotCongNoNhaCungCapAsync(Math.Max(1, detail.SnapshotPage - 1));
+    }
+
+    [RelayCommand]
+    private Task SupplierSnapshotTrangSauAsync()
+    {
+        var detail = ExpandedSupplierRow?.Detail;
+        return detail is null
+            ? Task.CompletedTask
+            : TaiSnapshotCongNoNhaCungCapAsync(Math.Min(detail.SnapshotTotalPages, detail.SnapshotPage + 1));
+    }
+
+    [RelayCommand]
+    private Task SupplierSnapshotTrangCuoiAsync()
+    {
+        var detail = ExpandedSupplierRow?.Detail;
+        return detail is null
+            ? Task.CompletedTask
+            : TaiSnapshotCongNoNhaCungCapAsync(detail.SnapshotTotalPages);
     }
 
     [RelayCommand]

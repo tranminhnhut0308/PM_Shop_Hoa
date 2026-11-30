@@ -75,6 +75,59 @@ public sealed partial class NhaCungCapDetailViewModel : ObservableObject
 
     public bool HasLichSuTraTruoc => LichSuTraTruocs.Count > 0;
 
+    public ObservableCollection<SnapshotCongNo> SnapshotCongNos { get; } = new();
+
+    public bool HasSnapshotCongNo => SnapshotCongNos.Count > 0;
+
+    public int SnapshotPage { get; private set; } = 1;
+
+    public int SnapshotPageSize { get; private set; } = 10;
+
+    public int SnapshotTotalCount { get; private set; }
+
+    public int SnapshotTotalPages =>
+        Math.Max(1, (int)Math.Ceiling(SnapshotTotalCount / (double)SnapshotPageSize));
+
+    public bool CanSnapshotTrangTruoc => SnapshotPage > 1;
+
+    public bool CanSnapshotTrangSau => SnapshotPage < SnapshotTotalPages;
+
+    public string SnapshotPageText => $"Trang {SnapshotPage:N0} / {SnapshotTotalPages:N0}";
+
+    public string SnapshotRangeText
+    {
+        get
+        {
+            var batDau = SnapshotTotalCount == 0 ? 0 : (SnapshotPage - 1) * SnapshotPageSize + 1;
+            var ketThuc = Math.Min(batDau + SnapshotCongNos.Count - 1, SnapshotTotalCount);
+            return $"Hiển thị {batDau:N0}–{ketThuc:N0} / {SnapshotTotalCount:N0} giao dịch";
+        }
+    }
+
+    public void NapSnapshotCongNo(
+        IReadOnlyList<SnapshotCongNo> items,
+        int totalCount,
+        int page,
+        int pageSize)
+    {
+        SnapshotCongNos.Clear();
+        foreach (var item in items)
+            SnapshotCongNos.Add(item);
+
+        SnapshotPage = page;
+        SnapshotPageSize = pageSize;
+        SnapshotTotalCount = totalCount;
+
+        OnPropertyChanged(nameof(HasSnapshotCongNo));
+        OnPropertyChanged(nameof(SnapshotPage));
+        OnPropertyChanged(nameof(SnapshotTotalCount));
+        OnPropertyChanged(nameof(SnapshotTotalPages));
+        OnPropertyChanged(nameof(CanSnapshotTrangTruoc));
+        OnPropertyChanged(nameof(CanSnapshotTrangSau));
+        OnPropertyChanged(nameof(SnapshotPageText));
+        OnPropertyChanged(nameof(SnapshotRangeText));
+    }
+
     public void NapLichSuTraTruoc(IReadOnlyList<LichSuTraTruocItem> items)
     {
         LichSuTraTruocs.Clear();
