@@ -306,7 +306,7 @@ public sealed partial class MainWindowViewModel
             OnPropertyChanged(nameof(DangTaoLaiTuHoaDonDaHuy));
             OnPropertyChanged(nameof(ThongTinDonNhapTuHoaDonDaHuy));
 
-            SaleCustomerSuggestions.Clear();
+            XoaGoiYKhachHangBan();
             RecalculateSaleTotal();
         }
         finally

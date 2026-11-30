@@ -31,6 +31,10 @@ public partial class MainWindowViewModel : ObservableObject
     private string _baoCaoPhieuNhapSearchCompositionText = string.Empty;
     private string _soQuySearchCompositionText = string.Empty;
     private CancellationTokenSource? _saleSearchCts;
+    private CancellationTokenSource? _saleCustomerSearchCts;
+    private long _saleCustomerSearchSeq;
+    private bool _goiYKhachHangDong;
+    private string _saleCustomerKeywordHienTai = string.Empty;
     private string _saleSearchCompositionText = string.Empty;
     private string _lastScheduledSaleSearchKeyword = string.Empty;
     private CancellationTokenSource? _phieuNhapProductSearchCts;
@@ -324,6 +328,8 @@ public partial class MainWindowViewModel : ObservableObject
     public ObservableCollection<SaleCartItem> SaleCart { get; } = new();
     public ObservableCollection<ProductOption> SaleDonViTinhOptions { get; } = new();
     public ObservableCollection<KhachHang> SaleCustomerSuggestions { get; } = new();
+    [ObservableProperty] private int saleCustomerSuggestionIndex = -1;
+    [ObservableProperty] private bool isDangTimKhachHangBan;
     public IReadOnlyList<string> DiscountModes { get; } = ["Số tiền", "Phần trăm"];
 
     [ObservableProperty] private string saleSearchText = "";
@@ -875,7 +881,7 @@ public partial class MainWindowViewModel : ObservableObject
         SaleCustomerName = customer.TenKhachHang;
         SaleCustomerPhone = customer.SoDienThoai ?? "";
         SaleCustomerAddress = TaoDiaChiDayDu(customer);   // ← sửa dòng này
-        SaleCustomerSuggestions.Clear();
+        DatLaiTrangThaiGoiYKhachHangBan();
     }
 
     [RelayCommand]
@@ -885,17 +891,27 @@ public partial class MainWindowViewModel : ObservableObject
         SaleCustomerName = "Khách lẻ";
         SaleCustomerPhone = "";
         SaleCustomerAddress = "";
-        SaleCustomerSuggestions.Clear();
+        DatLaiTrangThaiGoiYKhachHangBan();
     }
 
     [RelayCommand]
     private async Task MoDanhSachKhachBanAsync()
     {
+        DatLaiTrangThaiGoiYKhachHangBan();
+        _goiYKhachHangDong = false;
+        ThongBaoGoiYKhachHangThayDoi();
+
         try
         {
-            SaleCustomerSuggestions.Clear();
-            foreach (var customer in await _db.GetKhachHangAsync())
+            foreach (var customer in (await _db.GetKhachHangAsync()).Take(50))
                 SaleCustomerSuggestions.Add(customer);
+
+            if (_goiYKhachHangDong)
+                return;
+
+            if (SaleCustomerSuggestions.Count > 0)
+                SaleCustomerSuggestionIndex = 0;
+            ThongBaoGoiYKhachHangThayDoi();
         }
         catch (Exception ex)
         {
@@ -949,7 +965,7 @@ public partial class MainWindowViewModel : ObservableObject
             SaleCustomerName = khachHangMoi.TenKhachHang;
             SaleCustomerPhone = khachHangMoi.SoDienThoai ?? "";
             SaleCustomerAddress = TaoDiaChiDayDu(khachHangMoi);
-            SaleCustomerSuggestions.Clear();
+            DatLaiTrangThaiGoiYKhachHangBan();
 
             StatusMessage = $"Đã thêm khách hàng: {khachHangMoi.TenKhachHang}";
         }
@@ -3449,32 +3465,234 @@ public partial class MainWindowViewModel : ObservableObject
             (!string.IsNullOrWhiteSpace(trimmedTenSanPham) &&
                 existing.TenSanPham.Equals(trimmedTenSanPham, StringComparison.OrdinalIgnoreCase)));
     }
-    [RelayCommand]
-    public async Task SearchSaleCustomersAsync(string? search)
+    /// <summary>Khách hàng đang được highlight trong danh sách gợi ý (nếu có).</summary>
+    public KhachHang? SaleCustomerHighlighted =>
+        SaleCustomerSuggestionIndex >= 0 && SaleCustomerSuggestionIndex < SaleCustomerSuggestions.Count
+            ? SaleCustomerSuggestions[SaleCustomerSuggestionIndex]
+            : null;
+
+    public bool HienThiGoiYKhachHangBan =>
+        !_goiYKhachHangDong && SaleCustomerSuggestions.Count > 0;
+
+    public bool HienThiKhongTimThayKhachHangBan =>
+        !_goiYKhachHangDong
+        && !IsDangTimKhachHangBan
+        && SaleCustomerSuggestions.Count == 0
+        && _saleCustomerKeywordHienTai.Length > 0;
+
+    private void ThongBaoGoiYKhachHangThayDoi()
+    {
+        OnPropertyChanged(nameof(HienThiGoiYKhachHangBan));
+        OnPropertyChanged(nameof(HienThiKhongTimThayKhachHangBan));
+        OnPropertyChanged(nameof(SaleCustomerHighlighted));
+    }
+
+    private void XoaGoiYKhachHangBan()
+    {
+        SaleCustomerSuggestions.Clear();
+        SaleCustomerSuggestionIndex = -1;
+        ThongBaoGoiYKhachHangThayDoi();
+    }
+
+    /// <summary>Đóng gợi ý, hủy truy vấn đang chờ và xóa mọi trạng thái highlight cũ.</summary>
+    private void DatLaiTrangThaiGoiYKhachHangBan()
+    {
+        _saleCustomerKeywordHienTai = string.Empty;
+        _goiYKhachHangDong = true;
+        HuyTruongCts(ref _saleCustomerSearchCts);
+        Interlocked.Increment(ref _saleCustomerSearchSeq);
+        IsDangTimKhachHangBan = false;
+        XoaGoiYKhachHangBan();
+    }
+
+    /// <summary>
+    /// Xử lý từng ký tự người dùng gõ vào ô khách hàng: cập nhật từ khóa, hủy tìm kiếm
+    /// trước đó và lên lịch tìm kiếm sau một khoảng debounce ngắn.
+    /// </summary>
+    public void XuLyThayDoiTuKhoaKhachHangBan(string? text)
+    {
+        var keyword = (text ?? "").Trim();
+        if (keyword.Equals("Khách lẻ", StringComparison.OrdinalIgnoreCase))
+            keyword = string.Empty;
+
+        // Sau khi chọn khách, binding ghi tên khách lại vào ô tìm kiếm -> TextChanged
+        // sẽ kích hoạt lại. Đây chỉ là tiếng vang của lần chọn, không được tìm lại và làm
+        // danh sách gợi ý mở ra trở lại (Issue #149).
+        if (SelectedSaleCustomer is not null &&
+            string.Equals(SelectedSaleCustomer.TenKhachHang, text ?? string.Empty, StringComparison.OrdinalIgnoreCase))
+        {
+            DatLaiTrangThaiGoiYKhachHangBan();
+            return;
+        }
+
+        _saleCustomerKeywordHienTai = keyword;
+        _goiYKhachHangDong = false;
+
+        var cts = ThayTheVaHuyCts(ref _saleCustomerSearchCts);
+        var seq = Interlocked.Increment(ref _saleCustomerSearchSeq);
+        XoaGoiYKhachHangBan();
+
+        if (SelectedSaleCustomer is not null &&
+            !string.Equals(
+                SelectedSaleCustomer.TenKhachHang,
+                text ?? string.Empty,
+                StringComparison.OrdinalIgnoreCase))
+        {
+            SelectedSaleCustomer = null;
+        }
+
+        if (keyword.Length == 0)
+        {
+            HuyTruongCts(ref _saleCustomerSearchCts);
+            IsDangTimKhachHangBan = false;
+            ThongBaoGoiYKhachHangThayDoi();
+            return;
+        }
+
+        IsDangTimKhachHangBan = true;
+        ThongBaoGoiYKhachHangThayDoi();
+        _ = DebounceSaleCustomerSearchAsync(keyword, seq, cts);
+    }
+
+    private async Task DebounceSaleCustomerSearchAsync(
+        string keyword,
+        long seq,
+        CancellationTokenSource cts)
     {
         try
         {
-            var keyword = search?.Trim() ?? string.Empty;
+            await Task.Delay(180, cts.Token);
 
-            SaleCustomerSuggestions.Clear();
+            if (cts.IsCancellationRequested || seq != _saleCustomerSearchSeq)
+                return;
 
-            if (string.IsNullOrWhiteSpace(keyword) ||
-                keyword.Equals("Khách lẻ", StringComparison.OrdinalIgnoreCase))
+            await TimKhachHangBanAsync(keyword, seq);
+        }
+        catch (OperationCanceledException)
+        {
+            // Người dùng gõ tiếp / đóng gợi ý -> hủy lần tìm kiếm cũ.
+        }
+        finally
+        {
+            ThuHoiVaDisposeCts(ref _saleCustomerSearchCts, cts);
+        }
+    }
+
+    /// <summary>Tìm ngay (không debounce) theo từ khóa hiện tại, dùng bởi lệnh và kiểm thử.</summary>
+    [RelayCommand]
+    public async Task SearchSaleCustomersAsync(string? search)
+    {
+        var cts = ThayTheVaHuyCts(ref _saleCustomerSearchCts);
+        var seq = Interlocked.Increment(ref _saleCustomerSearchSeq);
+        _saleCustomerKeywordHienTai = (search ?? "").Trim();
+        _goiYKhachHangDong = false;
+
+        try
+        {
+            await TimKhachHangBanAsync(search, seq);
+        }
+        finally
+        {
+            ThuHoiVaDisposeCts(ref _saleCustomerSearchCts, cts);
+        }
+    }
+
+    private async Task TimKhachHangBanAsync(string? search, long seq)
+    {
+        var keyword = (search ?? "").Trim();
+        try
+        {
+            if (keyword.Length == 0 ||
+                keyword.Equals("Khách lẻ", StringComparison.OrdinalIgnoreCase) ||
+                _goiYKhachHangDong ||
+                seq != _saleCustomerSearchSeq)
             {
+                if (seq == _saleCustomerSearchSeq)
+                {
+                    IsDangTimKhachHangBan = false;
+                    ThongBaoGoiYKhachHangThayDoi();
+                }
                 return;
             }
 
             var customers = await _db.GetKhachHangAsync(keyword);
 
-            foreach (var customer in customers.Take(20))
-            {
+            // Truy vấn cũ trả về muộn không được ghi đè kết quả của từ khóa mới.
+            if (seq != _saleCustomerSearchSeq || _goiYKhachHangDong)
+                return;
+
+            var ketQua = CustomerSearchHelper.LocVaSapXep(keyword, customers, 20);
+
+            XoaGoiYKhachHangBan();
+            foreach (var customer in ketQua)
                 SaleCustomerSuggestions.Add(customer);
-            }
+
+            // Mặc định highlight kết quả tốt nhất ngay khi có dữ liệu.
+            if (SaleCustomerSuggestions.Count > 0)
+                SaleCustomerSuggestionIndex = 0;
         }
         catch (Exception ex)
         {
             StatusMessage = "Không thể tìm khách hàng: " + ex.Message;
         }
+        finally
+        {
+            if (seq == _saleCustomerSearchSeq)
+            {
+                IsDangTimKhachHangBan = false;
+                ThongBaoGoiYKhachHangThayDoi();
+            }
+        }
+    }
+
+    public void DiChuyenChonKhachHangBan(int delta)
+    {
+        if (!HienThiGoiYKhachHangBan || SaleCustomerSuggestions.Count == 0)
+            return;
+
+        var current = SaleCustomerSuggestionIndex;
+        if (current < 0)
+            current = delta > 0 ? -1 : SaleCustomerSuggestions.Count;
+
+        SaleCustomerSuggestionIndex = Math.Clamp(
+            current + delta,
+            0,
+            SaleCustomerSuggestions.Count - 1);
+    }
+
+    public void DongGoiYKhachHangBan()
+    {
+        _goiYKhachHangDong = true;
+        HuyTruongCts(ref _saleCustomerSearchCts);
+        Interlocked.Increment(ref _saleCustomerSearchSeq);
+        IsDangTimKhachHangBan = false;
+        SaleCustomerSuggestionIndex = -1;
+        ThongBaoGoiYKhachHangThayDoi();
+    }
+
+    public void MoLaiGoiYKhachHangBan()
+    {
+        _goiYKhachHangDong = false;
+        if (SaleCustomerSuggestionIndex < 0 && SaleCustomerSuggestions.Count > 0)
+            SaleCustomerSuggestionIndex = 0;
+        ThongBaoGoiYKhachHangThayDoi();
+    }
+
+    /// <summary>
+    /// Chọn khách hàng đang được highlight. Trả về false nếu danh sách đang đóng,
+    /// rỗng hoặc index không hợp lệ để Enter không bao giờ chọn nhầm khách hàng.
+    /// </summary>
+    public bool ChonKhachHangBanDuocHighlight()
+    {
+        if (!HienThiGoiYKhachHangBan)
+            return false;
+
+        var khachHang = SaleCustomerHighlighted;
+        if (khachHang is null || !ChonKhachHangBanCommand.CanExecute(khachHang))
+            return false;
+
+        ChonKhachHangBanCommand.Execute(khachHang);
+        return true;
     }
 
     [RelayCommand]
@@ -4093,7 +4311,7 @@ public partial class MainWindowViewModel : ObservableObject
             item.QuantityChanged -= RecalculateSaleTotal;
 
         SaleCart.Clear();
-        SaleCustomerSuggestions.Clear();
+        XoaGoiYKhachHangBan();
         ProductSearchResults.Clear();
 
         HuyTimKiemBanHang();

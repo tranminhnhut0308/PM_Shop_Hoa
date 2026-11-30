@@ -238,7 +238,7 @@ public sealed partial class MainWindowViewModel
             SaleCustomerAddress = nguon.DiaChi ?? "";
         }
 
-        SaleCustomerSuggestions.Clear();
+        XoaGoiYKhachHangBan();
         SaleInKemSdtDiaChi = nguon.InKemThongTin;
         SaleGhiChu = nguon.GhiChu ?? "";
 

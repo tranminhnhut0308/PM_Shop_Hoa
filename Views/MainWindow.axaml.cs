@@ -23,6 +23,7 @@ public partial class MainWindow : Window
 {
     private HelpWindow? _helpWindow;
     private bool _dangThemSanPhamBanHang;
+    private bool _dangChonKhachHangBan;
     private bool _dangThemSanPhamNhapHang;
     private bool _suppressQuantityTextChanged;
     private TextBox? _pendingSelectAllQuantityBox;
@@ -287,10 +288,7 @@ public partial class MainWindow : Window
     object? sender,
     TextChangedEventArgs e)
     {
-        if (DataContext is not MainWindowViewModel viewModel)
-            return;
-
-        if (sender is not TextBox textBox)
+        if (sender is not TextBox textBox || DataContext is not MainWindowViewModel viewModel)
             return;
 
         var text = textBox.Text ?? string.Empty;
@@ -298,25 +296,8 @@ public partial class MainWindow : Window
         if (!string.Equals(viewModel.SaleCustomerName, text, StringComparison.Ordinal))
             viewModel.SaleCustomerName = text;
 
-        if (text.Equals(
-                "Khách lẻ",
-                StringComparison.OrdinalIgnoreCase))
-        {
-            viewModel.SelectedSaleCustomer = null;
-            viewModel.SaleCustomerSuggestions.Clear();
-            return;
-        }
-
-        if (viewModel.SelectedSaleCustomer is not null &&
-            !viewModel.SelectedSaleCustomer.TenKhachHang.Equals(
-                text,
-                StringComparison.OrdinalIgnoreCase))
-        {
-            viewModel.SelectedSaleCustomer = null;
-        }
-
-        // Tìm realtime
-        _ = viewModel.SearchSaleCustomersAsync(text);
+        // Mọi logic lọc/debounce nằm trong ViewModel để không xử lý trùng sự kiện.
+        viewModel.XuLyThayDoiTuKhoaKhachHangBan(text);
     }
     private void OnImportProductSearchTextChanged(
     object? sender,
@@ -1585,21 +1566,65 @@ public partial class MainWindow : Window
 
     private void OnSaleCustomerSearchKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Enter
-            || sender is not TextBox textBox
-            || string.IsNullOrWhiteSpace(textBox.Text)
-            || DataContext is not MainWindowViewModel viewModel)
-        {
+        if (sender is not TextBox || DataContext is not MainWindowViewModel viewModel)
             return;
+
+        if (e.KeyModifiers.HasFlag(KeyModifiers.Control))
+            return;
+
+        switch (e.Key)
+        {
+            case Key.Down:
+                if (viewModel.HienThiGoiYKhachHangBan)
+                {
+                    viewModel.DiChuyenChonKhachHangBan(1);
+                    e.Handled = true;
+                }
+                return;
+
+            case Key.Up:
+                if (viewModel.HienThiGoiYKhachHangBan)
+                {
+                    viewModel.DiChuyenChonKhachHangBan(-1);
+                    e.Handled = true;
+                }
+                return;
+
+            case Key.Escape:
+                if (viewModel.HienThiGoiYKhachHangBan || viewModel.HienThiKhongTimThayKhachHangBan)
+                {
+                    viewModel.DongGoiYKhachHangBan();
+                    e.Handled = true;
+                }
+                return;
+
+            case Key.Enter:
+                break;
+
+            default:
+                return;
         }
 
-        var khachHang = viewModel.SaleCustomerSuggestions.FirstOrDefault();
-
-        if (khachHang is null || !viewModel.ChonKhachHangBanCommand.CanExecute(khachHang))
+        // Enter trong ô khách hàng chỉ chọn khách, không được kích hoạt Thanh toán.
+        e.Handled = true;
+        if (_dangChonKhachHangBan)
             return;
 
-        viewModel.ChonKhachHangBanCommand.Execute(khachHang);
-        e.Handled = true;
+        _dangChonKhachHangBan = true;
+        try
+        {
+            viewModel.ChonKhachHangBanDuocHighlight();
+        }
+        finally
+        {
+            _dangChonKhachHangBan = false;
+        }
+    }
+
+    private void OnSaleCustomerSuggestionSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (sender is ListBox listBox && listBox.SelectedItem is not null)
+            listBox.ScrollIntoView(listBox.SelectedItem);
     }
 
     private async void OnImportProductSearchKeyDown(object? sender, KeyEventArgs e)

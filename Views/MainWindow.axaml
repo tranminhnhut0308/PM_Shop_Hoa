@@ -2287,23 +2287,61 @@
                         Command="{Binding ThemKhachHangBanCommand}" />
               </Grid>
 
-              <!-- Gợi ý khách – chiều cao thấp -->
+              <!-- Gợi ý khách hàng – nằm ngay dưới ô tìm kiếm, có highlight bàn phím -->
               <Border Background="White" BorderBrush="#D8E5E0" BorderThickness="1"
-                      CornerRadius="5" MaxHeight="56"
-                      IsVisible="{Binding SaleCustomerSuggestions.Count}">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                  <ItemsControl ItemsSource="{Binding SaleCustomerSuggestions}">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="models:KhachHang">
-                        <Button Content="{Binding TenKhachHang}"
-                                Command="{Binding ElementName=RootWindow, Path=DataContext.ChonKhachHangBanCommand}"
-                                CommandParameter="{Binding}"
-                                HorizontalContentAlignment="Left" Background="Transparent"
-                                Foreground="#263B35" BorderThickness="0" Padding="6,3" FontSize="11.5" />
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                </ScrollViewer>
+                      CornerRadius="8" Padding="2" MaxHeight="116"
+                      BoxShadow="0 3 10 #140A352E"
+                      IsVisible="{Binding HienThiGoiYKhachHangBan}">
+                <ListBox ItemsSource="{Binding SaleCustomerSuggestions}"
+                         SelectedIndex="{Binding SaleCustomerSuggestionIndex, Mode=TwoWay}"
+                         SelectionChanged="OnSaleCustomerSuggestionSelectionChanged"
+                         Focusable="False" Background="Transparent" BorderThickness="0"
+                         Padding="0" ScrollViewer.VerticalScrollBarVisibility="Auto">
+                  <ListBox.Styles>
+                    <Style Selector="ListBoxItem">
+                      <Setter Property="Focusable" Value="False" />
+                      <Setter Property="Padding" Value="0" />
+                      <Setter Property="Margin" Value="0,1" />
+                      <Setter Property="CornerRadius" Value="6" />
+                      <Setter Property="BorderThickness" Value="0" />
+                      <Setter Property="Background" Value="White" />
+                      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                    </Style>
+                    <Style Selector="ListBoxItem:selected">
+                      <Setter Property="Background" Value="#DFF5F0" />
+                    </Style>
+                    <Style Selector="ListBoxItem:pointerover">
+                      <Setter Property="Background" Value="#F0FAF7" />
+                    </Style>
+                  </ListBox.Styles>
+                  <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="models:KhachHang">
+                      <Button Background="Transparent" BorderThickness="0" Focusable="False"
+                              HorizontalContentAlignment="Stretch" Padding="6,4"
+                              Command="{Binding ElementName=RootWindow, Path=DataContext.ChonKhachHangBanCommand}"
+                              CommandParameter="{Binding}">
+                        <StackPanel Spacing="1">
+                          <TextBlock Text="{Binding TenKhachHang}" Foreground="#163F38"
+                                     FontWeight="SemiBold" FontSize="11.5"
+                                     TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding TenKhachHang}" />
+                          <TextBlock FontSize="10" Foreground="#61736E">
+                            <Run Text="{Binding MaKhachHang}" />
+                            <Run Text="  " />
+                            <Run Text="{Binding SoDienThoai}" />
+                          </TextBlock>
+                        </StackPanel>
+                      </Button>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+              </Border>
+
+              <!-- Không có kết quả phù hợp -->
+              <Border Background="White" BorderBrush="#D8E5E0" BorderThickness="1"
+                      CornerRadius="8" Padding="8,6"
+                      IsVisible="{Binding HienThiKhongTimThayKhachHangBan}">
+                <TextBlock Text="Không tìm thấy khách hàng phù hợp"
+                           Foreground="#718096" FontSize="11" FontStyle="Italic" />
               </Border>
 
               <Grid ColumnDefinitions="*,*" ColumnSpacing="6">

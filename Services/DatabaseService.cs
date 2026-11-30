@@ -3152,12 +3152,49 @@ public sealed partial class DatabaseService
         return $"KH{nextNumber:D7}";
     }
 
+    /// <summary>
+    /// Điều kiện tìm kiếm khách hàng: mọi từ trong từ khóa phải khớp tên, mã khách hàng
+    /// hoặc số điện thoại sau khi chuẩn hóa về chữ thường, không dấu (kể cả đ/Đ).
+    /// Trả về chuỗi rỗng khi không có từ khóa để người gọi tự ghép vào WHERE.
+    /// </summary>
+    private static string TaoDieuKienTimKiemKhachHang(DynamicParameters parameters, string? keyword)
+    {
+        parameters.Add("SearchNorm", ChuauHoaTuKhoa(keyword));
+
+        var tokens = TachTuKhoa(keyword);
+        if (tokens.Length == 0)
+            return "";
+
+        var ma = BieuThucChuanHoaSql("kh.ma_khach_hang");
+        var ten = BieuThucChuanHoaSql("kh.ten_khach_hang");
+        // Số điện thoại thường được lưu kèm dấu cách/gạch ngang/dấu chấm; bỏ các ký tự
+        // này để gõ "0912345678" vẫn tìm được "0912 345 678".
+        var sdt = "COALESCE(REPLACE(REPLACE(REPLACE(LOWER(kh.so_dien_thoai), ' ', ''), '-', ''), '.', ''), '')";
+
+        var dieuKien = new List<string>(tokens.Length);
+        for (var i = 0; i < tokens.Length; i++)
+        {
+            parameters.Add($"KS{i}", tokens[i]);
+            dieuKien.Add($"({ma} LIKE CONCAT('%', @KS{i}, '%')"
+                         + $" OR {ten} LIKE CONCAT('%', @KS{i}, '%')"
+                         + $" OR {sdt} LIKE CONCAT('%', @KS{i}, '%'))");
+        }
+
+        return string.Join(" AND ", dieuKien);
+    }
+
     public async Task<IReadOnlyList<KhachHang>> GetKhachHangAsync(
         string? search = null)
     {
         await using var connection = await OpenAsync();
 
-        const string sql = """
+        var parameters = new DynamicParameters();
+        var dieuKienTimKiem = TaoDieuKienTimKiemKhachHang(parameters, search);
+        var whereTimKiem = dieuKienTimKiem.Length > 0
+            ? $" AND (@SearchNorm = '' OR {dieuKienTimKiem})"
+            : "";
+
+        var sql = $"""
         SELECT
             kh.id AS Id,
             kh.ma_khach_hang AS MaKhachHang,
@@ -3181,22 +3218,12 @@ public sealed partial class DatabaseService
         LEFT JOIN nhom_khach_hang nkh
             ON nkh.id = kh.nhom_khach_hang_id
         WHERE kh.trang_thai = 1
-          AND (
-                @Search = ''
-                OR kh.ma_khach_hang LIKE CONCAT('%', @Search, '%')
-                OR kh.ten_khach_hang LIKE CONCAT('%', @Search, '%')
-                OR kh.so_dien_thoai LIKE CONCAT('%', @Search, '%')
-              )
+        {whereTimKiem}
         ORDER BY kh.ten_khach_hang;
         """;
 
         return (
-            await connection.QueryAsync<KhachHang>(
-                sql,
-                new
-                {
-                    Search = search ?? ""
-                })
+            await connection.QueryAsync<KhachHang>(sql, parameters)
         ).AsList();
     }
 

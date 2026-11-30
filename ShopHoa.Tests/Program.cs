@@ -299,6 +299,9 @@ internal class Program
         if (args.Contains("--verify-issue-128", StringComparer.OrdinalIgnoreCase))
             return KiemTraIssue128_SuaLoiTimKiemTiengVietVaCts();
 
+        if (args.Contains("--verify-issue-149", StringComparer.OrdinalIgnoreCase))
+            return KiemTraIssue149_TimKiemVaDieuHuongKhachHang();
+
         if (args.Contains("--verify-issue-138", StringComparer.OrdinalIgnoreCase))
             return KiemTraIssue138_DieuHuongBanPhimNhapHang();
 
@@ -8445,6 +8448,161 @@ internal class Program
             KiemTra(khac.GiaBan == 77777m, "Không được đổi giá sản phẩm khác");
 
             Console.WriteLine("\n>>> KIỂM THỬ ISSUE #135 ĐÃ ĐẠT 100% THÀNH CÔNG! <<<");
+            return 0;
+        });
+    }
+
+    private static int KiemTraIssue149_TimKiemVaDieuHuongKhachHang()
+    {
+        Console.WriteLine("\n==========================================================================================");
+        Console.WriteLine("  KIỂM THỬ ISSUE #149: TÌM KIẾM & ĐIỀU HƯỚNG BÀN PHÍM CHỌN KHÁCH HÀNG KHI BÁN HÀNG");
+        Console.WriteLine("==========================================================================================");
+
+        return ChayTrenStaThread(() =>
+        {
+            if (global::Avalonia.Application.Current is null)
+                global::ShopHoa.Program.BuildAvaloniaApp().SetupWithoutStarting();
+
+            List<KhachHang> danhSach =
+            [
+                new() { Id = 1, MaKhachHang = "KH0000001", TenKhachHang = "Chị Thu", SoDienThoai = "0901 234 567" },
+                new() { Id = 2, MaKhachHang = "KH0000002", TenKhachHang = "Chị Hồng", SoDienThoai = "0912 345 678" },
+                new() { Id = 3, MaKhachHang = "KH0000003", TenKhachHang = "Nguyễn Văn A", SoDienThoai = "0933 444 555" },
+                new() { Id = 4, MaKhachHang = "KH0000004", TenKhachHang = "NGUYEN THI B", SoDienThoai = "0944 555 666" },
+                new() { Id = 5, MaKhachHang = "KH0000005", TenKhachHang = "Nguyễn Văn A", SoDienThoai = "0955 666 777" }
+            ];
+
+            Console.Write("[Issue #149 - 1/6] Chuẩn hóa không dấu / không phân biệt hoa thường... ");
+            KiemTra(CustomerSearchHelper.ChuanHoa("Nguyễn Văn A") == "nguyen van a", "Chuẩn hóa có dấu sai.");
+            KiemTra(CustomerSearchHelper.ChuanHoa("Đặng Thị") == "dang thi", "Chuẩn hóa chữ Đ sai.");
+            KiemTra(CustomerSearchHelper.SoDienThoaiChuanHoa("0901 234.567") == "0901234567", "Chuẩn hóa SĐT sai.");
+            Console.WriteLine("PASSED");
+
+            Console.Write("[Issue #149 - 2/6] Lọc từng từ, nhiều từ, có dấu/không dấu, hoa/thường, một phần tên... ");
+            KiemTra(CustomerSearchHelper.LocVaSapXep("chi", danhSach).Select(kh => kh.Id).SequenceEqual([1u, 2u]),
+                "Từ 'chi' phải tìm được Chị Thu và Chị Hồng.");
+            KiemTra(CustomerSearchHelper.LocVaSapXep("CHI", danhSach).Count == 2, "Chữ hoa phải khớp chữ thường.");
+            KiemTra(CustomerSearchHelper.LocVaSapXep("Chị", danhSach).Count == 2, "Từ có dấu phải khớp dữ liệu có dấu.");
+            var nguyen = CustomerSearchHelper.LocVaSapXep("nguyen", danhSach).Select(kh => kh.Id).ToList();
+            KiemTra(nguyen.Count == 3 && nguyen.Contains(3u) && nguyen.Contains(4u) && nguyen.Contains(5u),
+                "'nguyen' phải tìm được cả 'Nguyễn Văn A' (không dấu) và 'NGUYEN THI B'.");
+            KiemTra(CustomerSearchHelper.LocVaSapXep("nguyễn", danhSach).Count == 3, "Từ khóa có dấu phải khớp Name không dấu.");
+            KiemTra(CustomerSearchHelper.LocVaSapXep("NGUYEN", danhSach).Count == 3, "Từ khóa hoa phải khớp Name thường.");
+            KiemTra(CustomerSearchHelper.LocVaSapXep("thu", danhSach).Single().Id == 1, "Tìm một phần tên phải ra đúng khách.");
+            KiemTra(CustomerSearchHelper.LocVaSapXep("nguyen van", danhSach).Count == 2, "Nhiều từ phải được AND lại.");
+            KiemTra(CustomerSearchHelper.LocVaSapXep("nguyen zzz", danhSach).Count == 0, "Một từ không khớp thì loại khách đó.");
+            Console.WriteLine("PASSED");
+
+            Console.Write("[Issue #149 - 3/6] Tìm theo số điện thoại & phân biệt khách trùng tên... ");
+            KiemTra(CustomerSearchHelper.LocVaSapXep("0912345678", danhSach).Single().Id == 2, "Tìm SĐT liền phải ra Chị Hồng.");
+            KiemTra(CustomerSearchHelper.LocVaSapXep("0901 234", danhSach).Single().Id == 1, "Tìm SĐT có dấu cách phải ra Chị Thu.");
+            var trungTen = CustomerSearchHelper.LocVaSapXep("nguyen van a", danhSach);
+            KiemTra(trungTen.Count == 2 && trungTen[0].Id == 3 && trungTen[1].Id == 5,
+                "Hai khách trùng tên vẫn phải là hai kết quả riêng (phân biệt bằng SĐT).");
+            Console.WriteLine("PASSED");
+
+            Console.Write("[Issue #149 - 4/6] Ưu tiên kết quả khớp tốt nhất & không có kết quả... ");
+            KiemTra(CustomerSearchHelper.TinhDiemUuTien("Nguyễn Văn A", danhSach[2]) == 10, "Khớp chính xác phải được điểm cao nhất.");
+            KiemTra(CustomerSearchHelper.LocVaSapXep("Nguyễn Văn A", danhSach)[0].Id == 3, "Khớp chính xác phải đứng đầu.");
+            KiemTra(CustomerSearchHelper.LocVaSapXep("zzzzz", danhSach).Count == 0, "Từ khóa không khớp phải trả về rỗng.");
+            KiemTra(CustomerSearchHelper.LocVaSapXep("   ", danhSach).Count == 0, "Từ khóa trống không trả về toàn bộ khách hàng.");
+            Console.WriteLine("PASSED");
+
+            Console.Write("[Issue #149 - 5/6] Điều hướng ArrowDown/ArrowUp, Enter, Escape, highlight mặc định... ");
+            var vm = new MainWindowViewModel();
+            foreach (var kh in danhSach)
+                vm.SaleCustomerSuggestions.Add(kh);
+            vm.SaleCustomerSuggestionIndex = 0;
+            KiemTra(vm.HienThiGoiYKhachHangBan, "Danh sách gợi ý phải đang mở.");
+            KiemTra(ReferenceEquals(vm.SaleCustomerHighlighted, danhSach[0]), "Mặc định phải highlight kết quả đầu tiên.");
+
+            vm.DiChuyenChonKhachHangBan(1);
+            KiemTra(vm.SaleCustomerSuggestionIndex == 1 && ReferenceEquals(vm.SaleCustomerHighlighted, danhSach[1]),
+                "ArrowDown phải đi xuống kết quả tiếp theo.");
+            vm.DiChuyenChonKhachHangBan(10);
+            KiemTra(vm.SaleCustomerSuggestionIndex == danhSach.Count - 1, "Index không được vượt quá số kết quả.");
+            vm.DiChuyenChonKhachHangBan(-1);
+            KiemTra(vm.SaleCustomerSuggestionIndex == danhSach.Count - 2, "ArrowUp phải đi lên kết quả trước đó.");
+            vm.DiChuyenChonKhachHangBan(-10);
+            KiemTra(vm.SaleCustomerSuggestionIndex == 0, "ArrowUp không được đi dưới 0.");
+
+            vm.DongGoiYKhachHangBan();
+            KiemTra(!vm.HienThiGoiYKhachHangBan && vm.SaleCustomerSuggestionIndex == -1 && vm.SaleCustomerHighlighted is null,
+                "Escape phải đóng danh sách và xóa highlight.");
+            vm.DiChuyenChonKhachHangBan(1);
+            KiemTra(vm.SaleCustomerSuggestionIndex == -1, "Danh sách đang đóng thì phím mũi tên không được đổi highlight.");
+            KiemTra(!vm.ChonKhachHangBanDuocHighlight(), "Danh sách đang đóng thì Enter không được chọn khách.");
+
+            vm.SaleCustomerSuggestions.Clear();
+            vm.MoLaiGoiYKhachHangBan();
+            vm.DiChuyenChonKhachHangBan(1);
+            KiemTra(vm.SaleCustomerSuggestionIndex == -1 && vm.SaleCustomerHighlighted is null,
+                "Danh sách rỗng thì không được giữ highlight cũ.");
+            KiemTra(!vm.ChonKhachHangBanDuocHighlight(), "Danh sách rỗng thì Enter không được chọn nhầm khách.");
+
+            vm.SaleCustomerSuggestions.Add(danhSach[0]);
+            vm.XuLyThayDoiTuKhoaKhachHangBan("");
+            KiemTra(vm.SaleCustomerSuggestions.Count == 0 && vm.SaleCustomerSuggestionIndex == -1 && !vm.HienThiKhongTimThayKhachHangBan,
+                "Xóa từ khóa phải xóa gợi ý và trạng thái không tìm thấy.");
+            Console.WriteLine("PASSED");
+
+            Console.Write("[Issue #149 - 6/6] Chọn đúng khách, không chọn trùng, giữ nguyên đơn hàng & nút Khách lẻ... ");
+            var vmChon = new MainWindowViewModel();
+            var sanPham = new SanPham { TenSanPham = "Hoa kiểm thử", GiaBan = 10000m, TonKho = 100m };
+            var dongHang = new SaleCartItem { SanPham = sanPham, SoLuong = 2m, DonGia = 10000m, GiamGia = 1000m };
+            vmChon.SaleCart.Add(dongHang);
+            vmChon.SaleCustomerName = "zzz";
+            vmChon.SaleCustomerSuggestions.Add(danhSach[2]);
+            vmChon.SaleCustomerSuggestionIndex = 0;
+
+            var demChon = 0;
+            vmChon.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(MainWindowViewModel.SelectedSaleCustomer))
+                    demChon++;
+            };
+
+            KiemTra(vmChon.ChonKhachHangBanDuocHighlight(), "Enter phải chọn được khách đang highlight.");
+            KiemTra(ReferenceEquals(vmChon.SelectedSaleCustomer, danhSach[2]), "Phải đưa đúng khách vào đơn hàng.");
+            KiemTra(demChon == 1, "Sự kiện chọn khách hàng chỉ được phát sinh một lần.");
+            KiemTra(vmChon.SaleCustomerName == "Nguyễn Văn A" && vmChon.SaleCustomerPhone == "0933 444 555",
+                "Thông tin khách hàng trên hóa đơn phải được cập nhật.");
+            KiemTra(vmChon.SaleCustomerSuggestions.Count == 0 && !vmChon.HienThiGoiYKhachHangBan,
+                "Sau khi chọn phải đóng danh sách gợi ý.");
+
+            vmChon.SaleCustomerSuggestions.Add(danhSach[3]);
+            vmChon.XuLyThayDoiTuKhoaKhachHangBan(vmChon.SelectedSaleCustomer!.TenKhachHang);
+            KiemTra(!vmChon.IsDangTimKhachHangBan && !vmChon.HienThiGoiYKhachHangBan
+                    && vmChon.SaleCustomerSuggestions.Count == 0
+                    && ReferenceEquals(vmChon.SelectedSaleCustomer, danhSach[2]),
+                "Tên khách được binding lại sau khi chọn không được mở lại gợi ý hay bỏ chọn khách.");
+            KiemTra(vmChon.SaleCart.Count == 1 && dongHang.SoLuong == 2m && dongHang.DonGia == 10000m
+                    && dongHang.GiamGia == 1000m && dongHang.ThanhTien == 19000m,
+                "Chọn khách không được làm đổi số lượng, đơn giá, chiết khấu, tổng tiền.");
+
+            vmChon.ChonKhachLeCommand.Execute(null);
+            KiemTra(vmChon.SelectedSaleCustomer is null && vmChon.LaKhachLe && vmChon.SaleCustomerName == "Khách lẻ"
+                    && vmChon.SaleCart.Count == 1,
+                "Nút Khách lẻ phải giữ nguyên sản phẩm đã thêm vào đơn.");
+
+            var goc = TimThuMucGocRepo();
+            var xaml = File.ReadAllText(Path.Combine(goc, "Views", "MainWindow.axaml"));
+            var codeBehind = File.ReadAllText(Path.Combine(goc, "Views", "MainWindow.axaml.cs"));
+            KiemTra(xaml.Contains("TextChanged=\"OnSaleCustomerSearchTextChanged\"")
+                    && xaml.Contains("KeyDown=\"OnSaleCustomerSearchKeyDown\"")
+                    && xaml.Contains("SelectedIndex=\"{Binding SaleCustomerSuggestionIndex, Mode=TwoWay}\"")
+                    && xaml.Contains("SelectionChanged=\"OnSaleCustomerSuggestionSelectionChanged\""),
+                "Ô tìm kiếm và danh sách gợi ý phải được gắn sự kiện/binding tương ứng.");
+            KiemTra(xaml.Contains("{Binding SoDienThoai}") && xaml.Contains("HienThiKhongTimThayKhachHangBan")
+                    && xaml.Contains("ListBoxItem:selected"),
+                "Giao diện phải hiển thị SĐT, trạng thái không tìm thấy và highlight dòng được chọn.");
+            KiemTra(codeBehind.Contains("case Key.Down:") && codeBehind.Contains("case Key.Up:")
+                    && codeBehind.Contains("case Key.Escape:") && codeBehind.Contains("case Key.Enter:")
+                    && codeBehind.Contains("viewModel.ChonKhachHangBanDuocHighlight()"),
+                "Bộ xử lý bàn phím phải hỗ trợ Up/Down/Enter/Escape và chỉ chọn qua ViewModel.");
+            Console.WriteLine("PASSED");
+
+            Console.WriteLine("\n>>> KIỂM THỬ ISSUE #149 ĐÃ ĐẠT 100% THÀNH CÔNG! <<<");
             return 0;
         });
     }
