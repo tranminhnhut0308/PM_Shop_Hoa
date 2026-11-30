@@ -194,7 +194,10 @@ internal static class Issue138Verifier
             typed += digit;
             input.SetCurrentValue(TextBox.TextProperty, typed);
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-            KiemTra(input.Text == typed, $"Mất chữ số khi gõ '{typed}'.");
+            KiemTra(MoneyInput.TryFormatEditingText(
+                    typed, typed.Length, MoneyInput.GiaTienToiDa, out var expected, out _)
+                && input.Text == expected,
+                $"Mất chữ số khi gõ '{typed}': thực tế '{input.Text}'.");
             KiemTra(item.DonGiaNhap == decimal.Parse(typed), $"Giá nhập phải cập nhật ngay khi gõ '{typed}'.");
         }
 
