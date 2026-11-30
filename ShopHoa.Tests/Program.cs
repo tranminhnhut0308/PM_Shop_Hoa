@@ -20,6 +20,8 @@ internal class Program
             return Issue140FullVerifier.Run();
         if (args.Contains("--verify-money-input", StringComparer.OrdinalIgnoreCase))
             return MoneyInputVerifier.Run();
+        if (args.Contains("--verify-issue-131", StringComparer.OrdinalIgnoreCase))
+            return Issue131Verifier.Run();
         if (args.Contains("--verify-ngay-nhap", StringComparer.OrdinalIgnoreCase))
             return NgayNhapInputVerifier.Run();
         if (args.Contains("--verify-date-entry", StringComparer.OrdinalIgnoreCase))

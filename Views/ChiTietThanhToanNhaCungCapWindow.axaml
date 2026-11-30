@@ -168,6 +168,10 @@
             <Button x:Name="BtnPdf" Content="⇩  PDF" Padding="12,7" FontSize="12"
                     Background="#087F6E" Foreground="White" BorderThickness="0"
                     CornerRadius="8" Click="OnPdfClick" />
+            <Button x:Name="BtnExcel" Content="⇩  Excel" Padding="12,7" FontSize="12"
+                    Background="#FFFFFF" Foreground="#31534B" BorderBrush="#D8E5E0"
+                    BorderThickness="1" CornerRadius="8" Click="OnExcelClick"
+                    ToolTip.Tip="Xuất giao dịch này ra file Excel" />
             <Button Content="Đóng" Padding="16,7" FontSize="12" Background="#F3F8F6"
                     Foreground="#31534B" BorderThickness="0" CornerRadius="8" Click="OnDongClick" />
           </StackPanel>

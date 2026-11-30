@@ -153,6 +153,49 @@ public partial class ChiTietThanhToanNhaCungCapWindow : Window
         }
     }
 
+    private async void OnExcelClick(object? sender, RoutedEventArgs e)
+    {
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Xuất chi tiết thanh toán công nợ nhà cung cấp ra Excel",
+            SuggestedFileName = $"PhieuChi_{_chiTiet.MaGiaoDich}_{DateTime.Now:yyyyMMdd}.xlsx",
+            DefaultExtension = "xlsx",
+            ShowOverwritePrompt = true,
+            FileTypeChoices = [new FilePickerFileType("Excel") { Patterns = ["*.xlsx"] }]
+        });
+
+        if (file is null)
+            return;
+
+        BtnExcel.IsEnabled = false;
+        try
+        {
+            using var workbook = PhieuChiExcel.TaoWorkbook(
+                _chiTiet,
+                _chiTiet.TenCuaHang,
+                Session.CurrentUser?.HoTen ?? Session.CurrentUser?.TenDangNhap);
+            workbook.SaveAs(file.Path.LocalPath);
+
+            HienThiTrangThai($"Đã xuất Excel: {file.Path.LocalPath}", "#027A48");
+            await NotificationWindow.ShowSuccessAsync(
+                $"Đã xuất chi tiết giao dịch ra Excel thành công:\n{file.Path.LocalPath}",
+                "Xuất Excel hoàn tất",
+                this);
+        }
+        catch (Exception ex)
+        {
+            HienThiLoi("Không xuất được Excel: " + ex.Message);
+            await NotificationWindow.ShowErrorAsync(
+                "Không xuất được Excel: " + ex.Message,
+                "Lỗi xuất Excel",
+                this);
+        }
+        finally
+        {
+            BtnExcel.IsEnabled = true;
+        }
+    }
+
     private async void OnSaoChepClick(object? sender, RoutedEventArgs e)
     {
         var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
