@@ -299,6 +299,9 @@ internal class Program
         if (args.Contains("--verify-issue-128", StringComparer.OrdinalIgnoreCase))
             return KiemTraIssue128_SuaLoiTimKiemTiengVietVaCts();
 
+        if (args.Contains("--verify-issue-146", StringComparer.OrdinalIgnoreCase))
+            return Issue146Verifier.Run();
+
         if (args.Contains("--verify-issue-149", StringComparer.OrdinalIgnoreCase))
             return KiemTraIssue149_TimKiemVaDieuHuongKhachHang();
 

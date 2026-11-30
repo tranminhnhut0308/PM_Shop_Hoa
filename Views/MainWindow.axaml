@@ -3218,8 +3218,8 @@
 
                             <StackPanel Spacing="14">
 
-                              <!-- TÊN + NÚT SỬA / XÓA -->
-                              <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="14">
+                              <!-- TÊN + NÚT SỬA / XÓA / XUẤT FILE -->
+                              <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="10">
                                 <Border Width="42" Height="42" CornerRadius="21" Background="#087F6E">
                                   <TextBlock Text="{Binding Detail.ChuCaiDau}" Foreground="White"
                                     FontSize="16" FontWeight="Bold"
@@ -3244,14 +3244,25 @@
                                 <Button Grid.Column="2" Classes="toolbar-action" Content="✏ Sửa"
                                   Margin="0,0,8,0" Command="{Binding SuaCommand}"
                                   IsVisible="{Binding $parent[Window].DataContext.CanEditCustomer}" />
-                                <Button Grid.Column="3" Classes="toolbar-action" Content="🗑 Xóa"
-                                  Margin="0" Command="{Binding XoaCommand}"
-                                  IsVisible="{Binding CoTheXoa}" />
-                                 <Button Grid.Column="3" Classes="toolbar-action" Content="🔄 Kích hoạt lại"
-                                   Margin="0" Command="{Binding KichHoatLaiCommand}"
-                                   IsVisible="{Binding CoTheKichHoatLai}"
-                                   ToolTip.Tip="Kích hoạt lại khách hàng này để tiếp tục hoạt động" />
-                              </Grid>
+                                 <Button Grid.Column="3" Classes="toolbar-action" Content="🗑 Xóa"
+                                   Margin="0" Command="{Binding XoaCommand}"
+                                   IsVisible="{Binding CoTheXoa}" />
+                                  <Button Grid.Column="4" Classes="toolbar-action" Content="🔄 Kích hoạt lại"
+                                    Margin="0" Command="{Binding KichHoatLaiCommand}"
+                                    IsVisible="{Binding CoTheKichHoatLai}"
+                                    ToolTip.Tip="Kích hoạt lại khách hàng này để tiếp tục hoạt động" />
+                                  <Button Grid.Column="5" Classes="toolbar-action" Content="⇩ Xuất file"
+                                    Margin="0" ToolTip.Tip="Xuất hóa đơn của riêng khách hàng này"
+                                    Command="{Binding ElementName=RootWindow, Path=DataContext.XuatBaoCaoKhachHangCommand}"
+                                    CommandParameter="{Binding}"
+                                    IsVisible="{Binding $parent[Window].DataContext.CanExportCustomer}" />
+                                  <Button Grid.Column="6" Classes="toolbar-action" Content="⇩ Công nợ"
+                                    Margin="0" ToolTip.Tip="Xuất báo cáo công nợ của riêng khách hàng này"
+                                    Command="{Binding ElementName=RootWindow, Path=DataContext.XuatCongNoKhachHangCommand}"
+                                    CommandParameter="{Binding}"
+                                    IsVisible="{Binding $parent[Window].DataContext.CanExportCustomer}" />
+                               </Grid>
+
 
                               <!-- ĐANG TẢI CHI TIẾT -->
                               <ProgressBar IsIndeterminate="True" Height="4" Foreground="#087F6E"
@@ -4715,8 +4726,8 @@
 
                             <StackPanel Spacing="14">
 
-                              <!-- TÊN + NÚT SỬA / XÓA -->
-                              <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="14">
+                              <!-- TÊN + NÚT SỬA / XÓA / XUẤT FILE -->
+                              <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="10">
                                 <Border Width="42" Height="42" CornerRadius="21"
                                   Background="#087F6E">
                                   <TextBlock Text="{Binding Detail.ChuCaiDau}"
@@ -4744,16 +4755,29 @@
                                   Content="✏ Sửa" Margin="0,0,8,0"
                                   Command="{Binding SuaCommand}"
                                   IsVisible="{Binding $parent[Window].DataContext.CanEditSupplier}" />
-                                <Button Grid.Column="3" Classes="toolbar-action"
-                                  Content="🗑 Xóa" Margin="0"
-                                  Command="{Binding XoaCommand}"
-                                  IsVisible="{Binding CoTheXoa}" />
                                  <Button Grid.Column="3" Classes="toolbar-action"
-                                   Content="🔄 Kích hoạt lại" Margin="0"
-                                   Command="{Binding KichHoatLaiCommand}"
-                                   IsVisible="{Binding CoTheKichHoatLai}"
-                                   ToolTip.Tip="Kích hoạt lại nhà cung cấp này để tiếp tục hoạt động" />
-                              </Grid>
+                                   Content="🗑 Xóa" Margin="0"
+                                   Command="{Binding XoaCommand}"
+                                   IsVisible="{Binding CoTheXoa}" />
+                                  <Button Grid.Column="4" Classes="toolbar-action"
+                                    Content="🔄 Kích hoạt lại" Margin="0"
+                                    Command="{Binding KichHoatLaiCommand}"
+                                    IsVisible="{Binding CoTheKichHoatLai}"
+                                    ToolTip.Tip="Kích hoạt lại nhà cung cấp này để tiếp tục hoạt động" />
+                                  <Button Grid.Column="5" Classes="toolbar-action"
+                                    Content="⇩ Xuất file" Margin="0"
+                                    ToolTip.Tip="Xuất phiếu nhập của riêng nhà cung cấp này"
+                                    Command="{Binding ElementName=RootWindow, Path=DataContext.XuatBaoCaoNhaCungCapCommand}"
+                                    CommandParameter="{Binding}"
+                                    IsVisible="{Binding $parent[Window].DataContext.CanExportSupplier}" />
+                                  <Button Grid.Column="6" Classes="toolbar-action"
+                                    Content="⇩ Công nợ" Margin="0"
+                                    ToolTip.Tip="Xuất báo cáo công nợ của riêng nhà cung cấp này"
+                                    Command="{Binding ElementName=RootWindow, Path=DataContext.XuatCongNoNhaCungCapCommand}"
+                                    CommandParameter="{Binding}"
+                                    IsVisible="{Binding $parent[Window].DataContext.CanExportSupplier}" />
+                               </Grid>
+
 
                               <!-- ĐANG TẢI CHI TIẾT -->
                               <ProgressBar IsIndeterminate="True" Height="4"

@@ -1,0 +1,156 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="using:ShopHoa.Controls"
+        xmlns:vm="using:ShopHoa.ViewModels"
+        x:Class="ShopHoa.Views.XuatBaoCaoDoiTuongWindow"
+        x:DataType="vm:XuatBaoCaoDoiTuongViewModel"
+        Title="{Binding TieuDe}"
+        Width="660"
+        MinHeight="480"
+        MaxHeight="760"
+        SizeToContent="Manual"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        RequestedThemeVariant="Light"
+        Background="#F4F7F6">
+
+  <Window.Styles>
+    <Style Selector="Button">
+      <Setter Property="Padding" Value="12,7" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="FontSize" Value="12.5" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.primary">
+      <Setter Property="Background" Value="#087F6E" />
+      <Setter Property="Foreground" Value="White" />
+      <Setter Property="BorderBrush" Value="#087F6E" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Button.primary:pointerover">
+      <Setter Property="Background" Value="#056B5D" />
+    </Style>
+    <Style Selector="Button.secondary">
+      <Setter Property="Background" Value="White" />
+      <Setter Property="Foreground" Value="#263B35" />
+      <Setter Property="BorderBrush" Value="#C9DCD6" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Button.secondary:pointerover">
+      <Setter Property="Background" Value="#E8F5F1" />
+    </Style>
+    <Style Selector="Button.preset">
+      <Setter Property="Background" Value="#F0FDF4" />
+      <Setter Property="Foreground" Value="#166534" />
+      <Setter Property="BorderBrush" Value="#BBF7D0" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="9,5" />
+      <Setter Property="FontSize" Value="11.5" />
+      <Setter Property="FontWeight" Value="Normal" />
+    </Style>
+    <Style Selector="Button.preset:pointerover">
+      <Setter Property="Background" Value="#DCFCE7" />
+    </Style>
+    <Style Selector="RadioButton">
+      <Setter Property="FontSize" Value="12.5" />
+      <Setter Property="Foreground" Value="#1F2937" />
+    </Style>
+    <Style Selector="CheckBox">
+      <Setter Property="FontSize" Value="12.5" />
+      <Setter Property="Foreground" Value="#1F2937" />
+    </Style>
+  </Window.Styles>
+
+  <Border Margin="14" Background="White" BorderBrush="#D7E7E2" BorderThickness="1"
+          CornerRadius="14" BoxShadow="0 4 16 0 #12000000">
+    <Grid RowDefinitions="*,Auto">
+      <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="22,20" Spacing="14">
+
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+            <Border Width="38" Height="38" CornerRadius="19" Background="#EAF9F5"
+                    VerticalAlignment="Center">
+              <TextBlock Text="⇩" FontSize="18" FontWeight="Bold" Foreground="#087F6E"
+                         HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+              <TextBlock Text="{Binding TieuDe}" FontSize="17" FontWeight="Bold"
+                         Foreground="#164B40" />
+              <TextBlock Text="{Binding TenDoiTuong, StringFormat='Đối tượng: {0}'}"
+                         FontSize="12" Foreground="#6B7280" />
+            </StackPanel>
+          </Grid>
+
+          <Border Background="#F9FAFB" BorderBrush="#E5E7EB" BorderThickness="1"
+                  CornerRadius="10" Padding="14,12">
+            <StackPanel Spacing="10">
+              <TextBlock Text="1. KHOẢNG THỜI GIAN" FontSize="12" FontWeight="Bold"
+                         Foreground="#087F6E" />
+              <WrapPanel Orientation="Horizontal">
+                <Button Classes="preset" Content="Hôm nay" Command="{Binding ChonHomNayCommand}" Margin="0,0,6,6" />
+                <Button Classes="preset" Content="Tuần này" Command="{Binding ChonTuanNayCommand}" Margin="0,0,6,6" />
+                <Button Classes="preset" Content="7 ngày qua" Command="{Binding Chon7NgayQuaCommand}" Margin="0,0,6,6" />
+                <Button Classes="preset" Content="30 ngày qua" Command="{Binding Chon30NgayQuaCommand}" Margin="0,0,6,6" />
+                <Button Classes="preset" Content="Tháng này" Command="{Binding ChonThangNayCommand}" Margin="0,0,6,6" />
+                <Button Classes="preset" Content="Tháng trước" Command="{Binding ChonThangTruocCommand}" Margin="0,0,6,6" />
+                <Button Classes="preset" Content="Quý này" Command="{Binding ChonQuyNayCommand}" Margin="0,0,6,6" />
+                <Button Classes="preset" Content="Năm nay" Command="{Binding ChonNamNayCommand}" Margin="0,0,6,6" />
+                <Button Classes="preset" Content="Toàn thời gian" Command="{Binding ChonToanThoiGianCommand}" Margin="0,0,6,6" />
+                <Button Classes="preset" Content="Lựa chọn khác" Command="{Binding ChonTuChonCommand}" Margin="0,0,6,6" />
+              </WrapPanel>
+              <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="10">
+                <StackPanel Grid.Column="0" Spacing="4">
+                  <TextBlock Text="Từ ngày" FontSize="11" Foreground="#4B5563" />
+                  <controls:DateEntryBox SelectedDate="{Binding TuNgay, Mode=TwoWay}"
+                                         HorizontalAlignment="Stretch" />
+                </StackPanel>
+                <TextBlock Grid.Column="1" Text="→" FontSize="15" VerticalAlignment="Bottom"
+                           Margin="0,0,0,7" Foreground="#9CA3AF" />
+                <StackPanel Grid.Column="2" Spacing="4">
+                  <TextBlock Text="Đến ngày" FontSize="11" Foreground="#4B5563" />
+                  <controls:DateEntryBox SelectedDate="{Binding DenNgay, Mode=TwoWay}"
+                                         HorizontalAlignment="Stretch" />
+                </StackPanel>
+              </Grid>
+            </StackPanel>
+          </Border>
+
+          <Border Background="#F9FAFB" BorderBrush="#E5E7EB" BorderThickness="1"
+                  CornerRadius="10" Padding="14,12">
+            <StackPanel Spacing="8">
+              <TextBlock Text="2. NỘI DUNG XUẤT FILE" FontSize="12" FontWeight="Bold"
+                         Foreground="#087F6E" />
+              <RadioButton GroupName="NoiDungXuat" IsChecked="{Binding IsDayDu}"
+                           Content="{Binding TieuDeDayDu}" FontWeight="SemiBold" />
+              <RadioButton GroupName="NoiDungXuat" IsChecked="{Binding IsTongQuan}"
+                           Content="{Binding TieuDeTongQuan}" />
+              <RadioButton GroupName="NoiDungXuat" IsChecked="{Binding IsChiTiet}"
+                           Content="{Binding TieuDeChiTiet}" />
+              <CheckBox IsChecked="{Binding BaoGomGhiChu}" Content="Bao gồm ghi chú" />
+            </StackPanel>
+          </Border>
+
+          <Border Background="#EFF6FF" BorderBrush="#BFDBFE" BorderThickness="1"
+                  CornerRadius="8" Padding="12,10">
+            <StackPanel Spacing="4">
+              <TextBlock Text="ℹ TÓM TẮT PHẠM VI XUẤT" FontSize="11" FontWeight="Bold"
+                         Foreground="#1E40AF" />
+              <TextBlock Text="{Binding ThongTinTomTat}" FontSize="12" Foreground="#1E3A8A"
+                         TextWrapping="Wrap" LineHeight="18" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+
+      <Border Grid.Row="1" BorderBrush="#E5E7EB" BorderThickness="0,1,0,0"
+              Padding="22,12">
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="12">
+          <Button Classes="secondary" Content="Bỏ qua" Width="110" Command="{Binding HuyCommand}" />
+          <Button Classes="primary" Content="Đồng ý" Width="130" Command="{Binding XacNhanCommand}" />
+        </StackPanel>
+      </Border>
+    </Grid>
+  </Border>
+</Window>
