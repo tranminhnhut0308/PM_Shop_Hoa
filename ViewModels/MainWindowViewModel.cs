@@ -9224,69 +9224,6 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     // =========================================================
-    // BỘ LỌC NGÀY — MÀN HÓA ĐƠN
-    // =========================================================
-
-    private DateTimeOffset? _invoiceFilterDate;
-    [ObservableProperty] private bool isInvoiceCalendarOpen;
-
-    public string InvoiceFilterDateText =>
-        InvoiceFilterDate?.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) ?? "Chọn ngày";
-
-    public DateTimeOffset? InvoiceFilterDate
-    {
-        get => _invoiceFilterDate;
-        set
-        {
-            IsInvoiceCalendarOpen = false;
-            if (SetProperty(
-                ref _invoiceFilterDate,
-                value.HasValue ? VietnameseCalendar.FromCalendarDate(value.Value) : null))
-            {
-                OnPropertyChanged(nameof(InvoiceFilterDateText));
-                OnPropertyChanged(nameof(IsInvoiceDateToday));
-                OnPropertyChanged(nameof(IsInvoiceDateYesterday));
-                OnPropertyChanged(nameof(IsInvoiceDateAll));
-                // Đổi ngày → tìm lại luôn
-                if (!_suppressInvoiceDateReload)
-                    _ = SearchInvoicesAsync();
-            }
-        }
-    }
-
-    public bool IsInvoiceDateToday =>
-        InvoiceFilterDate?.Date == VietnameseCalendar.Today().Date;
-
-    public bool IsInvoiceDateYesterday =>
-        InvoiceFilterDate?.Date == VietnameseCalendar.Today().Date.AddDays(-1);
-
-    /// <summary>Đang xem tất cả các ngày (không lọc theo ngày).</summary>
-    public bool IsInvoiceDateAll =>
-        InvoiceFilterDate is null;
-
-    [RelayCommand]
-    private void SetInvoiceDateToday()
-    {
-        InvoiceFilterDate = VietnameseCalendar.Today();
-    }
-
-    [RelayCommand]
-    private void SetInvoiceDateYesterday()
-    {
-        InvoiceFilterDate = VietnameseCalendar.FromDateTime(VietnameseCalendar.Today().Date.AddDays(-1));
-    }
-
-    [RelayCommand]
-    private void SetInvoiceDateAll()
-    {
-        InvoiceFilterDate = null;
-    }
-
-    [RelayCommand]
-    private void ToggleInvoiceCalendar() =>
-        IsInvoiceCalendarOpen = !IsInvoiceCalendarOpen;
-
-    // =========================================================
     // BỘ LỌC NGÀY — MÀN BÁO CÁO PHIẾU NHẬP HÀNG
     // =========================================================
 

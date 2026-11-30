@@ -13,7 +13,6 @@ namespace ShopHoa.ViewModels;
 public sealed partial class MainWindowViewModel
 {
     private readonly HoaDonImportService _hoaDonImport = new();
-    private bool _suppressInvoiceDateReload;
     private readonly HashSet<uint> _customerDebtPaymentsInProgress = [];
 
     /// <summary>
@@ -351,15 +350,6 @@ public sealed partial class MainWindowViewModel
             _invoicesLoaded = false;
 
             InvoiceSearch = "";
-            _suppressInvoiceDateReload = true;
-            try
-            {
-                InvoiceFilterDate = null;
-            }
-            finally
-            {
-                _suppressInvoiceDateReload = false;
-            }
 
             await LoadInvoicesAsync();
 
