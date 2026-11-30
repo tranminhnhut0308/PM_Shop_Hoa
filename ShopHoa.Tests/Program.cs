@@ -305,6 +305,9 @@ internal class Program
         if (args.Contains("--verify-issue-149", StringComparer.OrdinalIgnoreCase))
             return KiemTraIssue149_TimKiemVaDieuHuongKhachHang();
 
+        if (args.Contains("--verify-issue-130-supplier", StringComparer.OrdinalIgnoreCase))
+            return Issue130Verifier.Run();
+
         if (args.Contains("--verify-issue-138", StringComparer.OrdinalIgnoreCase))
             return KiemTraIssue138_DieuHuongBanPhimNhapHang();
 

@@ -5058,31 +5058,34 @@
                               <!-- TAB 3: CÔNG NỢ -->
                               <StackPanel IsVisible="{Binding Detail.IsTabCongNo}" Spacing="12">
 
-                                <Border Classes="statBox" Background="White"
+                                <!-- Chỉ giữ lại Số dư trả trước (thông tin riêng), các chỉ số
+                                     đã có ở nhóm thống kê phía trên không lặp lại ở đây. -->
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16"
+                                  VerticalAlignment="Center"
                                   IsVisible="{Binding Detail.HasCongNoData}">
-                                  <Grid ColumnDefinitions="*" ColumnSpacing="14">
-                                     <StackPanel>
-                                       <TextBlock Text="Số dư trả trước" FontSize="11"
-                                         Foreground="#61736E" />
-                                       <TextBlock Text="{Binding Detail.SoDuTraTruocText}"
-                                         FontSize="18" FontWeight="Bold" Foreground="#087F6E"
-                                         Margin="0,3,0,0" />
-                                     </StackPanel>
-                                   </Grid>
-                                 </Border>
+                                  <Border Classes="statBox" Background="White" MinWidth="190">
+                                    <StackPanel>
+                                      <TextBlock Text="Số dư trả trước" FontSize="11"
+                                        Foreground="#61736E" />
+                                      <TextBlock Text="{Binding Detail.SoDuTraTruocText}"
+                                        FontSize="18" FontWeight="Bold" Foreground="#087F6E"
+                                        Margin="0,3,0,0" />
+                                    </StackPanel>
+                                  </Border>
 
-                                 <TextBlock Text="{Binding Detail.CongNoRongText}"
-                                   IsVisible="{Binding !Detail.HasCongNoData}"
-                                   Foreground="#98A2B3" FontSize="13" />
+                                  <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                                    <TextBlock Text="{Binding Detail.NguonCongNoText}"
+                                      FontSize="12" Foreground="#61736E" />
+                                    <TextBlock Text="{Binding Detail.SoLanGhiCongNoText, TargetNullValue='0'}"
+                                      FontSize="12" Foreground="#667A74" />
+                                    <TextBlock FontSize="12" Foreground="#667A74"
+                                      Text="{Binding Detail.LanGhiCongNoText, StringFormat='Lần ghi công nợ gần nhất: {0}'}" />
+                                  </StackPanel>
+                                </Grid>
 
-                                 <StackPanel IsVisible="{Binding Detail.HasCongNoData}" Spacing="4">
-                                   <TextBlock Text="{Binding Detail.NguonCongNoText}"
-                                     FontSize="12" Foreground="#61736E" />
-                                   <TextBlock Text="{Binding Detail.SoLanGhiCongNoText, TargetNullValue='0'}"
-                                     FontSize="12" Foreground="#667A74" />
-                                   <TextBlock FontSize="12" Foreground="#667A74"
-                                     Text="{Binding Detail.LanGhiCongNoText, StringFormat='Lần ghi công nợ gần nhất: {0}'}" />
-                                 </StackPanel>
+                                <TextBlock Text="{Binding Detail.CongNoRongText}"
+                                  IsVisible="{Binding !Detail.HasCongNoData}"
+                                  Foreground="#98A2B3" FontSize="13" />
 
                                  <!-- Lịch sử sử dụng tiền trả trước -->
                                  <StackPanel IsVisible="{Binding Detail.HasLichSuTraTruoc}" Spacing="6" Margin="0,8,0,0">
