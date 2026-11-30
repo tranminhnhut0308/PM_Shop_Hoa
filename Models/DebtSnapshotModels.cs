@@ -20,6 +20,8 @@ public sealed class GiaoDichCongNo
     public decimal TongTienHoaDon { get; set; }
     public decimal SoTienThanhToan { get; set; }
 
+    public decimal? SoDuTraTruocTaiThoiDiem { get; set; }
+
     public bool LaHoaDon => Loai is LoaiGiaoDichCongNo.BanHang or LoaiGiaoDichCongNo.NhapHang;
 }
 

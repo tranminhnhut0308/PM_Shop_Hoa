@@ -26,33 +26,63 @@ public static class DebtSnapshotCalculator
         foreach (var giaoDich in danhSach)
         {
             var congNoTruoc = congNo;
+            var traTruocTruoc = traTruoc;
             var tienThanhToan = Math.Max(0m, giaoDich.SoTienThanhToan);
             decimal tienTraTruocSuDung = 0m;
             string nguonTien;
 
-            if (giaoDich.LaHoaDon)
+            if (giaoDich.SoDuTraTruocTaiThoiDiem.HasValue)
             {
-                var tongTien = Math.Max(0m, giaoDich.TongTienHoaDon);
-                if (traTruoc > 0m && tongTien > tienThanhToan)
-                    tienTraTruocSuDung = Math.Min(traTruoc, tongTien - tienThanhToan);
+                var soDuTraTruocSau = Math.Max(0m, giaoDich.SoDuTraTruocTaiThoiDiem.Value);
+                if (giaoDich.LaHoaDon)
+                {
+                    var tongTien = Math.Max(0m, giaoDich.TongTienHoaDon);
+                    tienTraTruocSuDung = Math.Max(0m, Math.Min(
+                        tongTien - tienThanhToan,
+                        traTruocTruoc - soDuTraTruocSau));
+                    congNo = congNoTruoc + tongTien - tienThanhToan - tienTraTruocSuDung;
 
-                traTruoc -= tienTraTruocSuDung;
-                congNo = congNoTruoc + tongTien - tienThanhToan - tienTraTruocSuDung;
+                    nguonTien = tienTraTruocSuDung > 0m
+                        ? "SO_DU_TRA_TRUOC"
+                        : tienThanhToan > 0m ? NguonTienTheoLoai(giaoDich.Loai) : string.Empty;
+                }
+                else
+                {
+                    congNo = congNoTruoc - tienThanhToan;
+                    nguonTien = tienThanhToan > 0m ? NguonTienTheoLoai(giaoDich.Loai) : string.Empty;
+                }
 
-                nguonTien = tienTraTruocSuDung > 0m
-                    ? "SO_DU_TRA_TRUOC"
-                    : tienThanhToan > 0m ? NguonTienTheoLoai(giaoDich.Loai) : string.Empty;
+                if (congNo < 0m)
+                    congNo = 0m;
+
+                traTruoc = soDuTraTruocSau;
             }
             else
             {
-                congNo = congNoTruoc - tienThanhToan;
-                nguonTien = tienThanhToan > 0m ? NguonTienTheoLoai(giaoDich.Loai) : string.Empty;
-            }
+                if (giaoDich.LaHoaDon)
+                {
+                    var tongTien = Math.Max(0m, giaoDich.TongTienHoaDon);
+                    if (traTruoc > 0m && tongTien > tienThanhToan)
+                        tienTraTruocSuDung = Math.Min(traTruoc, tongTien - tienThanhToan);
 
-            if (congNo < 0m)
-            {
-                traTruoc += -congNo;
-                congNo = 0m;
+                    traTruoc -= tienTraTruocSuDung;
+                    congNo = congNoTruoc + tongTien - tienThanhToan - tienTraTruocSuDung;
+
+                    nguonTien = tienTraTruocSuDung > 0m
+                        ? "SO_DU_TRA_TRUOC"
+                        : tienThanhToan > 0m ? NguonTienTheoLoai(giaoDich.Loai) : string.Empty;
+                }
+                else
+                {
+                    congNo = congNoTruoc - tienThanhToan;
+                    nguonTien = tienThanhToan > 0m ? NguonTienTheoLoai(giaoDich.Loai) : string.Empty;
+                }
+
+                if (congNo < 0m)
+                {
+                    traTruoc += -congNo;
+                    congNo = 0m;
+                }
             }
 
             var snapshot = new SnapshotCongNo

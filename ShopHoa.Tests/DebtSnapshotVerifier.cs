@@ -21,7 +21,8 @@ internal static class DebtSnapshotVerifier
     public static bool Run()
     {
         if (Environment.GetEnvironmentVariable("SHOHOA_TEST_DEBT_DB") == "1"
-            && !VerifyDatabaseIntegration())
+            && (!VerifyDatabaseIntegration()
+                || !PrepaidSnapshotVerifier.RunAsync().GetAwaiter().GetResult()))
         {
             return false;
         }
@@ -42,12 +43,13 @@ internal static class DebtSnapshotVerifier
             || !VerifyScenario7DeletePayment()
             || !VerifyScenario8SameTimestamp()
             || !VerifyScenario9Supplier()
-            || !VerifyScenario10Idempotent())
+            || !VerifyScenario10Idempotent()
+            || !VerifyExplicitPrepaidTimeline())
         {
             return false;
         }
 
-        Console.WriteLine("Logic snapshot công nợ khách hàng/nhà cung cấp: 10/10 tình huống nghiệp vụ đạt.");
+        Console.WriteLine("Logic snapshot công nợ khách hàng/nhà cung cấp: 11/11 tình huống nghiệp vụ đạt.");
         return true;
     }
 
@@ -344,6 +346,49 @@ internal static class DebtSnapshotVerifier
         {
             return KiemTra(false, "DB: lỗi tích hợp snapshot công nợ - " + ex.Message);
         }
+    }
+
+    private static bool VerifyExplicitPrepaidTimeline()
+    {
+        var giaoDichs = new[]
+        {
+            new GiaoDichCongNo
+            {
+                MaChungTu = "PT_DU", Loai = LoaiGiaoDichCongNo.ThuNo, ThoiGian = Ngay1,
+                SoTienThanhToan = 5_000_000m, SoDuTraTruocTaiThoiDiem = 5_000_000m
+            },
+            new GiaoDichCongNo
+            {
+                MaChungTu = "HD_2", Loai = LoaiGiaoDichCongNo.BanHang, ThoiGian = Ngay2,
+                TongTienHoaDon = 2_000_000m, SoDuTraTruocTaiThoiDiem = 3_000_000m
+            },
+            new GiaoDichCongNo
+            {
+                MaChungTu = "HD_4", Loai = LoaiGiaoDichCongNo.BanHang, ThoiGian = Ngay3,
+                TongTienHoaDon = 4_000_000m, SoDuTraTruocTaiThoiDiem = 0m
+            }
+        };
+
+        var ketQua = DebtSnapshotCalculator.TinhLai(giaoDichs);
+        var ptDu = ketQua.TatCaSnapshot.Single(x => x.MaChungTu == "PT_DU");
+        var hd2 = ketQua.TatCaSnapshot.Single(x => x.MaChungTu == "HD_2");
+        var hd4 = ketQua.TatCaSnapshot.Single(x => x.MaChungTu == "HD_4");
+        var tongHop = DebtSnapshotCalculator.TongHop(ketQua.TatCaSnapshot);
+
+        var ok = ptDu.CongNoSau == 0m && ptDu.SoDuTraTruocSau == 5_000_000m
+            && hd2.CongNoSau == 0m && hd2.SoDuTraTruocSau == 3_000_000m
+            && hd2.NguonTienThanhToan == "SO_DU_TRA_TRUOC"
+            && hd4.CongNoSau == 1_000_000m && hd4.SoDuTraTruocSau == 0m
+            && tongHop.CongNoHienTai == 1_000_000m && tongHop.SoDuTraTruoc == 0m;
+
+        if (!ok)
+            return KiemTra(false, "Snapshot trả trước thực tế: thanh toán dư 5.000.000 → HD 2.000.000 → HD 4.000.000 sai.");
+
+        var lan2 = DebtSnapshotCalculator.TinhLai(giaoDichs);
+        return KiemTra(
+            lan2.TatCaSnapshot.Select(x => $"{x.MaChungTu}:{x.CongNoSau}:{x.SoDuTraTruocSau}")
+                .SequenceEqual(ketQua.TatCaSnapshot.Select(x => $"{x.MaChungTu}:{x.CongNoSau}:{x.SoDuTraTruocSau}")),
+            "Chạy lại với snapshot trả trước thực tế không được cộng trừ trùng.");
     }
 
     private static GiaoDichCongNo HD(string ma, DateTime thoiGian, decimal tongTien) => new()

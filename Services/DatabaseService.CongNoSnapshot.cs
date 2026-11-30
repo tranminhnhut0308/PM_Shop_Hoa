@@ -95,6 +95,7 @@ public sealed partial class DatabaseService
             return;
 
         await EnsureDebtSnapshotSchemaAsync();
+        await EnsureTraTruocSchemaAsync();
         if (laKhachHang)
             await EnsureBangLichSuThanhToanKhachHangAsync();
         else
@@ -131,17 +132,35 @@ public sealed partial class DatabaseService
         DateTime? tuThoiDiem)
     {
         var bangDoiTac = laKhachHang ? "khach_hang" : "nha_cung_cap";
-        var coDoiTac = await connection.ExecuteScalarAsync<int>(
-            $"SELECT COUNT(*) FROM {bangDoiTac} WHERE id=@Id FOR UPDATE;",
+        var soDuTraTruocHienTai = await connection.ExecuteScalarAsync<decimal?>(
+            $"SELECT so_du_tra_truoc FROM {bangDoiTac} WHERE id=@Id FOR UPDATE;",
             new { Id = doiTacId }, transaction);
-        if (coDoiTac == 0)
+        if (soDuTraTruocHienTai is null)
             return;
 
         var giaoDichs = laKhachHang
             ? await DocGiaoDichKhachHangAsync(connection, transaction, doiTacId)
             : await DocGiaoDichNhaCungCapAsync(connection, transaction, doiTacId);
 
+        var suKienTraTruoc = await DocSuKienTraTruocAsync(
+            connection, transaction, laKhachHang, doiTacId);
+        foreach (var giaoDich in giaoDichs)
+        {
+            var suKienTaiThoiDiem = suKienTraTruoc
+                .LastOrDefault(x => x.ThoiGian <= giaoDich.ThoiGian);
+            if (suKienTaiThoiDiem is not null)
+                giaoDich.SoDuTraTruocTaiThoiDiem = suKienTaiThoiDiem.SoDuSau;
+        }
+
         var ketQua = DebtSnapshotCalculator.TinhLai(giaoDichs, tuThoiDiem);
+        if (suKienTraTruoc.Count > 0
+            && ketQua.TatCaSnapshot.Count > 0
+            && ketQua.TatCaSnapshot[^1].SoDuTraTruocSau != soDuTraTruocHienTai.Value)
+        {
+            ketQua.TatCaSnapshot[^1].SoDuTraTruocSau = soDuTraTruocHienTai.Value;
+            ketQua.SoDuTraTruocCuoi = soDuTraTruocHienTai.Value;
+        }
+
         var bangSnapshot = TenBangSnapshot(laKhachHang);
         var cotDoiTac = CotDoiTac(laKhachHang);
 
@@ -192,6 +211,31 @@ public sealed partial class DatabaseService
                     TraTruoc = snapshot.SoDuTraTruocSau
                 }, transaction);
         }
+    }
+
+    private sealed record SuKienTraTruocDoc(DateTime ThoiGian, decimal SoDuSau, ulong Id);
+
+    private static async Task<IReadOnlyList<SuKienTraTruocDoc>> DocSuKienTraTruocAsync(
+        MySqlConnection connection,
+        MySqlTransaction transaction,
+        bool laKhachHang,
+        uint doiTacId)
+    {
+        var bang = laKhachHang
+            ? "lich_su_tra_truoc_khach_hang"
+            : "lich_su_tra_truoc_ncc";
+        var cot = CotDoiTac(laKhachHang);
+
+        var rows = await connection.QueryAsync<SuKienTraTruocDoc>(
+            $"""
+            SELECT thoi_gian AS ThoiGian, so_du_sau AS SoDuSau, id AS Id
+            FROM {bang}
+            WHERE {cot}=@Id
+            ORDER BY thoi_gian ASC, id ASC;
+            """,
+            new { Id = doiTacId }, transaction);
+
+        return rows.AsList();
     }
 
     private static async Task<IReadOnlyList<GiaoDichCongNo>> DocGiaoDichKhachHangAsync(
