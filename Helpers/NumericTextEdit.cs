@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -9,13 +10,22 @@ namespace ShopHoa.Helpers;
 
 /// <summary>
 /// Cơ chế nhập số dùng chung cho các TextBox số thuần:
-/// - Khi đang focus giữ nguyên chuỗi người dùng gõ, không format lại từng ký tự.
-/// - Khi rời ô hoặc nhấn Enter mới parse/định dạng và báo lỗi nếu sai.
+/// - Khi đang focus: thêm dấu chấm hàng nghìn ngay sau mỗi 3 chữ số (issue #121),
+///   đồng thời giữ nguyên chữ số và vị trí con trỏ người dùng đang gõ.
+/// - Khi rời ô hoặc nhấn Enter: parse/định dạng lại và báo lỗi nếu sai.
 /// Dùng cho các ô không có StyledProperty Value riêng (tồn kho, số lượng nhanh,
-/// số tiền thu/thanh toán...). MoneyTextBox dùng cùng nguyên tắc này.
+/// số tiền thu/thanh toán...). MoneyTextBox dùng chung hàm FormatLive bên dưới.
 /// </summary>
 public static class NumericTextEdit
 {
+    private static readonly ConditionalWeakTable<TextBox, TrangThaiNhap> TrangThai = new();
+
+    private sealed class TrangThaiNhap
+    {
+        public bool DangCapNhat;
+        public bool DangSoanThao;
+    }
+
     public static void ApDung(
         TextBox textBox,
         decimal maximum = 999999999m,
@@ -24,8 +34,18 @@ public static class NumericTextEdit
         Action? onCommit = null)
     {
         var ten = string.IsNullOrWhiteSpace(tenTruong) ? "Số liệu" : tenTruong;
+        var trangThai = TrangThai.GetValue(textBox, static _ => new TrangThaiNhap());
 
-        textBox.GotFocus += (_, _) => SelectAllIfUntouched(textBox, textBox.Text);
+        textBox.GotFocus += (_, _) =>
+        {
+            trangThai.DangSoanThao = true;
+            SelectAllIfUntouched(textBox, textBox.Text);
+        };
+        textBox.TextChanged += (_, _) =>
+        {
+            if (trangThai.DangSoanThao)
+                FormatLive(textBox, maximum, allowDecimal);
+        };
         textBox.AddHandler(
             InputElement.PointerReleasedEvent,
             (_, e) =>
@@ -46,9 +66,51 @@ public static class NumericTextEdit
         };
         textBox.LostFocus += (_, _) =>
         {
+            trangThai.DangSoanThao = false;
             if (Commit(textBox, maximum, allowDecimal, ten))
                 onCommit?.Invoke();
         };
+    }
+
+    /// <summary>
+    /// Thêm dấu chấm hàng nghìn ngay khi gõ, không đợi Enter hoặc rời ô.
+    /// Dùng chung cho TextBox số thuần và cho MoneyTextBox.
+    /// Trả về false nếu đang gõ dở (IME, âm, thập phân không hợp lệ) và giữ nguyên text.
+    /// </summary>
+    public static bool FormatLive(TextBox textBox, decimal maximum, bool allowDecimal = true)
+    {
+        var trangThai = TrangThai.GetValue(textBox, static _ => new TrangThaiNhap());
+        if (trangThai.DangCapNhat)
+            return false;
+
+        var text = textBox.Text ?? string.Empty;
+        var caret = textBox.CaretIndex;
+        if (!MoneyInput.TryFormatEditingText(
+                text, caret, maximum, out var formatted, out var formattedCaret, allowDecimal))
+            return false;
+
+        if (formatted == text)
+            return true;
+
+        trangThai.DangCapNhat = true;
+        try
+        {
+            var selectionStart = Math.Clamp(textBox.SelectionStart, 0, formatted.Length);
+            var selectionEnd = Math.Clamp(textBox.SelectionEnd, 0, formatted.Length);
+            textBox.SetCurrentValue(TextBox.TextProperty, formatted);
+            textBox.CaretIndex = Math.Clamp(formattedCaret, 0, formatted.Length);
+            if (selectionStart != selectionEnd)
+            {
+                textBox.SelectionStart = selectionStart;
+                textBox.SelectionEnd = selectionEnd;
+            }
+        }
+        finally
+        {
+            trangThai.DangCapNhat = false;
+        }
+
+        return true;
     }
 
     public static bool Commit(

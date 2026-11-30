@@ -92,12 +92,16 @@ internal static class Issue140Verifier
         {
             typed += digit;
             DatText(input, typed);
-            if (input.Text != typed)
+            if (!MoneyInput.TryFormatEditingText(
+                    typed, typed.Length, MoneyInput.GiaTienToiDa, out var expected, out _)
+                || input.Text != expected)
                 return Fail($"Mất chữ số sau khi gõ '{typed}': thực tế '{input.Text}'.");
             if (box.Value != decimal.Parse(typed, CultureInfo.InvariantCulture))
                 return Fail($"Value phải theo kịp chuỗi đang gõ '{typed}', thực tế {box.Value}.");
         }
 
+        if (!input.Text!.Contains('.'))
+            return Fail("Issue #121: phải hiện dấu chấm hàng nghìn ngay khi đang gõ.");
         return true;
     }
 
@@ -109,20 +113,20 @@ internal static class Issue140Verifier
         input.Focus();
         DatText(input, "123456789");
         input.SelectAll();
-        if (input.SelectedText != "123456789")
+        if (input.SelectedText != "123.456.789")
             return Fail("Ctrl+A phải chọn toàn bộ nội dung ô tiền.");
 
         DatText(input, "1500000");
-        if (input.Text != "1500000")
+        if (input.Text != "1.500.000")
             return Fail("Thay thế toàn bộ bằng Ctrl+A bị ghi đè.");
 
         input.CaretIndex = 4;
         DatText(input, "1509000");
-        if (input.Text != "1509000")
+        if (input.Text != "1.509.000")
             return Fail("Sửa giữa chuỗi đang nhập bị ghi đè.");
 
         DatText(input, "15000");
-        if (input.Text != "15000")
+        if (input.Text != "15.000")
             return Fail("Backspace/Delete (xóa bớt chữ số) bị ghi đè.");
 
         return true;
@@ -155,7 +159,7 @@ internal static class Issue140Verifier
         if (!input.IsFocused)
             return Fail("Không thiết lập được focus cho ô tiền trong môi trường kiểm thử.");
         box.Value = 999m;
-        if (input.Text != "123456")
+        if (input.Text != "123.456")
             return Fail($"Binding/VM đổi Value lúc đang gõ không được ghi đè Text, thực tế '{input.Text}'.");
 
         box.CommitInput();
@@ -213,7 +217,9 @@ internal static class Issue140Verifier
         {
             typed += digit;
             DatText(tonKho, typed);
-            if (tonKho.Text != typed)
+            if (!MoneyInput.TryFormatEditingText(
+                    typed, typed.Length, 999999999m, out var expected, out _)
+                || tonKho.Text != expected)
                 return Fail($"Ô tồn kho mất chữ số khi gõ '{typed}': '{tonKho.Text}'.");
         }
 
@@ -236,11 +242,13 @@ internal static class Issue140Verifier
         {
             typed += digit;
             DatText(amount, typed);
-            if (amount.Text != typed)
+            if (!MoneyInput.TryFormatEditingText(
+                    typed, typed.Length, MoneyInput.GiaTienToiDa, out var expected, out _)
+                || amount.Text != expected)
                 return Fail($"Ô tiền thu mất chữ số khi gõ '{typed}': '{amount.Text}'.");
         }
 
-        NumericTextEdit.Commit(amount, ShopHoa.Helpers.MoneyInput.GiaTienToiDa, false, "Số tiền thu");
+        NumericTextEdit.Commit(amount, MoneyInput.GiaTienToiDa, false, "Số tiền thu");
         if (amount.Text != "1.500.000")
             return Fail($"Tiền thu sau rời ô phải là '1.500.000', thực tế '{amount.Text}'.");
 

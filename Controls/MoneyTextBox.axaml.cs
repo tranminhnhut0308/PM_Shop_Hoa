@@ -10,7 +10,7 @@ namespace ShopHoa.Controls;
 
 /// <summary>
 /// Ô nhập số tiền với trạng thái nhập liệu tách biệt khỏi giá trị đã xác nhận:
-/// - Khi đang focus: giữ nguyên chuỗi người dùng gõ, không format lại, không đẩy Value
+/// - Khi đang focus: chỉ chèn dấu chấm hàng nghìn (issue #121), không đẩy Value
 ///   xuống binding rồi binding lại ghi đè (nguyên nhân làm mất chữ số ở issue #140).
 /// - Khi rời ô / nhấn Enter: parse một lần, cập nhật Value và định dạng lại để hiển thị.
 /// - Khi Value đổi từ ViewModel lúc không focus: đồng bộ nội dung hiển thị.
@@ -147,9 +147,11 @@ public partial class MoneyTextBox : UserControl
 
         if (_isEditing)
         {
-            // Đang gõ: giữ nguyên mọi ký tự người dùng vừa nhập, tuyệt đối không
-            // format lại TextBox. Chỉ cập nhật Value để ViewModel/tổng tiền theo kịp;
-            // mọi lần binding đẩy Value ngược lại đều bị SyncFromValue chặn (đang focus).
+            // Issue #121: thêm dấu chấm hàng nghìn ngay khi gõ (mọi loại bàn phím).
+            // TryFormatEditingText tự bỏ qua chuỗi đang compose của bộ gõ tiếng Việt
+            // nên không làm mất dữ liệu; Value vẫn được cập nhật sau mỗi ký tự.
+            NumericTextEdit.FormatLive(Input, Maximum, allowDecimal: true);
+
             var raw = (Input.Text ?? string.Empty).Trim();
             if (raw.Length == 0)
                 Value = 0m;
