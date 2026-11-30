@@ -1,0 +1,128 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  x:Class="ShopHoa.Controls.DateEntryBox"
+  x:Name="Root"
+  Height="38"
+  MinWidth="0"
+  Focusable="True"
+  Background="Transparent">
+
+  <UserControl.Styles>
+    <Style Selector="TextBox">
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="Padding" Value="8,0" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="Foreground" Value="#163F38" />
+    </Style>
+    <Style Selector="TextBox /template/ Border#PART_BorderElement">
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.calendarButton">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Width" Value="34" />
+      <Setter Property="MinWidth" Value="34" />
+      <Setter Property="Height" Value="30" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="Foreground" Value="#4B6B63" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.calendarButton:pointerover">
+      <Setter Property="Background" Value="#E2F0EA" />
+    </Style>
+    <Style Selector="Button.flyoutAction">
+      <Setter Property="Background" Value="#F3F8F6" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Padding" Value="10,5" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="#164B40" />
+    </Style>
+    <Style Selector="Button.flyoutAction:pointerover">
+      <Setter Property="Background" Value="#E2F0EA" />
+    </Style>
+    <Style Selector="Calendar">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid>
+    <Border x:Name="ContainerBorder"
+      Background="#FFFFFF"
+      BorderBrush="#D8E5E0"
+      BorderThickness="1"
+      CornerRadius="8"
+      Padding="0,0,3,0"
+      VerticalAlignment="Stretch">
+
+      <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+        <TextBox x:Name="InputTextBox"
+          Grid.Column="0"
+          Watermark="dd/MM/yyyy" />
+
+        <Border x:Name="ErrorIcon"
+          Grid.Column="0"
+          Width="16"
+          Height="16"
+          Background="#D64545"
+          CornerRadius="8"
+          HorizontalAlignment="Right"
+          VerticalAlignment="Center"
+          Margin="0,0,34,0"
+          IsVisible="False"
+          IsHitTestVisible="False">
+          <TextBlock Text="!"
+            FontSize="11"
+            FontWeight="Bold"
+            Foreground="#FFFFFF"
+            TextAlignment="Center"
+            VerticalAlignment="Center" />
+        </Border>
+
+        <Button x:Name="CalendarButton"
+          Grid.Column="1"
+          Classes="calendarButton"
+          Content="📅"
+          ToolTip.Tip="Mở lịch chọn ngày"
+          Click="OnCalendarButtonClick" />
+      </Grid>
+    </Border>
+
+    <Popup x:Name="CalendarPopup"
+      PlacementTarget="ContainerBorder"
+      Placement="Bottom"
+      HorizontalOffset="0"
+      VerticalOffset="4"
+      IsLightDismissEnabled="True">
+      <Border Background="#FFFFFF"
+        BorderBrush="#D8E5E0"
+        BorderThickness="1"
+        CornerRadius="10"
+        Padding="8"
+        BoxShadow="0 8 24 #260A352E">
+        <StackPanel Spacing="6">
+          <Calendar x:Name="DateCalendar"
+            SelectionMode="SingleDate"
+            FirstDayOfWeek="Monday"
+            Background="Transparent"
+            BorderThickness="0" />
+
+          <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6" Margin="2,0,2,2">
+            <Button x:Name="TodayButton" Classes="flyoutAction" Content="Hôm nay" />
+            <Button x:Name="ClearButton" Grid.Column="2" Classes="flyoutAction" Content="Xóa" />
+            <Button x:Name="CloseButton" Grid.Column="3" Classes="flyoutAction" Content="Đóng" />
+          </Grid>
+        </StackPanel>
+      </Border>
+    </Popup>
+  </Grid>
+</UserControl>

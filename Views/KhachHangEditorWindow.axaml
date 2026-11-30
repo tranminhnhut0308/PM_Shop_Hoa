@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="using:ShopHoa.Controls"
         xmlns:views="using:ShopHoa.Views"
         xmlns:models="using:ShopHoa.Models"
         x:Class="ShopHoa.Views.KhachHangEditorWindow"
@@ -186,63 +187,9 @@
 
                        <StackPanel Grid.Column="1">
                             <TextBlock Classes="label" Text="Ngày sinh"/>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="45"/>  <!-- Ô Ngày (dd) -->
-                                    <ColumnDefinition Width="20"/>  <!-- Dấu / -->
-                                    <ColumnDefinition Width="45"/>  <!-- Ô Tháng (MM) -->
-                                    <ColumnDefinition Width="20"/>  <!-- Dấu / -->
-                                    <ColumnDefinition Width="70"/>  <!-- Ô Năm (yyyy) -->
-                                    <ColumnDefinition Width="*"/>   <!-- Nút chọn ngày -->
-                                </Grid.ColumnDefinitions>
-
-                                <!-- 1. Ô nhập Ngày -->
-                                <TextBox Grid.Column="0"
-                                        Classes="input"
-                                        Name="NgayBox"
-                                        Watermark="dd"
-                                        MaxLength="2"
-                                        HorizontalContentAlignment="Center"
-                                        TextChanged="OnNgayTextChanged"
-                                        GotFocus="OnDateBoxGotFocus"/>
-
-                                <TextBlock Grid.Column="1" Text="/" VerticalAlignment="Center" HorizontalAlignment="Center" Foreground="Gray"/>
-
-                                <!-- 2. Ô nhập Tháng -->
-                                <TextBox Grid.Column="2"
-                                        Classes="input"
-                                        Name="ThangBox"
-                                        Watermark="MM"
-                                        MaxLength="2"
-                                        HorizontalContentAlignment="Center"
-                                        TextChanged="OnThangTextChanged"
-                                        GotFocus="OnDateBoxGotFocus"/>
-
-                                <TextBlock Grid.Column="3" Text="/" VerticalAlignment="Center" HorizontalAlignment="Center" Foreground="Gray"/>
-
-                                <!-- 3. Ô nhập Năm -->
-                                <TextBox Grid.Column="4"
-                                        Classes="input"
-                                        Name="NamBox"
-                                        Watermark="yyyy"
-                                        MaxLength="4"
-                                        HorizontalContentAlignment="Center"
-                                        TextChanged="OnNamTextChanged"
-                                        GotFocus="OnDateBoxGotFocus"/>
-
-                                <!-- 4. Nút bấm kèm Flyout mở lịch -->
-                                <Button Grid.Column="5" 
-                                        Content="📅" 
-                                        Margin="5,0,0,0"
-                                        VerticalAlignment="Stretch"
-                                        ToolTip.Tip="Chọn ngày từ lịch">
-                                    <Button.Flyout>
-                                        <Flyout Placement="Bottom">
-                                            <Calendar Name="PopupCalendar" SelectionMode="SingleDate" SelectedDatesChanged="OnCalendarSelectedDatesChanged"/>
-                                        </Flyout>
-                                    </Button.Flyout>
-                                </Button>
-                            </Grid>
+                            <controls:DateEntryBox x:Name="NgaySinhBox"
+                                                   HorizontalAlignment="Stretch"
+                                                   ToolTip.Tip="Nhập ngày sinh (dd/MM/yyyy) hoặc bấm 📅 để chọn"/>
                             <TextBlock Classes="hint" Text="Nhập dd/MM/yyyy hoặc bấm 📅 để chọn lịch"/>
                         </StackPanel>
                         <!-- Ô Email chia thành 2 phần: Tên email và phần đuôi domain -->

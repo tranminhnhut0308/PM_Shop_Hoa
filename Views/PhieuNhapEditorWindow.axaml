@@ -186,9 +186,9 @@
         <Grid Grid.Row="1" ColumnDefinitions="220,14,*,14,180">
           <StackPanel Grid.Column="0">
             <TextBlock Text="Ngày nhận hàng" Classes="field-label" />
-            <DatePicker x:Name="DpThoiGianNhap" Height="38"
-                        DayFormat="d" MonthFormat="MM" YearFormat="yyyy"
-                        HorizontalAlignment="Stretch" />
+            <controls:DateEntryBox x:Name="DpThoiGianNhap" Height="38"
+                        HorizontalAlignment="Stretch"
+                        ToolTip.Tip="Nhập ngày nhận hàng (dd/MM/yyyy) hoặc bấm 📅 để chọn" />
           </StackPanel>
 
           <StackPanel Grid.Column="2">

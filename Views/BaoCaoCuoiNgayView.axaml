@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:controls="using:ShopHoa.Controls"
   xmlns:models="using:ShopHoa.Models"
   xmlns:vm="using:ShopHoa.ViewModels"
   x:Class="ShopHoa.Views.BaoCaoCuoiNgayView"
@@ -139,7 +140,7 @@
                 <Button.Flyout>
                   <Flyout Placement="Bottom">
                     <StackPanel Spacing="10" Width="280">
-                      <DatePicker SelectedDate="{Binding NgayChon}" HorizontalAlignment="Stretch" />
+                      <controls:DateEntryBox SelectedDate="{Binding NgayChon, Mode=TwoWay}" HorizontalAlignment="Stretch" />
                     </StackPanel>
                   </Flyout>
                 </Button.Flyout>

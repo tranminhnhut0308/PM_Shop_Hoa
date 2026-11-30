@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:ShopHoa.Controls"
     x:Class="ShopHoa.Views.LichSuThanhToanKhachHangWindow"
     x:CompileBindings="False"
     Title="Lịch sử thanh toán công nợ khách hàng"
@@ -104,15 +105,13 @@
                 HorizontalAlignment="Left">
                 <TextBlock Text="Từ ngày" VerticalAlignment="Center"
                     FontWeight="SemiBold" Foreground="#405A53" />
-                <CalendarDatePicker x:Name="TuNgayPicker" Grid.Column="1"
-                    SelectedDateFormat="Custom" CustomDateFormatString="dd/MM/yyyy"
-                    FirstDayOfWeek="Monday" Watermark="DD/MM/YYYY"
+                <controls:DateEntryBox x:Name="TuNgayPicker" Grid.Column="1"
+                    Watermark="dd/MM/yyyy"
                     HorizontalAlignment="Stretch" />
                 <TextBlock Grid.Column="2" Text="Đến ngày" VerticalAlignment="Center"
                     FontWeight="SemiBold" Foreground="#405A53" />
-                <CalendarDatePicker x:Name="DenNgayPicker" Grid.Column="3"
-                    SelectedDateFormat="Custom" CustomDateFormatString="dd/MM/yyyy"
-                    FirstDayOfWeek="Monday" Watermark="DD/MM/YYYY"
+                <controls:DateEntryBox x:Name="DenNgayPicker" Grid.Column="3"
+                    Watermark="dd/MM/yyyy"
                     HorizontalAlignment="Stretch" />
                 <TextBlock x:Name="TxtDateError" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3"
                     Foreground="#B42318" FontSize="12" TextWrapping="Wrap"

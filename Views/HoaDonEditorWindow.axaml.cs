@@ -61,7 +61,7 @@ public partial class HoaDonEditorWindow : Window
 
         // Header info
         TxtMaHoaDon.Text = $"#{_receipt.MaHoaDon}";
-        DpThoiGianBan.SelectedDate = _receipt.ThoiGianBan.Date;
+        DpThoiGianBan.Value = _receipt.ThoiGianBan;
         TxtSoDienThoai.Text = _receipt.SoDienThoai ?? "";
 
         AcbKhachHang.Text = _receipt.TenKhachHang;

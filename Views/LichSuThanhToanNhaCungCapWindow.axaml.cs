@@ -362,7 +362,7 @@ public partial class LichSuThanhToanNhaCungCapWindow : Window
         }
     }
 
-    private void OnDateChanged(object? sender, SelectionChangedEventArgs e)
+    private void OnDateChanged(object? sender, EventArgs e)
     {
         if (_updatingDateRange)
             return;

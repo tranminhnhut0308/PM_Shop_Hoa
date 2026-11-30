@@ -3874,12 +3874,9 @@
                       <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                         <TextBlock Text="Từ ngày" FontSize="12" FontWeight="SemiBold"
                           Foreground="#4F6861" VerticalAlignment="Center" />
-                        <CalendarDatePicker
+                        <controls:DateEntryBox
                           Width="145" Height="34"
-                          SelectedDateFormat="Custom"
-                          CustomDateFormatString="dd/MM/yyyy"
-                          FirstDayOfWeek="Monday"
-                          SelectedDate="{Binding InvoiceCustomStartDateDraft, Mode=TwoWay}"
+                          Value="{Binding InvoiceCustomStartDateDraft, Mode=TwoWay}"
                           ToolTip.Tip="Chọn ngày bắt đầu" />
                       </StackPanel>
 
@@ -3887,12 +3884,9 @@
                         VerticalAlignment="Center">
                         <TextBlock Text="Đến ngày" FontSize="12" FontWeight="SemiBold"
                           Foreground="#4F6861" VerticalAlignment="Center" />
-                        <CalendarDatePicker
+                        <controls:DateEntryBox
                           Width="145" Height="34"
-                          SelectedDateFormat="Custom"
-                          CustomDateFormatString="dd/MM/yyyy"
-                          FirstDayOfWeek="Monday"
-                          SelectedDate="{Binding InvoiceCustomEndDateDraft, Mode=TwoWay}"
+                          Value="{Binding InvoiceCustomEndDateDraft, Mode=TwoWay}"
                           ToolTip.Tip="Chọn ngày kết thúc" />
                       </StackPanel>
 
@@ -5943,48 +5937,12 @@
                         FontSize="12"
                         Foreground="#61736E" />
 
-                      <Grid ColumnDefinitions="*,Auto"
-                        ColumnSpacing="6">
-
-                        <controls:DateInputBox Name="PhieuNhapNgayNhapBox"
-                          Value="{Binding PhieuNhapNgayNhap, Mode=TwoWay}"
-                          ToolTip.Tip="Nhập ngày giờ (dd/MM/yyyy HH:mm) hoặc bấm 📅 để chọn"
-                          Height="38"
-                          Margin="0" />
-
-                        <Button Grid.Column="1"
-                          Content="📅"
-                          Width="38"
-                          Padding="0"
-                          FontSize="15"
-                          Background="#F7FAF9"
-                          Foreground="#164B40"
-                          BorderBrush="#D8E5E0"
-                          BorderThickness="1"
-                          CornerRadius="8"
-                          VerticalAlignment="Stretch"
-                          HorizontalAlignment="Stretch"
-                          ToolTip.Tip="Mở lịch chọn ngày nhập"
-                          Command="{Binding MoLichPhieuNhapCommand}" />
-
-                        <Popup Grid.Column="0"
-                          Grid.ColumnSpan="2"
-                          PlacementTarget="PhieuNhapNgayNhapBox"
-                          Placement="Bottom"
-                          IsLightDismissEnabled="True"
-                          IsOpen="{Binding IsPhieuNhapCalendarOpen, Mode=TwoWay}">
-                          <Border Background="White"
-                            BorderBrush="#D8E5E0"
-                            BorderThickness="1"
-                            CornerRadius="8"
-                            Padding="4">
-                            <Calendar Name="PhieuNhapCalendar"
-                              SelectedDate="{Binding PhieuNhapNgayNhapDateOnly, Mode=TwoWay}"
-                              Background="Transparent"
-                              BorderThickness="0" />
-                          </Border>
-                        </Popup>
-                      </Grid>
+                      <controls:DateEntryBox Name="PhieuNhapNgayNhapBox"
+                        Value="{Binding PhieuNhapNgayNhap, Mode=TwoWay}"
+                        ShowTime="True"
+                        ToolTip.Tip="Nhập ngày giờ (dd/MM/yyyy HH:mm) hoặc bấm 📅 để chọn"
+                        Height="38"
+                        Margin="0" />
                     </StackPanel>
 
                     <!-- NHÀ CUNG CẤP -->
@@ -6405,7 +6363,7 @@
                             <TextBlock Text="Từ ngày"
                               FontSize="10"
                               Foreground="#98A2B3" />
-                            <DatePicker Classes="sq-date"
+                            <controls:DateEntryBox Classes="sq-date"
                               FontSize="12"
                               SelectedDate="{Binding SoQuyLocTuNgay, Mode=TwoWay}" />
                           </StackPanel>
@@ -6414,7 +6372,7 @@
                             <TextBlock Text="Đến ngày"
                               FontSize="10"
                               Foreground="#98A2B3" />
-                            <DatePicker Classes="sq-date"
+                            <controls:DateEntryBox Classes="sq-date"
                               FontSize="12"
                               SelectedDate="{Binding SoQuyLocDenNgay, Mode=TwoWay}" />
                           </StackPanel>
@@ -7453,10 +7411,10 @@
                             FontWeight="SemiBold"
                             Foreground="#163F38" />
                           <TextBlock Text="Từ ngày" FontSize="11" Foreground="#61736E" />
-                          <DatePicker SelectedDate="{Binding BaoCaoPhieuNhapTuNgayChon, Mode=TwoWay}"
+                          <controls:DateEntryBox SelectedDate="{Binding BaoCaoPhieuNhapTuNgayChon, Mode=TwoWay}"
                             HorizontalAlignment="Stretch" />
                           <TextBlock Text="Đến ngày" FontSize="11" Foreground="#61736E" />
-                          <DatePicker SelectedDate="{Binding BaoCaoPhieuNhapDenNgayChon, Mode=TwoWay}"
+                          <controls:DateEntryBox SelectedDate="{Binding BaoCaoPhieuNhapDenNgayChon, Mode=TwoWay}"
                             HorizontalAlignment="Stretch" />
 
                           <!-- Thông báo kiểm tra lỗi ngày bắt đầu > ngày kết thúc -->

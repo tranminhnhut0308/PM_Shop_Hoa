@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="using:ShopHoa.Controls"
         xmlns:vm="using:ShopHoa.ViewModels"
         x:Class="ShopHoa.Views.XuatExcelDialogWindow"
         x:DataType="vm:XuatExcelDialogViewModel"
@@ -141,14 +142,14 @@
           <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="10" VerticalAlignment="Center">
             <StackPanel Grid.Column="0" Spacing="4">
               <TextBlock Text="Từ ngày" FontSize="11" Foreground="#4B5563" />
-              <DatePicker SelectedDate="{Binding TuNgay}" HorizontalAlignment="Stretch" />
+              <controls:DateEntryBox SelectedDate="{Binding TuNgay, Mode=TwoWay}" HorizontalAlignment="Stretch" />
             </StackPanel>
 
             <TextBlock Grid.Column="1" Text="→" FontSize="16" VerticalAlignment="Bottom" Margin="0,0,0,8" Foreground="#9CA3AF" />
 
             <StackPanel Grid.Column="2" Spacing="4">
               <TextBlock Text="Đến ngày" FontSize="11" Foreground="#4B5563" />
-              <DatePicker SelectedDate="{Binding DenNgay}" HorizontalAlignment="Stretch" />
+              <controls:DateEntryBox SelectedDate="{Binding DenNgay, Mode=TwoWay}" HorizontalAlignment="Stretch" />
             </StackPanel>
           </Grid>
         </StackPanel>

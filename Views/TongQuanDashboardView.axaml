@@ -1,5 +1,6 @@
 ﻿<UserControl xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:controls="using:ShopHoa.Controls"
   xmlns:models="using:ShopHoa.Models"
   xmlns:vm="using:ShopHoa.ViewModels"
   xmlns:converters="using:ShopHoa.Converters"
@@ -319,12 +320,12 @@
             <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="6">
               <StackPanel Spacing="3" Width="160">
                 <TextBlock Text="Từ ngày" Classes="tqMetricLabel" />
-                <DatePicker SelectedDate="{Binding TuNgayTuChon, Mode=TwoWay}" HorizontalAlignment="Stretch" />
+                <controls:DateEntryBox SelectedDate="{Binding TuNgayTuChon, Mode=TwoWay}" HorizontalAlignment="Stretch" />
               </StackPanel>
 
               <StackPanel Spacing="3" Width="160">
                 <TextBlock Text="Đến ngày" Classes="tqMetricLabel" />
-                <DatePicker SelectedDate="{Binding DenNgayTuChon, Mode=TwoWay}" HorizontalAlignment="Stretch" />
+                <controls:DateEntryBox SelectedDate="{Binding DenNgayTuChon, Mode=TwoWay}" HorizontalAlignment="Stretch" />
               </StackPanel>
 
               <Button Classes="toolbar-primary" Content="Áp dụng"
@@ -989,22 +990,16 @@
           <WrapPanel Grid.Row="2" Orientation="Horizontal" ItemSpacing="8" LineSpacing="6" VerticalAlignment="Center">
             <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
               <TextBlock Text="Từ ngày:" FontSize="12" FontWeight="SemiBold" Foreground="#4B5D57" VerticalAlignment="Center" />
-              <CalendarDatePicker Width="132"
+              <controls:DateEntryBox Width="132"
                                   SelectedDate="{Binding TuNgayHoatDongSub, Mode=TwoWay}"
-                                  SelectedDateFormat="Custom"
-                                  CustomDateFormatString="dd/MM/yyyy"
-                                  FirstDayOfWeek="Monday"
-                                  Watermark="DD/MM/YYYY" />
+                                  Watermark="dd/MM/yyyy" />
             </StackPanel>
 
             <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
               <TextBlock Text="Đến ngày:" FontSize="12" FontWeight="SemiBold" Foreground="#4B5D57" VerticalAlignment="Center" />
-              <CalendarDatePicker Width="132"
+              <controls:DateEntryBox Width="132"
                                   SelectedDate="{Binding DenNgayHoatDongSub, Mode=TwoWay}"
-                                  SelectedDateFormat="Custom"
-                                  CustomDateFormatString="dd/MM/yyyy"
-                                  FirstDayOfWeek="Monday"
-                                  Watermark="DD/MM/YYYY" />
+                                  Watermark="dd/MM/yyyy" />
             </StackPanel>
 
             <WrapPanel Orientation="Horizontal" ItemSpacing="4" LineSpacing="4" VerticalAlignment="Center">

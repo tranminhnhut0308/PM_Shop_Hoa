@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:ShopHoa.Controls"
     xmlns:models="using:ShopHoa.Models"
     x:Class="ShopHoa.Views.LichSuThanhToanNhaCungCapWindow"
     x:CompileBindings="False"
@@ -98,14 +99,12 @@
                     </ComboBox.SelectionBoxItemTemplate>
                 </ComboBox>
                 <TextBlock Grid.Column="2" Text="Từ ngày" VerticalAlignment="Center" Foreground="#263B35" />
-                <CalendarDatePicker x:Name="TuNgayPicker" Grid.Column="3"
-                    SelectedDateFormat="Custom" CustomDateFormatString="dd/MM/yyyy"
-                    FirstDayOfWeek="Monday" Watermark="DD/MM/YYYY"
+                <controls:DateEntryBox x:Name="TuNgayPicker" Grid.Column="3"
+                    Watermark="dd/MM/yyyy"
                     SelectedDateChanged="OnDateChanged" />
                 <TextBlock Grid.Row="1" Text="Đến ngày" VerticalAlignment="Center" Foreground="#263B35" />
-                <CalendarDatePicker x:Name="DenNgayPicker" Grid.Row="1" Grid.Column="1"
-                    SelectedDateFormat="Custom" CustomDateFormatString="dd/MM/yyyy"
-                    FirstDayOfWeek="Monday" Watermark="DD/MM/YYYY"
+                <controls:DateEntryBox x:Name="DenNgayPicker" Grid.Row="1" Grid.Column="1"
+                    Watermark="dd/MM/yyyy"
                     SelectedDateChanged="OnDateChanged" />
                 <TextBox x:Name="TimKiemBox" Grid.Row="1" Grid.Column="3"
                     Classes="searchInput"

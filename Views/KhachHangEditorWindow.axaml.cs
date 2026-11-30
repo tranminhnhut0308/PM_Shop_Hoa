@@ -2,7 +2,6 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using ShopHoa.Models;
 using Avalonia.Input;
-using System.Globalization;
 
 namespace ShopHoa.Views;
 
@@ -117,17 +116,9 @@ public partial class KhachHangEditorWindow : Window
 
         ChonGioiTinh(Customer.GioiTinh);
 
-        // ===== HIỂN THỊ NGÀY SINH CŨ LÊN 3 Ô =====
-        if (Customer.NgaySinh.HasValue)
-        {
-            var ngayBox = this.FindControl<TextBox>("NgayBox");
-            var thangBox = this.FindControl<TextBox>("ThangBox");
-            var namBox = this.FindControl<TextBox>("NamBox");
-
-            if (ngayBox is not null) ngayBox.Text = Customer.NgaySinh.Value.ToString("dd");
-            if (thangBox is not null) thangBox.Text = Customer.NgaySinh.Value.ToString("MM");
-            if (namBox is not null) namBox.Text = Customer.NgaySinh.Value.ToString("yyyy");
-        }
+        NgaySinhBox.MinDate = new DateTime(1900, 1, 1);
+        NgaySinhBox.MaxDate = DateTime.Today;
+        NgaySinhBox.Value = Customer.NgaySinh;
 
         // ===== Gán tên khách hàng vào ô nhập (nếu có dữ liệu cũ) =====
         var tenBox = this.FindControl<TextBox>("TenKhachHangBox");
@@ -271,51 +262,37 @@ public partial class KhachHangEditorWindow : Window
         }
 
         // ==============================
-        // NGÀY SINH (Đọc từ 3 ô: NgayBox, ThangBox, NamBox)[cite: 6, 7]
+        // NGÀY SINH
         // ==============================
-        Customer.NgaySinh = null;
-
-        var strNgay = this.FindControl<TextBox>("NgayBox")?.Text?.Trim() ?? "";
-        var strThang = this.FindControl<TextBox>("ThangBox")?.Text?.Trim() ?? "";
-        var strNam = this.FindControl<TextBox>("NamBox")?.Text?.Trim() ?? "";
-
-        if (!string.IsNullOrEmpty(strNgay) || !string.IsNullOrEmpty(strThang) || !string.IsNullOrEmpty(strNam))
+        if (NgaySinhBox.HasError)
         {
-            if (string.IsNullOrEmpty(strNgay) || string.IsNullOrEmpty(strThang) || string.IsNullOrEmpty(strNam))
+            HienLoi(NgaySinhBox.ErrorMessage ?? "Ngày sinh không hợp lệ.");
+            NgaySinhBox.FocusInput();
+            return;
+        }
+
+        if (NgaySinhBox.Value is { } ngaySinh)
+        {
+            var ngaySinhDate = ngaySinh.Date;
+            if (ngaySinhDate < new DateTime(1900, 1, 1))
             {
-                HienLoi("Vui lòng nhập đầy đủ Ngày, Tháng và Năm sinh.");
-                this.FindControl<TextBox>("NgayBox")?.Focus();
+                HienLoi("Năm sinh phải từ năm 1900 trở đi.");
+                NgaySinhBox.FocusInput();
                 return;
             }
 
-            if (!int.TryParse(strNgay, out int ngay) || !int.TryParse(strThang, out int thang) || !int.TryParse(strNam, out int nam))
-            {
-                HienLoi("Ngày sinh chỉ được nhập các ký tự số hợp lệ.");
-                return;
-            }
-
-            int currentYear = DateTime.Now.Year;
-            if (nam < 1900 || nam > currentYear)
-            {
-                HienLoi($"Năm sinh phải nằm trong khoảng từ 1900 đến {currentYear}.");
-                this.FindControl<TextBox>("NamBox")?.Focus();
-                return;
-            }
-
-            string dateStr = $"{ngay:D2}/{thang:D2}/{nam}";
-            if (!DateTime.TryParseExact(dateStr, "dd/MM/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out var ngaySinhParsed))
-            {
-                HienLoi("Ngày tháng năm sinh không tồn tại trong thực tế (Ví dụ: 30/02 hoặc 31/04).");
-                return;
-            }
-
-            if (ngaySinhParsed > DateTime.Today)
+            if (ngaySinhDate > DateTime.Today)
             {
                 HienLoi("Ngày sinh không thể lớn hơn ngày hôm nay.");
+                NgaySinhBox.FocusInput();
                 return;
             }
 
-            Customer.NgaySinh = ngaySinhParsed;
+            Customer.NgaySinh = ngaySinhDate;
+        }
+        else
+        {
+            Customer.NgaySinh = null;
         }
 
         // ==============================
@@ -461,128 +438,6 @@ public partial class KhachHangEditorWindow : Window
             Customer.QuanHuyen = null;
     }
 
-    private void OnDateBoxGotFocus(object? sender, GotFocusEventArgs e)
-    {
-        if (sender is TextBox box)
-        {
-            box.SelectAll(); // Tự bôi đen khi click vào ô để gõ đè cho nhanh
-        }
-    }
-
-    // 1. Ô Ngày: Giới hạn tối đa 2 chữ số, không quá 31
-    private void OnNgayTextChanged(object? sender, TextChangedEventArgs e)
-    {
-        if (sender is not TextBox box) return;
-        var digits = new string(box.Text?.Where(char.IsDigit).ToArray() ?? Array.Empty<char>());
-        if (digits.Length > 2) digits = digits[..2];
-
-        // Chặn nếu gõ ngày > 31
-        if (int.TryParse(digits, out int d))
-        {
-            if (d > 31) digits = "31";
-        }
-
-        if (digits != box.Text)
-        {
-            box.Text = digits;
-            box.CaretIndex = digits.Length;
-        }
-
-        // Nếu gõ đủ 2 ký tự hoặc nhập số ngày >= 4 thì chuyển sang ô Tháng
-        if (digits.Length == 2 || (digits.Length == 1 && int.TryParse(digits, out int dayVal) && dayVal >= 4))
-        {
-            this.FindControl<TextBox>("ThangBox")?.Focus();
-        }
-    }
-
-    // 2. Ô Tháng: Giới hạn tối đa 2 chữ số, không quá 12. Tháng 1 giữ nguyên chờ nhập 01, các tháng 2-9 tự lót số 0.
-    private void OnThangTextChanged(object? sender, TextChangedEventArgs e)
-    {
-        if (sender is not TextBox box) return;
-        var digits = new string(box.Text?.Where(char.IsDigit).ToArray() ?? Array.Empty<char>());
-        if (digits.Length > 2) digits = digits[..2];
-
-        // Chặn nếu gõ tháng > 12
-        if (int.TryParse(digits, out int mCheck) && mCheck > 12)
-        {
-            digits = "12";
-        }
-
-        // Nếu nhập tháng đơn từ 2 đến 9, tự động thêm số 0 đằng trước và nhảy sang năm
-        if (digits.Length == 1)
-        {
-            char m = digits[0];
-            if (m >= '2' && m <= '9')
-            {
-                box.Text = "0" + m;
-                box.CaretIndex = 2;
-                this.FindControl<TextBox>("NamBox")?.Focus();
-                return;
-            }
-        }
-
-        if (digits != box.Text)
-        {
-            box.Text = digits;
-            box.CaretIndex = digits.Length;
-        }
-
-        // Nếu nhập đủ 2 số (VD: 01, 10, 11, 12) thì nhảy sang ô Năm
-        if (digits.Length == 2)
-        {
-            this.FindControl<TextBox>("NamBox")?.Focus();
-        }
-    }
-
-    // 3. Ô Năm: Giới hạn tối đa 4 số và không vượt quá năm hiện tại (2026)
-    private void OnNamTextChanged(object? sender, TextChangedEventArgs e)
-    {
-        if (sender is not TextBox box) return;
-        var digits = new string(box.Text?.Where(char.IsDigit).ToArray() ?? Array.Empty<char>());
-        if (digits.Length > 4) digits = digits[..4];
-
-        // Nếu đã nhập đủ 4 số, kiểm tra xem có vượt quá năm hiện tại không
-        if (digits.Length == 4)
-        {
-            if (int.TryParse(digits, out int nam))
-            {
-                int currentYear = DateTime.Now.Year; // Năm 2026
-                if (nam > currentYear)
-                {
-                    digits = currentYear.ToString(); // Không cho phép lớn hơn năm hiện tại
-                }
-                else if (nam < 1900)
-                {
-                    digits = "1900";
-                }
-            }
-        }
-
-        if (digits != box.Text)
-        {
-            box.Text = digits;
-            box.CaretIndex = digits.Length;
-        }
-    }
-
-    // 4. Xử lý nút mở lịch chọn nhanh (Tùy chọn bổ trợ giao diện)
-    // ===== Xử lý khi người dùng chọn ngày từ bảng lịch (Calendar Flyout) =====
-    private void OnCalendarSelectedDatesChanged(object? sender, SelectionChangedEventArgs e)
-    {
-        // Sử dụng tường minh tên class của Avalonia để tránh xung đột với System.Globalization.Calendar
-        if (sender is Avalonia.Controls.Calendar calendar && calendar.SelectedDate.HasValue)
-        {
-            var selectedDate = calendar.SelectedDate.Value;
-
-            var ngayBox = this.FindControl<TextBox>("NgayBox");
-            var thangBox = this.FindControl<TextBox>("ThangBox");
-            var namBox = this.FindControl<TextBox>("NamBox");
-
-            if (ngayBox is not null) ngayBox.Text = selectedDate.ToString("dd");
-            if (thangBox is not null) thangBox.Text = selectedDate.ToString("MM");
-            if (namBox is not null) namBox.Text = selectedDate.ToString("yyyy");
-        }
-    }
     private void OnEmailUserTextChanged(object? sender, TextChangedEventArgs e)
     {
         // Nếu người dùng lỡ gõ luôn ký tự '@' ở ô tên, tự động tách phần sau sang ô domain

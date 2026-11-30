@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -84,8 +83,10 @@ public partial class ThuNoKhachHangWindow : Window
                 }, DispatcherPriority.Input);
         }, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, handledEventsToo: true);
 
-        NgayThanhToanPicker.SelectedDate = DateTimeOffset.Now.Date;
-        GioThanhToanBox.Text = DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture);
+        var bayGio = DateTime.Now;
+        NgayThanhToanPicker.Value = new DateTime(
+            bayGio.Year, bayGio.Month, bayGio.Day,
+            bayGio.Hour, bayGio.Minute, 0);
 
         CapNhatConNoSauThu();
     }
@@ -98,14 +99,9 @@ public partial class ThuNoKhachHangWindow : Window
             return;
         }
 
-        if (NgayThanhToanPicker.SelectedDate is not { } ngay ||
-            !TimeSpan.TryParseExact(
-                GioThanhToanBox.Text?.Trim(),
-                @"hh\:mm",
-                CultureInfo.InvariantCulture,
-                out var gio))
+        if (NgayThanhToanPicker.Value is not { } thoiGian)
         {
-            HienLoi("Vui lòng chọn ngày và nhập giờ thanh toán hợp lệ theo định dạng HH:mm.");
+            HienLoi("Vui lòng nhập ngày giờ thanh toán hợp lệ theo định dạng dd/MM/yyyy HH:mm.");
             return;
         }
 
@@ -124,7 +120,7 @@ public partial class ThuNoKhachHangWindow : Window
             GhiChu = string.IsNullOrWhiteSpace(TxtGhiChu.Text)
                 ? null
                 : TxtGhiChu.Text.Trim(),
-            ThoiGian = ngay.Date.Add(gio),
+            ThoiGian = thoiGian,
             NguoiThucHienId = nguoiThucHienId
         };
 

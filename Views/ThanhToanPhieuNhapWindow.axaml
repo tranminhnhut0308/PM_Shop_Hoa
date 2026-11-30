@@ -191,7 +191,9 @@
             <StackPanel Grid.Row="4" Spacing="6">
                 <TextBlock Text="Ngày thanh toán" FontWeight="SemiBold" Foreground="#163F38"
                     FontSize="13" />
-                <DatePicker x:Name="NgayThanhToanBox" HorizontalAlignment="Stretch" />
+                <controls:DateEntryBox x:Name="NgayThanhToanBox"
+                    HorizontalAlignment="Stretch"
+                    ToolTip.Tip="Nhập ngày thanh toán (dd/MM/yyyy) hoặc bấm 📅 để chọn" />
             </StackPanel>
 
             <!-- GHI CHÚ -->

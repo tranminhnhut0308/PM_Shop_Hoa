@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:controls="using:ShopHoa.Controls"
   xmlns:models="using:ShopHoa.Models"
   xmlns:vm="using:ShopHoa.ViewModels"
   x:Class="ShopHoa.Views.BaoCaoHangHoaView"
@@ -317,10 +318,10 @@
               </StackPanel>
               <StackPanel Spacing="4" IsVisible="{Binding DangChonTuyChinh}">
                 <TextBlock Classes="bcMuted" Text="Từ ngày" />
-                <DatePicker Classes="flDate"
+                <controls:DateEntryBox Classes="flDate"
                   SelectedDate="{Binding TuNgayChon, Mode=TwoWay}" />
                 <TextBlock Classes="bcMuted" Text="Đến ngày" />
-                <DatePicker Classes="flDate"
+                <controls:DateEntryBox Classes="flDate"
                   SelectedDate="{Binding DenNgayChon, Mode=TwoWay}" />
               </StackPanel>
             </StackPanel>

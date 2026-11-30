@@ -41,7 +41,7 @@ public partial class PhieuNhapEditorWindow : Window
         _items = new ObservableCollection<PhieuNhapItemEditModel>(_request.Items);
 
         // 1. Ngày nhập
-        DpThoiGianNhap.SelectedDate = _request.ThoiGianNhap;
+        DpThoiGianNhap.Value = _request.ThoiGianNhap;
 
         // 2. Nhà cung cấp
         AcbNhaCungCap.ItemsSource = _suppliers;
@@ -337,6 +337,13 @@ public partial class PhieuNhapEditorWindow : Window
             lyDo = "Không cung cấp lý do";
         }
 
+        if (DpThoiGianNhap.Value is not { } ngayNhap)
+        {
+            HienThiLoi("Vui lòng nhập ngày nhận hàng hợp lệ.");
+            DpThoiGianNhap.FocusInput();
+            return;
+        }
+
         BtnLuu.IsEnabled = false;
         BtnHuy.IsEnabled = false;
         BtnLuu.Content = "Đang lưu...";
@@ -347,11 +354,9 @@ public partial class PhieuNhapEditorWindow : Window
             _request.TenNhaCungCap = supplier?.TenNhaCungCap;
             _request.MaNhaCungCap = supplier?.MaNhaCungCap;
 
-            if (DpThoiGianNhap.SelectedDate.HasValue)
-            {
-                var d = DpThoiGianNhap.SelectedDate.Value.DateTime;
-                _request.ThoiGianNhap = new DateTime(d.Year, d.Month, d.Day, _request.ThoiGianNhap.Hour, _request.ThoiGianNhap.Minute, _request.ThoiGianNhap.Second);
-            }
+            _request.ThoiGianNhap = new DateTime(
+                ngayNhap.Year, ngayNhap.Month, ngayNhap.Day,
+                _request.ThoiGianNhap.Hour, _request.ThoiGianNhap.Minute, _request.ThoiGianNhap.Second);
 
             _request.GhiChu = TxtGhiChu.Text?.Trim();
             _request.PhuongThucThanhToan = CbbPhuongThuc.SelectedIndex == 1 ? "CHUYEN_KHOAN" : "TIEN_MAT";

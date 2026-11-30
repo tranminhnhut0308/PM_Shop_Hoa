@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:controls="using:ShopHoa.Controls"
   xmlns:models="using:ShopHoa.Models"
   xmlns:converters="using:ShopHoa.Converters"
   xmlns:vm="using:ShopHoa.ViewModels"
@@ -244,10 +245,10 @@
                 <Flyout Placement="Bottom">
                   <StackPanel Spacing="8" Width="270">
                     <TextBlock Classes="bcMuted" Text="Từ ngày" />
-                    <DatePicker SelectedDate="{Binding TuNgayChon, Mode=TwoWay}"
+                    <controls:DateEntryBox SelectedDate="{Binding TuNgayChon, Mode=TwoWay}"
                       HorizontalAlignment="Stretch" />
                     <TextBlock Classes="bcMuted" Text="Đến ngày" />
-                    <DatePicker SelectedDate="{Binding DenNgayChon, Mode=TwoWay}"
+                    <controls:DateEntryBox SelectedDate="{Binding DenNgayChon, Mode=TwoWay}"
                       HorizontalAlignment="Stretch" />
                     <Button Classes="bcPrimary" Content="Áp dụng" HorizontalAlignment="Right"
                       Command="{Binding ApDungTuyChinhCommand}"
@@ -281,10 +282,10 @@
 
           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6"
             VerticalAlignment="Center" IsVisible="{Binding DangChonTuyChinh}">
-            <DatePicker SelectedDate="{Binding TuNgayChon, Mode=TwoWay}"
+            <controls:DateEntryBox SelectedDate="{Binding TuNgayChon, Mode=TwoWay}"
               VerticalAlignment="Center" />
             <TextBlock Classes="bcMuted" Text="đến" VerticalAlignment="Center" />
-            <DatePicker SelectedDate="{Binding DenNgayChon, Mode=TwoWay}"
+            <controls:DateEntryBox SelectedDate="{Binding DenNgayChon, Mode=TwoWay}"
               VerticalAlignment="Center" />
             <Button Classes="bcPrimary" Content="Áp dụng" VerticalAlignment="Center"
               Command="{Binding ApDungTuyChinhCommand}"

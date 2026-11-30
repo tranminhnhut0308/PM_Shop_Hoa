@@ -20,6 +20,8 @@ internal class Program
             return MoneyInputVerifier.Run();
         if (args.Contains("--verify-ngay-nhap", StringComparer.OrdinalIgnoreCase))
             return NgayNhapInputVerifier.Run();
+        if (args.Contains("--verify-date-entry", StringComparer.OrdinalIgnoreCase))
+            return DateInputParserVerifier.Run();
         if (args.Contains("--verify-issue-87", StringComparer.OrdinalIgnoreCase))
             return KiemTraIssue87_ComboBoxNhaCungCap();
         if (args.Contains("--verify-issue-88", StringComparer.OrdinalIgnoreCase))

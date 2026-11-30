@@ -55,7 +55,7 @@ public partial class ThanhToanPhieuNhapWindow : Window
 
         CboPhuongThuc.ItemsSource = DanhSachPhuongThuc;
         CboPhuongThuc.SelectedIndex = TimChiSoPhuongThuc(phuongThuc);
-        NgayThanhToanBox.SelectedDate = new System.DateTimeOffset(System.DateTime.Today);
+        NgayThanhToanBox.Value = System.DateTime.Today;
 
         _tongTienNhap = tongTienNhap;
         _conNo = conNo;
@@ -108,12 +108,15 @@ public partial class ThanhToanPhieuNhapWindow : Window
             return;
         }
 
-        var thoiGian = NgayThanhToanBox.SelectedDate?.DateTime ?? System.DateTime.Now;
-        var bayGio = System.DateTime.Now;
+        if (NgayThanhToanBox.Value is not { } ngayThanhToan)
+        {
+            HienLoi("Vui lòng nhập ngày thanh toán hợp lệ theo định dạng dd/MM/yyyy.");
+            return;
+        }
 
-        // Giữ đúng giờ phút hiện tại nhưng theo ngày người dùng chọn.
+        var bayGio = System.DateTime.Now;
         var thoiGianThanhToan = new System.DateTime(
-            thoiGian.Year, thoiGian.Month, thoiGian.Day,
+            ngayThanhToan.Year, ngayThanhToan.Month, ngayThanhToan.Day,
             bayGio.Hour, bayGio.Minute, bayGio.Second);
 
         var ketQua = new ThanhToanPhieuNhapYeuCau
