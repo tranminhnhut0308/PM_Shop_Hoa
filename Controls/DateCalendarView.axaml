@@ -1,0 +1,138 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  x:Class="ShopHoa.Controls.DateCalendarView"
+  Width="300">
+
+  <UserControl.Styles>
+    <Style Selector="Button.navButton">
+      <Setter Property="Width" Value="30" />
+      <Setter Property="Height" Value="30" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Background" Value="#F3F8F6" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="FontSize" Value="17" />
+      <Setter Property="Foreground" Value="#087F6E" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.navButton:pointerover">
+      <Setter Property="Background" Value="#DCEFEA" />
+    </Style>
+
+    <Style Selector="ComboBox.calendarCombo">
+      <Setter Property="Height" Value="30" />
+      <Setter Property="MinHeight" Value="30" />
+      <Setter Property="Padding" Value="8,3" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Background" Value="#F3F8F6" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="#164B40" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+
+    <Style Selector="TextBlock.weekday">
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="#7A918B" />
+      <Setter Property="TextAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <Style Selector="Button.dayButton">
+      <Setter Property="Height" Value="36" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="#2E4A43" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.dayButton:pointerover">
+      <Setter Property="Background" Value="#E2F0EA" />
+    </Style>
+    <Style Selector="Button.dayButton.outside">
+      <Setter Property="Foreground" Value="#B9C8C3" />
+    </Style>
+    <Style Selector="Button.dayButton.today">
+      <Setter Property="BorderBrush" Value="#087F6E" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Foreground" Value="#087F6E" />
+      <Setter Property="FontWeight" Value="Bold" />
+    </Style>
+    <Style Selector="Button.dayButton.selected">
+      <Setter Property="Background" Value="#087F6E" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
+      <Setter Property="FontWeight" Value="Bold" />
+    </Style>
+    <Style Selector="Button.dayButton.selected:pointerover">
+      <Setter Property="Background" Value="#07695B" />
+    </Style>
+    <Style Selector="Button.dayButton:disabled">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="#E2E8E6" />
+      <Setter Property="Cursor" Value="Arrow" />
+    </Style>
+
+    <Style Selector="Button.actionButton">
+      <Setter Property="Padding" Value="10,5" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Background" Value="#F3F8F6" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="#164B40" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.actionButton:pointerover">
+      <Setter Property="Background" Value="#DCEFEA" />
+    </Style>
+  </UserControl.Styles>
+
+  <Border Background="#FFFFFF"
+    BorderBrush="#D8E5E0"
+    BorderThickness="1"
+    CornerRadius="14"
+    Padding="12"
+    BoxShadow="0 10 30 #2E0A352E">
+
+    <StackPanel Spacing="8">
+      <Grid ColumnDefinitions="32,*,Auto,32" ColumnSpacing="6" Height="30">
+        <Button x:Name="PrevMonthButton" Grid.Column="0" Classes="navButton" Content="‹"
+          ToolTip.Tip="Tháng trước" Click="OnPrevMonthClick" />
+        <ComboBox x:Name="MonthComboBox" Grid.Column="1" Classes="calendarCombo"
+          HorizontalAlignment="Stretch" ToolTip.Tip="Chọn tháng" />
+        <ComboBox x:Name="YearComboBox" Grid.Column="2" Classes="calendarCombo"
+          Width="82" ToolTip.Tip="Chọn năm" />
+        <Button x:Name="NextMonthButton" Grid.Column="3" Classes="navButton" Content="›"
+          ToolTip.Tip="Tháng sau" Click="OnNextMonthClick" />
+      </Grid>
+
+      <Grid x:Name="WeekdayGrid" ColumnDefinitions="*,*,*,*,*,*,*" Height="26">
+        <TextBlock Classes="weekday" Text="T2" ToolTip.Tip="Thứ Hai" />
+        <TextBlock Grid.Column="1" Classes="weekday" Text="T3" ToolTip.Tip="Thứ Ba" />
+        <TextBlock Grid.Column="2" Classes="weekday" Text="T4" ToolTip.Tip="Thứ Tư" />
+        <TextBlock Grid.Column="3" Classes="weekday" Text="T5" ToolTip.Tip="Thứ Năm" />
+        <TextBlock Grid.Column="4" Classes="weekday" Text="T6" ToolTip.Tip="Thứ Sáu" />
+        <TextBlock Grid.Column="5" Classes="weekday" Text="T7" ToolTip.Tip="Thứ Bảy" />
+        <TextBlock Grid.Column="6" Classes="weekday" Text="CN" ToolTip.Tip="Chủ Nhật" />
+      </Grid>
+
+      <Grid x:Name="DaysGrid" ColumnDefinitions="*,*,*,*,*,*,*"
+        RowDefinitions="36,36,36,36,36,36" />
+
+      <Border Height="1" Background="#ECF2F0" Margin="0,2,0,0" />
+
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
+        <Button x:Name="TodayButton" Classes="actionButton" Content="Hôm nay" Click="OnTodayClick" />
+        <Button x:Name="ClearButton" Grid.Column="2" Classes="actionButton" Content="Xóa" Click="OnClearClick" />
+        <Button x:Name="CloseButton" Grid.Column="3" Classes="actionButton" Content="Đóng" Click="OnCloseClick" />
+      </Grid>
+    </StackPanel>
+  </Border>
+</UserControl>

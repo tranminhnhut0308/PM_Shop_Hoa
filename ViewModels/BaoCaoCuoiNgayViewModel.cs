@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using ShopHoa.Controls;
 using ShopHoa.Helpers;
 using ShopHoa.Models;
 using ShopHoa.Services;
@@ -325,11 +326,11 @@ public sealed partial class BaoCaoCuoiNgayViewModel : ObservableObject
             return;
 
         var ngayHienTai = (NgayChon?.DateTime ?? DateTime.Today).Date;
-        var datePicker = new DatePicker
+        var datePicker = new DateEntryBox
         {
-            SelectedDate = new DateTimeOffset(ngayHienTai),
-            MaxYear = new DateTimeOffset(new DateTime(DateTime.Now.Year + 5, 12, 31)),
-            MinYear = new DateTimeOffset(new DateTime(2020, 1, 1))
+            Value = ngayHienTai,
+            MinDate = new DateTime(2020, 1, 1),
+            MaxDate = new DateTime(DateTime.Now.Year + 5, 12, 31)
         };
 
         var btnHomNay = new Button { Content = "Hôm nay" };
@@ -391,12 +392,12 @@ public sealed partial class BaoCaoCuoiNgayViewModel : ObservableObject
 
         dialog.Content = new Grid { Margin = new Thickness(16), Children = { stackMain } };
 
-        btnHomNay.Click += (s, e) => datePicker.SelectedDate = new DateTimeOffset(DateTime.Today);
+        btnHomNay.Click += (s, e) => datePicker.Value = DateTime.Today;
 
         okBtn.Click += async (s, e) =>
         {
             dialog.Close(true);
-            var ngayChonMoi = datePicker.SelectedDate?.DateTime ?? ngayHienTai;
+            var ngayChonMoi = datePicker.Value?.Date ?? ngayHienTai;
             DatNgay(ngayChonMoi);
             await TaiDuLieuAsync();
         };

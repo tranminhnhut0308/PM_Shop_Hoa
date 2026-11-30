@@ -117,7 +117,7 @@ public partial class DateEntryBox : UserControl
     }
 
     private bool _syncing;
-    private bool _updatingCalendar;
+    private bool _isEditing;
     private DateTime? _lastValidValue;
     private string? _errorMessage;
 
@@ -131,34 +131,29 @@ public partial class DateEntryBox : UserControl
             static (control, args) => control.OnSelectedDatePropertyChanged(args));
         ShowTimeProperty.Changed.AddClassHandler<DateEntryBox>(
             static (control, _) => control.OnShowTimeChanged());
-        AllowNullProperty.Changed.AddClassHandler<DateEntryBox>(
-            static (control, _) => control.UpdateActionButtons());
         WatermarkProperty.Changed.AddClassHandler<DateEntryBox>(
             static (control, _) => control.UpdateWatermark());
         IsReadOnlyProperty.Changed.AddClassHandler<DateEntryBox>(
             static (control, _) => control.UpdateReadOnly());
+        MinDateProperty.Changed.AddClassHandler<DateEntryBox>(
+            static (control, _) => control.UpdateCalendarLimits());
+        MaxDateProperty.Changed.AddClassHandler<DateEntryBox>(
+            static (control, _) => control.UpdateCalendarLimits());
 
         InputTextBox.TextChanged += OnInputTextChanged;
         InputTextBox.GotFocus += OnInputGotFocus;
         InputTextBox.LostFocus += OnInputLostFocus;
         InputTextBox.KeyDown += OnInputKeyDown;
-        InputTextBox.AddHandler(
-            PointerReleasedEvent,
-            OnInputPointerReleased,
-            RoutingStrategies.Bubble);
 
-        DateCalendar.PropertyChanged += OnCalendarPropertyChanged;
+        DateCalendar.SelectedDateChanged += OnCalendarSelectedDateChanged;
+        DateCalendar.CloseRequested += OnCalendarCloseRequested;
         CalendarButton.Click += OnCalendarButtonClick;
-        TodayButton.Click += OnTodayClick;
-        ClearButton.Click += OnClearClick;
-        CloseButton.Click += OnCloseClick;
         CalendarPopup.Closed += OnCalendarClosed;
 
         _lastValidValue = Value;
         UpdateWatermark();
         UpdateReadOnly();
-        UpdateActionButtons();
-        UpdateText(Value);
+        UpdateText(Value, force: true);
         UpdateBorder();
     }
 
@@ -166,7 +161,7 @@ public partial class DateEntryBox : UserControl
     {
         if (IsReadOnly)
         {
-            UpdateText(Value);
+            UpdateText(Value, force: true);
             ClearError();
             return true;
         }
@@ -213,16 +208,9 @@ public partial class DateEntryBox : UserControl
         CommitText();
 
         var displayDate = Value?.Date ?? _lastValidValue?.Date ?? DateTime.Today;
-        _updatingCalendar = true;
-        try
-        {
-            DateCalendar.SelectedDate = Value?.Date;
-            DateCalendar.DisplayDate = displayDate;
-        }
-        finally
-        {
-            _updatingCalendar = false;
-        }
+        UpdateCalendarLimits();
+        DateCalendar.SelectedDate = Value?.Date;
+        DateCalendar.DisplayDate = displayDate;
 
         CalendarPopup.IsOpen = true;
         UpdateBorder();
@@ -248,6 +236,7 @@ public partial class DateEntryBox : UserControl
             _lastValidValue = newValue;
             UpdateText(newValue);
             ClearError();
+            SyncOpenCalendar(newValue);
         }
         finally
         {
@@ -255,6 +244,16 @@ public partial class DateEntryBox : UserControl
         }
 
         SelectedDateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void SyncOpenCalendar(DateTime? value)
+    {
+        if (!CalendarPopup.IsOpen)
+            return;
+
+        DateCalendar.SelectedDate = value?.Date;
+        if (value.HasValue)
+            DateCalendar.DisplayDate = value.Value.Date;
     }
 
     private void OnSelectedDatePropertyChanged(AvaloniaPropertyChangedEventArgs args)
@@ -272,6 +271,7 @@ public partial class DateEntryBox : UserControl
             _lastValidValue = newValue;
             UpdateText(newValue);
             ClearError();
+            SyncOpenCalendar(newValue);
         }
         finally
         {
@@ -284,7 +284,7 @@ public partial class DateEntryBox : UserControl
     private void OnShowTimeChanged()
     {
         UpdateWatermark();
-        UpdateText(Value);
+        UpdateText(Value, force: true);
         UpdateBorder();
     }
 
@@ -299,6 +299,7 @@ public partial class DateEntryBox : UserControl
 
     private void OnInputGotFocus(object? sender, GotFocusEventArgs e)
     {
+        _isEditing = true;
         UpdateBorder();
 
         if (e.NavigationMethod != NavigationMethod.Pointer)
@@ -311,6 +312,8 @@ public partial class DateEntryBox : UserControl
 
     private void OnInputLostFocus(object? sender, RoutedEventArgs e)
     {
+        _isEditing = false;
+
         if (CalendarPopup.IsOpen || CalendarButton.IsFocused)
         {
             UpdateBorder();
@@ -319,16 +322,6 @@ public partial class DateEntryBox : UserControl
 
         CommitText();
         UpdateBorder();
-    }
-
-    private void OnInputPointerReleased(object? sender, PointerReleasedEventArgs e)
-    {
-        if (e.InitialPressMouseButton != MouseButton.Left)
-            return;
-
-        Dispatcher.UIThread.Post(
-            () => InputTextBox.SelectAll(),
-            DispatcherPriority.Input);
     }
 
     private void OnInputKeyDown(object? sender, KeyEventArgs e)
@@ -342,7 +335,7 @@ public partial class DateEntryBox : UserControl
 
         if (e.Key == Key.Escape)
         {
-            UpdateText(Value);
+            UpdateText(Value, force: true);
             ClearError();
             UpdateBorder();
             e.Handled = true;
@@ -363,48 +356,34 @@ public partial class DateEntryBox : UserControl
         e.Handled = true;
     }
 
-    private void OnCalendarPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    private void OnCalendarSelectedDateChanged(object? sender, EventArgs e)
     {
-        if (e.Property != Calendar.SelectedDateProperty || _updatingCalendar)
-            return;
+        var selectedDate = DateCalendar.SelectedDate;
+        if (selectedDate.HasValue)
+        {
+            var time = ShowTime
+                ? Value?.TimeOfDay ?? _lastValidValue?.TimeOfDay ?? DateTime.Now.TimeOfDay
+                : TimeSpan.Zero;
 
-        var selectedDate = e.GetNewValue<DateTime?>();
-        if (!selectedDate.HasValue)
-            return;
+            ApplyUserValue(DateTime.SpecifyKind(selectedDate.Value.Date + time, DateTimeKind.Unspecified));
+        }
+        else
+        {
+            ApplyUserNull();
+        }
 
-        var time = ShowTime
-            ? Value?.TimeOfDay ?? _lastValidValue?.TimeOfDay ?? DateTime.Now.TimeOfDay
-            : TimeSpan.Zero;
-
-        ApplyUserValue(DateTime.SpecifyKind(selectedDate.Value.Date + time, DateTimeKind.Unspecified));
         CalendarPopup.IsOpen = false;
     }
 
-    private void OnTodayClick(object? sender, RoutedEventArgs e)
+    private void OnCalendarCloseRequested(object? sender, EventArgs e)
     {
-        var date = DateTime.Today;
-        if (MinDate.HasValue && date < MinDate.Value.Date)
-            date = MinDate.Value.Date;
-        if (MaxDate.HasValue && date > MaxDate.Value.Date)
-            date = MaxDate.Value.Date;
-
-        var time = ShowTime ? DateTime.Now.TimeOfDay : TimeSpan.Zero;
-        ApplyUserValue(DateTime.SpecifyKind(date.Date + time, DateTimeKind.Unspecified));
         CalendarPopup.IsOpen = false;
-        e.Handled = true;
     }
 
-    private void OnClearClick(object? sender, RoutedEventArgs e)
+    private void UpdateCalendarLimits()
     {
-        ApplyUserNull();
-        CalendarPopup.IsOpen = false;
-        e.Handled = true;
-    }
-
-    private void OnCloseClick(object? sender, RoutedEventArgs e)
-    {
-        CalendarPopup.IsOpen = false;
-        e.Handled = true;
+        DateCalendar.MinDate = MinDate;
+        DateCalendar.MaxDate = MaxDate;
     }
 
     private void OnCalendarClosed(object? sender, EventArgs e)
@@ -420,7 +399,7 @@ public partial class DateEntryBox : UserControl
             SetCurrentValue(ValueProperty, value);
             SetCurrentValue(SelectedDateProperty, new DateTimeOffset(value));
             _lastValidValue = value;
-            UpdateText(value);
+            UpdateText(value, force: true);
             ClearError();
         }
         finally
@@ -440,7 +419,7 @@ public partial class DateEntryBox : UserControl
             SetCurrentValue(ValueProperty, null);
             SetCurrentValue(SelectedDateProperty, null);
             _lastValidValue = null;
-            UpdateText(null);
+            UpdateText(null, force: true);
             ClearError();
         }
         finally
@@ -488,8 +467,11 @@ public partial class DateEntryBox : UserControl
         return true;
     }
 
-    private void UpdateText(DateTime? value)
+    private void UpdateText(DateTime? value, bool force = false)
     {
+        if (_isEditing && !force)
+            return;
+
         var text = DateInputParser.Format(value, ShowTime);
         if (InputTextBox.Text == text)
             return;
@@ -509,12 +491,6 @@ public partial class DateEntryBox : UserControl
     {
         InputTextBox.IsReadOnly = IsReadOnly;
         CalendarButton.IsVisible = !IsReadOnly;
-        UpdateActionButtons();
-    }
-
-    private void UpdateActionButtons()
-    {
-        ClearButton.IsVisible = AllowNull && !IsReadOnly;
     }
 
     private void UpdateBorder()

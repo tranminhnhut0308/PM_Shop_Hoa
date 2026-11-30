@@ -22,6 +22,8 @@ internal class Program
             return NgayNhapInputVerifier.Run();
         if (args.Contains("--verify-date-entry", StringComparer.OrdinalIgnoreCase))
             return DateInputParserVerifier.Run();
+        if (args.Contains("--verify-date-entry-box", StringComparer.OrdinalIgnoreCase))
+            return DateEntryBoxVerifier.Run();
         if (args.Contains("--verify-issue-87", StringComparer.OrdinalIgnoreCase))
             return KiemTraIssue87_ComboBoxNhaCungCap();
         if (args.Contains("--verify-issue-88", StringComparer.OrdinalIgnoreCase))

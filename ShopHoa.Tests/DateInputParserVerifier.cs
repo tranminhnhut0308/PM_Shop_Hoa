@@ -34,6 +34,7 @@ internal static class DateInputParserVerifier
         var cases = new (string Text, DateTime Expected)[]
         {
             ("30/11/2026", new DateTime(2026, 11, 30)),
+            ("28/11/2026", new DateTime(2026, 11, 28)),
             ("3/1/2026", new DateTime(2026, 1, 3)),
             ("30-11-2026", new DateTime(2026, 11, 30)),
             ("2026-11-30", new DateTime(2026, 11, 30))
@@ -56,6 +57,7 @@ internal static class DateInputParserVerifier
         var cases = new (string Text, DateTime Expected)[]
         {
             ("29/02/2024", new DateTime(2024, 2, 29)),
+            ("29/02/2028", new DateTime(2028, 2, 29)),
             ("31/01/2026", new DateTime(2026, 1, 31)),
             ("31/12/2026", new DateTime(2026, 12, 31))
         };
