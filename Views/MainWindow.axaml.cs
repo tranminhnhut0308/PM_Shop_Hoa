@@ -52,6 +52,7 @@ public partial class MainWindow : Window
         DataContext = viewModel;
 
         viewModel.SaleCartItemAddedOrUpdated += FocusCartItemQuantity;
+        viewModel.FocusGiaNhapRequested += FocusImportItemPrice;
 
         AddHandler(KeyDownEvent, OnGlobalKeyDown, RoutingStrategies.Tunnel);
 

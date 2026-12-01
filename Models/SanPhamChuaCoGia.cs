@@ -6,6 +6,7 @@ namespace ShopHoa.Models;
 /// <summary>Dòng sản phẩm có giá nhập bằng 0 được liệt kê trong hộp thoại cảnh báo (Issue #138).</summary>
 public sealed class SanPhamChuaCoGia
 {
+    public int STT { get; set; }
     public uint SanPhamId { get; set; }
     public string TenSanPham { get; set; } = "";
     public string MaSanPham { get; set; } = "";

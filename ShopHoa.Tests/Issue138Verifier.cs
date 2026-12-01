@@ -30,6 +30,7 @@ internal static class Issue138Verifier
         {
             KiemTraLocSanPhamThieuGia();
             KiemTraHienThiVaChonDialog();
+            KiemTraDieuHuongVaFocusKhiHuy();
             KiemTraNhapGiaTucThi();
             KiemTraNhapSoLuongTucThi();
             Console.WriteLine("\n>>> KIỂM THỬ ISSUE #138 ĐÃ ĐẠT 100% THÀNH CÔNG! <<<");
@@ -106,9 +107,9 @@ internal static class Issue138Verifier
         KiemTra(ketQua.Count == 2, $"Phải tìm thấy đúng 2 sản phẩm thiếu giá, thực tế {ketQua.Count}.");
         KiemTra(ketQua[0].TenSanPham == "Hoa ly" && ketQua[0].MaSanPham == "SP002"
                 && ketQua[0].DonViTinh == "bó" && ketQua[0].SoLuong == 5m
-                && ketQua[0].GiaNhapText == "0 đ", "Thông tin dòng thứ nhất sai.");
-        KiemTra(ketQua[1].TenSanPham == "Hoa cúc" && ketQua[1].DonViTinh == "cành",
-            "Thông tin dòng thứ hai sai.");
+                && ketQua[0].GiaNhapText == "0 đ" && ketQua[0].STT == 1, "Thông tin dòng thứ nhất sai.");
+        KiemTra(ketQua[1].TenSanPham == "Hoa cúc" && ketQua[1].DonViTinh == "cành"
+                && ketQua[1].STT == 2, "Thông tin dòng thứ hai sai.");
         KiemTra(MainWindowViewModel.LayDanhSachSanPhamChuaCoGia(dong.Take(1)).Count == 0,
             "Phiếu toàn giá > 0 thì không được cảnh báo.");
         KiemTra(MainWindowViewModel.LayDanhSachSanPhamChuaCoGia(null).Count == 0,
@@ -125,11 +126,13 @@ internal static class Issue138Verifier
             "Phải có khóa chống bấm Hoàn thành nhiều lần.");
 
         var xaml = File.ReadAllText(Path.Combine(goc, "Views", "CanhBaoGiaNhapWindow.axaml"));
-        KiemTra(xaml.Contains("Cảnh báo sản phẩm chưa có giá nhập")
-                && xaml.Contains("Phiếu nhập hiện có sản phẩm chưa được nhập giá. Anh/chị vui lòng kiểm tra lại trước khi hoàn thành phiếu.")
-                && xaml.Contains("THIẾT LẬP GIÁ VÀ QUAY LẠI")
-                && xaml.Contains("BỎ QUA VÀ TIẾP TỤC TẠO PHIẾU"),
+        KiemTra(xaml.Contains("Phiếu nhập hàng có sản phẩm chưa nhập giá")
+                && xaml.Contains("Phát hiện một số sản phẩm chưa có giá nhập (Giá nhập = 0). Bạn có muốn tiếp tục tạo phiếu không?")
+                && xaml.Contains("Hủy, quay lại chỉnh sửa")
+                && xaml.Contains("Bỏ qua và tạo phiếu"),
             "Nội dung/tiêu đề/2 nút của hộp thoại không đúng yêu cầu.");
+        KiemTra(xaml.Contains("Text=\"STT\"") && xaml.Contains("Text=\"{Binding STT}\""),
+            "Bảng cảnh báo phải có cột STT lấy từ dữ liệu thực tế.");
         Console.WriteLine("PASSED");
     }
 
@@ -148,7 +151,7 @@ internal static class Issue138Verifier
         ChayJobs();
         var danhSach = dialogQuayLai.FindControl<ItemsControl>("DanhSachItems")!;
         KiemTra(danhSach.ItemCount == 2, "Hộp thoại phải liệt kê đủ sản phẩm giá 0.");
-        KiemTra(dialogQuayLai.Title == "Cảnh báo sản phẩm chưa có giá nhập", "Tiêu đề hộp thoại sai.");
+        KiemTra(dialogQuayLai.Title == "Phiếu nhập hàng có sản phẩm chưa nhập giá", "Tiêu đề hộp thoại sai.");
 
         dialogQuayLai.FindControl<Button>("QuayLaiButton")!
             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -167,6 +170,31 @@ internal static class Issue138Verifier
         KiemTra(dialogBoQua.KetQuaTask.IsCompletedSuccessfully && dialogBoQua.KetQuaTask.Result,
             "Chọn bỏ qua phải trả về true, và click nút khác sau đó không được đổi kết quả.");
         KiemTra(!nutBoQua.IsEnabled, "Sau khi chọn, các nút phải bị khóa để tránh xử lý trùng.");
+        Console.WriteLine("PASSED");
+    }
+
+    private static void KiemTraDieuHuongVaFocusKhiHuy()
+    {
+        Console.Write("[138-2.5/4] Nút › và focus ô Giá nhập khi chọn Hủy... ");
+        var goc = Directory.GetCurrentDirectory();
+        var mainXaml = File.ReadAllText(Path.Combine(goc, "Views", "MainWindow.axaml"));
+        KiemTra(mainXaml.Contains("ChuyenDenGiaNhapCommand"),
+            " Thiếu nút điều hướng › sang ô Giá nhập sau khi nhập số lượng.");
+
+        var codeBehind = File.ReadAllText(Path.Combine(goc, "Views", "MainWindow.axaml.cs"));
+        KiemTra(codeBehind.Contains("viewModel.FocusGiaNhapRequested += FocusImportItemPrice"),
+            "MainWindow phải đăng ký đưa focus tới ô Giá nhập.");
+
+        var vmSource = File.ReadAllText(Path.Combine(goc, "ViewModels", "MainWindowViewModel.cs"));
+        KiemTra(vmSource.Contains("FocusGiaNhapRequested?.Invoke(dongDauTien)"),
+            "Chọn Hủy phải giữ phiếu và đưa focus tới dòng thiếu giá đầu tiên.");
+
+        var vm = new MainWindowViewModel();
+        var item = TaoDong(7, "Hoa bất tử", 0m, 20m);
+        ChiTietPhieuNhapHang? focusItem = null;
+        vm.FocusGiaNhapRequested += dong => focusItem = dong;
+        vm.ChuyenDenGiaNhapCommand.Execute(item);
+        KiemTra(ReferenceEquals(focusItem, item), "Nút › phải đưa focus đúng dòng hiện tại.");
         Console.WriteLine("PASSED");
     }
 
@@ -192,10 +220,15 @@ internal static class Issue138Verifier
         foreach (var digit in "3842857")
         {
             typed += digit;
+            MoneyInput.TryFormatEditingText(typed, typed.Length, MoneyInput.GiaTienToiDa,
+                out var expectedText, out _);
             input.SetCurrentValue(TextBox.TextProperty, typed);
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-            KiemTra(input.Text == typed, $"Mất chữ số khi gõ '{typed}'.");
-            KiemTra(item.DonGiaNhap == decimal.Parse(typed), $"Giá nhập phải cập nhật ngay khi gõ '{typed}'.");
+            KiemTra(input.Text == expectedText,
+                $"Gõ '{typed}' phải hiện '{expectedText}', thực tế '{input.Text}'.");
+            KiemTra(MoneyInput.TryParse(input.Text ?? "", false, out var typedValue, out _)
+                    && item.DonGiaNhap == typedValue,
+                $"Giá nhập phải cập nhật ngay khi gõ '{typed}'.");
         }
 
         KiemTra(item.ThanhTien == 2m * 3842857m, "Thành tiền phải theo giá nhập vừa gõ.");

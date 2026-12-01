@@ -3542,6 +3542,23 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     /// <summary>
+    /// View đăng ký để đưa con trỏ tới ô Giá nhập của dòng được chỉ định
+    /// (khi người dùng chọn quay lại từ hộp thoại cảnh báo giá nhập bằng 0).
+    /// </summary>
+    public event Action<ChiTietPhieuNhapHang>? FocusGiaNhapRequested;
+
+    /// <summary>
+    /// Nút điều hướng "›" cạnh ô Số lượng: chuyển thẳng tới ô Giá nhập của cùng dòng.
+    /// Dùng được bằng chuột mà không làm mất số lượng vừa gõ (LostFocus đã commit).
+    /// </summary>
+    [RelayCommand]
+    private void ChuyenDenGiaNhap(ChiTietPhieuNhapHang? item)
+    {
+        if (item is not null)
+            FocusGiaNhapRequested?.Invoke(item);
+    }
+
+    /// <summary>
     /// Chỉ lấy các dòng THỰC CÓ trong phiếu (đã gắn sản phẩm, số lượng &gt; 0)
     /// và có giá nhập bằng 0. Không lấy sản phẩm chưa thêm vào phiếu, không sửa giá.
     /// </summary>
@@ -3549,8 +3566,9 @@ public partial class MainWindowViewModel : ObservableObject
         IEnumerable<ChiTietPhieuNhapHang>? dongHopLe)
         => (dongHopLe ?? [])
             .Where(item => item.SanPham.Id != 0 && item.SoLuong > 0 && item.DonGiaNhap <= 0m)
-            .Select(item => new SanPhamChuaCoGia
+            .Select((item, index) => new SanPhamChuaCoGia
             {
+                STT = index + 1,
                 SanPhamId = item.SanPham.Id,
                 TenSanPham = item.SanPham.TenSanPham ?? "",
                 MaSanPham = item.SanPham.MaSanPham ?? "",
@@ -3583,7 +3601,17 @@ public partial class MainWindowViewModel : ObservableObject
         if (cuaSo is null)
             return true;
 
-        return await CanhBaoGiaNhapWindow.ShowAsync(cuaSo, danhSach);
+        var boQua = await CanhBaoGiaNhapWindow.ShowAsync(cuaSo, danhSach);
+        if (!boQua)
+        {
+            // Giữ nguyên phiếu, đưa con trỏ tới ô Giá nhập của dòng thiếu giá đầu tiên
+            // để người dùng gõ ngay (MoneyTextBox tự bôi đen giá trị cũ khi nhận focus).
+            var dongDauTien = dongHopLe.FirstOrDefault(item => item.DonGiaNhap <= 0m);
+            if (dongDauTien is not null)
+                FocusGiaNhapRequested?.Invoke(dongDauTien);
+        }
+
+        return boQua;
     }
 
     /// <summary>
