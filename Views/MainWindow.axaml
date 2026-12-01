@@ -4044,7 +4044,7 @@
                   <TextBlock Text="Khoảng tiền (VNĐ)" FontSize="12" FontWeight="SemiBold"
                     Foreground="#4F6861" />
                   <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBox Text="{Binding InvoiceFilterMinTotal, Mode=TwoWay}"
+                    <TextBox x:Name="InvoiceFilterMinTotalBox" Text="{Binding InvoiceFilterMinTotal, Mode=TwoWay}"
                       Width="220" MinWidth="160"
                       Watermark="Từ 0 đ"
                       Height="36" FontSize="12"
@@ -4052,7 +4052,7 @@
                       ToolTip.Tip="Chỉ hiện hóa đơn có tổng tiền từ mức này trở lên" />
                     <TextBlock Text="–" Margin="10,0" FontSize="14" FontWeight="Bold"
                       Foreground="#61736E" VerticalAlignment="Center" />
-                    <TextBox Text="{Binding InvoiceFilterMaxTotal, Mode=TwoWay}"
+                    <TextBox x:Name="InvoiceFilterMaxTotalBox" Text="{Binding InvoiceFilterMaxTotal, Mode=TwoWay}"
                       Width="220" MinWidth="160"
                       Watermark="Đến không giới hạn"
                       Height="36" FontSize="12"
@@ -5831,13 +5831,13 @@
                         </DataGridTemplateColumn>
 
                         <!-- SỐ LƯỢNG (sửa trực tiếp) -->
-                        <DataGridTemplateColumn Header="SỐ LƯỢNG" Width="115" MinWidth="110">
+                        <DataGridTemplateColumn Header="SỐ LƯỢNG" Width="140" MinWidth="132">
                           <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate x:DataType="models:ChiTietPhieuNhapHang">
                               <!-- Icon của 3 nút dùng hình học (Rectangle/Path) thay cho chữ "+", "−", "×":
                                    chữ của font luôn nằm trên trục toán học nên lệch ~1px xuống dưới tâm,
                                    còn hình học do layout căn giữa nên luôn đúng tâm ở mọi độ phân giải. -->
-                              <Grid ColumnDefinitions="26,*,26"
+                              <Grid ColumnDefinitions="26,*,26,22"
                                     ColumnSpacing="0"
                                     HorizontalAlignment="Center"
                                     VerticalAlignment="Center">
@@ -5880,31 +5880,52 @@
                                          KeyDown="OnImportQuantityKeyDown"
                                          LostFocus="OnImportQuantityLostFocus" />
 
-                                <Button Grid.Column="2"
-                                        Width="26"
-                                        Height="28"
-                                        MinWidth="26"
-                                        MaxWidth="26"
-                                        Margin="0"
-                                        Padding="0"
-                                        HorizontalContentAlignment="Center"
-                                        VerticalContentAlignment="Center"
-                                        CornerRadius="0,6,6,0"
-                                        Background="#EEF7F4"
-                                        Foreground="#0C756A"
-                                        BorderBrush="#CFE6E1"
-                                        BorderThickness="0,1,1,1"
-                                        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).TangSoLuongNhapCommand}"
-                                        CommandParameter="{Binding}">
-                                  <Path Width="11"
-                                        Height="11"
-                                        Stretch="Uniform"
-                                        Fill="#0C756A"
-                                        Data="M 4.6,0 H 6.4 V 4.6 H 11 V 6.4 H 6.4 V 11 H 4.6 V 6.4 H 0 V 4.6 H 4.6 Z"
-                                        HorizontalAlignment="Center"
-                                        VerticalAlignment="Center" />
-                                </Button>
-                              </Grid>
+                                  <Button Grid.Column="2"
+                                          Width="26"
+                                          Height="28"
+                                          MinWidth="26"
+                                          MaxWidth="26"
+                                          Margin="0"
+                                          Padding="0"
+                                          HorizontalContentAlignment="Center"
+                                          VerticalContentAlignment="Center"
+                                          CornerRadius="0,6,6,0"
+                                          Background="#EEF7F4"
+                                          Foreground="#0C756A"
+                                          BorderBrush="#CFE6E1"
+                                          BorderThickness="0,1,1,1"
+                                          Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).TangSoLuongNhapCommand}"
+                                          CommandParameter="{Binding}">
+                                    <Path Width="11"
+                                          Height="11"
+                                          Stretch="Uniform"
+                                          Fill="#0C756A"
+                                          Data="M 4.6,0 H 6.4 V 4.6 H 11 V 6.4 H 6.4 V 11 H 4.6 V 6.4 H 0 V 4.6 H 4.6 Z"
+                                          HorizontalAlignment="Center"
+                                          VerticalAlignment="Center" />
+                                  </Button>
+
+                                  <!-- Điều hướng nhanh sang ô Giá nhập (tương đương Enter ở ô Số lượng) -->
+                                  <Button Grid.Column="3"
+                                          Width="22"
+                                          Height="28"
+                                          MinWidth="22"
+                                          MaxWidth="22"
+                                          Margin="2,0,0,0"
+                                          Padding="0"
+                                          Content="›"
+                                          FontSize="15"
+                                          HorizontalContentAlignment="Center"
+                                          VerticalContentAlignment="Center"
+                                          CornerRadius="6"
+                                          Background="#F3F8F6"
+                                          Foreground="#0C756A"
+                                          BorderBrush="#CFE6E1"
+                                          BorderThickness="1"
+                                          ToolTip.Tip="Chuyển sang ô Giá nhập"
+                                          Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ChuyenDenGiaNhapCommand}"
+                                          CommandParameter="{Binding}" />
+                                </Grid>
                             </DataTemplate>
                           </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
@@ -6550,7 +6571,7 @@
                       <TextBlock Classes="sq-label" Text="KHOẢNG TIỀN" />
 
                       <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="6">
-                        <TextBox Grid.Column="0"
+                        <TextBox x:Name="SoQuyLocTienTuBox" Grid.Column="0"
                           Classes="sq-input"
                           FontSize="12"
                           Watermark="Từ số tiền"
@@ -6562,7 +6583,7 @@
                           Foreground="#98A2B3"
                           VerticalAlignment="Center" />
 
-                        <TextBox Grid.Column="2"
+                        <TextBox x:Name="SoQuyLocTienDenBox" Grid.Column="2"
                           Classes="sq-input"
                           FontSize="12"
                           Watermark="Đến số tiền"

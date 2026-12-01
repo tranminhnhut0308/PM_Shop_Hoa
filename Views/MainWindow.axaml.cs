@@ -33,6 +33,17 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
 
+        // Bộ lọc tiền cũng là ô nhập số: dùng chung cơ chế định dạng/parse/bôi đen.
+        foreach (var box in new[]
+                 {
+                     InvoiceFilterMinTotalBox, InvoiceFilterMaxTotalBox,
+                     SoQuyLocTienTuBox, SoQuyLocTienDenBox
+                 })
+        {
+            if (box is not null)
+                NumericInputBehavior.Attach(box, NumericInputBehavior.Money(MoneyInput.GiaTienToiDa, "Số tiền"));
+        }
+
         var viewModel = new MainWindowViewModel
         {
             OwnerWindow = this
@@ -41,6 +52,7 @@ public partial class MainWindow : Window
         DataContext = viewModel;
 
         viewModel.SaleCartItemAddedOrUpdated += FocusCartItemQuantity;
+        viewModel.FocusGiaNhapRequested += FocusImportItemPrice;
 
         AddHandler(KeyDownEvent, OnGlobalKeyDown, RoutingStrategies.Tunnel);
 
@@ -73,12 +85,12 @@ public partial class MainWindow : Window
         {
             if (e.Source is TextBox tb && (tb.Classes.Contains("cartQuantityBox") || tb.Classes.Contains("importQuantityBox")))
             {
-                if (!string.IsNullOrEmpty(tb.Text))
-                    tb.SelectAll();
-
+                var textAtFocus = tb.Text;
                 Avalonia.Threading.Dispatcher.UIThread.Post(() =>
                 {
-                    if (tb.IsFocused && !string.IsNullOrEmpty(tb.Text))
+                    // Chỉ bôi đen khi nội dung chưa đổi: nếu người dùng đã gõ/nhập
+                    // trước khi lệnh Post chạy thì không được giật selection về đầu.
+                    if (tb.IsFocused && tb.Text == textAtFocus && !string.IsNullOrEmpty(tb.Text))
                         tb.SelectAll();
                 }, Avalonia.Threading.DispatcherPriority.Input);
             }
