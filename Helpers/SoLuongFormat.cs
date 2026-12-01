@@ -79,7 +79,8 @@ public static class SoLuongFormat
                 return true;
         }
 
-        return decimal.TryParse(raw, NumberStyles.Any, CultureInfo.InvariantCulture, out value)
-               || decimal.TryParse(raw, NumberStyles.Any, CultureInfo.CurrentCulture, out value);
+        // Không dùng CultureInfo.CurrentCulture: cùng một dữ liệu nhập phải cho
+        // cùng một kết quả dù bàn phím/common language của Windows thay đổi thế nào.
+        return decimal.TryParse(raw, NumberStyles.Any, CultureInfo.InvariantCulture, out value);
     }
 }

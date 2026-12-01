@@ -4044,7 +4044,7 @@
                   <TextBlock Text="Khoảng tiền (VNĐ)" FontSize="12" FontWeight="SemiBold"
                     Foreground="#4F6861" />
                   <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBox Text="{Binding InvoiceFilterMinTotal, Mode=TwoWay}"
+                    <TextBox x:Name="InvoiceFilterMinTotalBox" Text="{Binding InvoiceFilterMinTotal, Mode=TwoWay}"
                       Width="220" MinWidth="160"
                       Watermark="Từ 0 đ"
                       Height="36" FontSize="12"
@@ -4052,7 +4052,7 @@
                       ToolTip.Tip="Chỉ hiện hóa đơn có tổng tiền từ mức này trở lên" />
                     <TextBlock Text="–" Margin="10,0" FontSize="14" FontWeight="Bold"
                       Foreground="#61736E" VerticalAlignment="Center" />
-                    <TextBox Text="{Binding InvoiceFilterMaxTotal, Mode=TwoWay}"
+                    <TextBox x:Name="InvoiceFilterMaxTotalBox" Text="{Binding InvoiceFilterMaxTotal, Mode=TwoWay}"
                       Width="220" MinWidth="160"
                       Watermark="Đến không giới hạn"
                       Height="36" FontSize="12"
@@ -6550,7 +6550,7 @@
                       <TextBlock Classes="sq-label" Text="KHOẢNG TIỀN" />
 
                       <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="6">
-                        <TextBox Grid.Column="0"
+                        <TextBox x:Name="SoQuyLocTienTuBox" Grid.Column="0"
                           Classes="sq-input"
                           FontSize="12"
                           Watermark="Từ số tiền"
@@ -6562,7 +6562,7 @@
                           Foreground="#98A2B3"
                           VerticalAlignment="Center" />
 
-                        <TextBox Grid.Column="2"
+                        <TextBox x:Name="SoQuyLocTienDenBox" Grid.Column="2"
                           Classes="sq-input"
                           FontSize="12"
                           Watermark="Đến số tiền"

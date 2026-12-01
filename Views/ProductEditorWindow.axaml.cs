@@ -297,9 +297,10 @@ public partial class ProductEditorWindow : Window
 
     private static bool TryReadDecimal(string? value, out decimal result)
     {
+        // Chỉ dùng MoneyInput (vi-VN + InvariantCulture). Không fallback về
+        // CultureInfo.CurrentCulture để tránh giá trị đổi theo bàn phím/Windows.
         return MoneyInput.TryParse(value, false, out result, out _) ||
-               decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out result) ||
-               decimal.TryParse(value, NumberStyles.Number, CultureInfo.CurrentCulture, out result);
+               SoLuongFormat.TryParse(value, out result);
     }
 
     private static string? NullIfEmpty(string? value) =>

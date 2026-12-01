@@ -50,8 +50,8 @@ public partial class ThanhToanCongNoNhaCungCapWindow : Window
 
         TxtMaNhaCungCap.Text = maNhaCungCap;
         TxtNhaCungCap.Text = tenNhaCungCap;
-        TxtCongNo.Text = $"{conNo:N0} đ";
-        TxtSoDuTraTruocHienTai.Text = $"{soDuTraTruoc:N0} đ";
+        TxtCongNo.Text = $"{MoneyInput.Format(conNo)} đ";
+        TxtSoDuTraTruocHienTai.Text = $"{MoneyInput.Format(soDuTraTruoc)} đ";
         TxtNguoiThucHien.Text = nguoiThucHien;
 
         CboPhuongThuc.ItemsSource = PhuongThucOptions;
@@ -63,7 +63,8 @@ public partial class ThanhToanCongNoNhaCungCapWindow : Window
             MoneyInput.GiaTienToiDa,
             allowDecimal: false,
             tenTruong: "Số tiền thanh toán",
-            onCommit: CapNhatCongNoSau);
+            onCommit: CapNhatCongNoSau,
+            onTextChanged: _ => CapNhatCongNoSau());
 
         var bayGio = DateTime.Now;
         NgayThanhToanPicker.Value = new DateTime(
@@ -127,14 +128,14 @@ public partial class ThanhToanCongNoNhaCungCapWindow : Window
         var conNoSau = Math.Max(0m, _conNo - amount);
         var soDuTraTruocSau = _soDuTraTruoc + tienDu;
 
-        TxtCongNoDuocThanhToan.Text = $"{congNoDuocThanhToan:N0} đ";
-        TxtTienThanhToanDu.Text = $"{tienDu:N0} đ";
-        TxtCongNoSau.Text = $"{conNoSau:N0} đ";
+        TxtCongNoDuocThanhToan.Text = $"{MoneyInput.Format(congNoDuocThanhToan)} đ";
+        TxtTienThanhToanDu.Text = $"{MoneyInput.Format(tienDu)} đ";
+        TxtCongNoSau.Text = $"{MoneyInput.Format(conNoSau)} đ";
         TxtCongNoSau.Foreground = conNoSau > 0m
             ? Avalonia.Media.Brush.Parse("#D64545")
             : Avalonia.Media.Brush.Parse("#087F6E");
 
-        TxtSoDuTraTruocSau.Text = $"{soDuTraTruocSau:N0} đ";
+        TxtSoDuTraTruocSau.Text = $"{MoneyInput.Format(soDuTraTruocSau)} đ";
     }
 
     private static bool TryDocSoTien(string? text, out decimal amount)
