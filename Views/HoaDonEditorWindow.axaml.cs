@@ -5,6 +5,8 @@ using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
+using ShopHoa.Controls;
 using ShopHoa.Helpers;
 using ShopHoa.Models;
 using ShopHoa.Services;
@@ -77,7 +79,7 @@ public partial class HoaDonEditorWindow : Window
         NumGiamGia.Value = _receipt.GiamGia;
 
         // Khách đã trả
-        TxtKhachDaTra.Text = $"{_receipt.KhachDaThanhToan:N0} đ";
+        TxtKhachDaTra.Text = $"{MoneyInput.Format(_receipt.KhachDaThanhToan)} đ";
 
         TinhToanChiPhi();
     }
@@ -90,25 +92,25 @@ public partial class HoaDonEditorWindow : Window
             tongTienHang += item.ThanhTien;
         }
 
-        TxtTongTienHang.Text = $"{tongTienHang:N0} đ";
+        TxtTongTienHang.Text = $"{MoneyInput.Format(tongTienHang)} đ";
 
         var giamGia = NumGiamGia.Value;
         var khachCanTra = Math.Max(0, tongTienHang - giamGia);
-        TxtKhachCanTra.Text = $"{khachCanTra:N0} đ";
+        TxtKhachCanTra.Text = $"{MoneyInput.Format(khachCanTra)} đ";
 
         var daThanhToan = _receipt.KhachDaThanhToan;
         var conNoMoi = Math.Max(0, khachCanTra - daThanhToan);
-        TxtConNoMoi.Text = $"{conNoMoi:N0} đ";
+        TxtConNoMoi.Text = $"{MoneyInput.Format(conNoMoi)} đ";
 
         var deltaNo = conNoMoi - _receipt.ConNo;
         if (deltaNo > 0)
         {
-            TxtChenhLechNo.Text = $"(Tăng thêm {deltaNo:N0} đ)";
+            TxtChenhLechNo.Text = $"(Tăng thêm {MoneyInput.Format(deltaNo)} đ)";
             TxtChenhLechNo.IsVisible = true;
         }
         else if (deltaNo < 0)
         {
-            TxtChenhLechNo.Text = $"(Giảm bớt {Math.Abs(deltaNo):N0} đ)";
+            TxtChenhLechNo.Text = $"(Giảm bớt {MoneyInput.Format(Math.Abs(deltaNo))} đ)";
             TxtChenhLechNo.IsVisible = true;
         }
         else
@@ -185,6 +187,11 @@ public partial class HoaDonEditorWindow : Window
     private async void BtnLuu_OnClick(object? sender, RoutedEventArgs e)
     {
         TxtError.IsVisible = false;
+
+        foreach (var moneyBox in this.GetVisualDescendants().OfType<MoneyTextBox>())
+            moneyBox.CommitInput();
+        NumGiamGia.CommitInput();
+        TinhToanChiPhi();
 
         var lyDoSua = TxtLyDoChinhSua.Text?.Trim();
         if (string.IsNullOrWhiteSpace(lyDoSua))

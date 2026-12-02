@@ -21,8 +21,6 @@ public partial class ThuNoKhachHangWindow : Window
     private readonly decimal _conNo;
     private readonly decimal _soDuTraTruoc;
     private readonly uint? _nguoiThucHienIdMacDinh;
-    private bool _dangDinhDangSoTien;
-    private string _soTienHopLeCuoi = string.Empty;
 
     public ThuNoKhachHangWindow()
         : this("", "Khách hàng", 0m, 0m, Array.Empty<SoQuyLuaChonItem>(), null)
@@ -90,6 +88,8 @@ public partial class ThuNoKhachHangWindow : Window
 
     private void OnConfirmClick(object? sender, RoutedEventArgs e)
     {
+        WindowsImeTextInputFix.CommitComposition(TxtSoTienThu);
+
         if (!TryDocSoTien(TxtSoTienThu.Text, out var soTien) || soTien <= 0m)
         {
             HienLoi("Vui lòng nhập số tiền thu hợp lệ và lớn hơn 0.");

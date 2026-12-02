@@ -67,9 +67,9 @@ public partial class ProductEditorWindow : Window
 
         ApCheQuyenTungTruong();
 
-        CaiDatOThongKeSo(TonKhoTextBox);
-        CaiDatOThongKeSo(KhachDatTextBox);
-        CaiDatOThongKeSo(QuyDoiTextBox);
+        CaiDatOThongKeSo(TonKhoTextBox, "Tồn kho");
+        CaiDatOThongKeSo(KhachDatTextBox, "KH đặt");
+        CaiDatOThongKeSo(QuyDoiTextBox, "Hệ số quy đổi");
 
         Title = _isNew ? "Thêm sản phẩm" : (_cheDoXem ? "Chi tiết sản phẩm" : "Sửa sản phẩm");
         LoadProduct();
@@ -155,15 +155,15 @@ public partial class ProductEditorWindow : Window
         NhomSanPhamComboBox.SelectedItem = FindOption(NhomSanPhamComboBox.ItemsSource, _product.NhomSanPhamId);
         DonViTinhComboBox.SelectedItem = FindOption(DonViTinhComboBox.ItemsSource, _product.DonViTinhId);
         MaDvtCoBanTextBox.Text = _product.MaDvtCoBan ?? "";
-        QuyDoiTextBox.Text = SoLuongFormat.Raw(_product.QuyDoi > 0 ? _product.QuyDoi : 1m);
+        QuyDoiTextBox.Text = SoLuongFormat.HienThi(_product.QuyDoi > 0 ? _product.QuyDoi : 1m);
 
         // Giá bán / giá vốn hiển thị kiểu tiền Việt Nam (50.000).
-        // Tồn kho / KH đặt là số lượng nên dùng định dạng số lượng: bỏ các số 0
-        // thập phân vô nghĩa (100.000 -> 100) nhưng giữ phần thập phân thật.
+        // Tồn kho / KH đặt là số lượng nên dùng định dạng số lượng vi-VN: có dấu chấm hàng nghìn,
+        // bỏ các số 0 thập phân vô nghĩa (100.000 -> 100) nhưng giữ phần thập phân thật (100,5).
         GiaBanTextBox.Value = _product.GiaBan;
         GiaVonTextBox.Value = _product.GiaVon;
-        TonKhoTextBox.Text = SoLuongFormat.Raw(_product.TonKhoExcel);
-        KhachDatTextBox.Text = SoLuongFormat.Raw(_product.KhachDat);
+        TonKhoTextBox.Text = SoLuongFormat.HienThi(_product.TonKhoExcel);
+        KhachDatTextBox.Text = SoLuongFormat.HienThi(_product.KhachDat);
         ViTriKhoTextBox.Text = _product.ViTriKho ?? "";
         LoaiHangTextBox.Text = !string.IsNullOrWhiteSpace(_product.LoaiHang) ? _product.LoaiHang : (_isNew ? "Hàng hóa" : "");
         DuKienHetHangTextBox.Text = _product.DuKienHetHang ?? "";
@@ -174,6 +174,13 @@ public partial class ProductEditorWindow : Window
         // Chế độ chỉ xem không có nút Lưu; chặn thêm ở đây để không lưu nhầm.
         if (_cheDoXem)
             return;
+
+        // Chốt toàn bộ dữ liệu số trước khi đọc giá trị lưu xuống database.
+        GiaBanTextBox.CommitInput();
+        GiaVonTextBox.CommitInput();
+        WindowsImeTextInputFix.CommitComposition(TonKhoTextBox);
+        WindowsImeTextInputFix.CommitComposition(KhachDatTextBox);
+        WindowsImeTextInputFix.CommitComposition(QuyDoiTextBox);
 
         ErrorTextBlock.Text = "";
         LoiGiaBanTextBlock.Text = "";
@@ -290,17 +297,16 @@ public partial class ProductEditorWindow : Window
         return options.FirstOrDefault(option => option.Id == id.Value);
     }
 
-    private static void CaiDatOThongKeSo(TextBox tb)
+    private static void CaiDatOThongKeSo(TextBox tb, string tenTruong)
     {
-        NumericTextEdit.ApDung(tb);
+        NumericTextEdit.ApDung(tb, allowDecimal: true, tenTruong: tenTruong);
     }
 
     private static bool TryReadDecimal(string? value, out decimal result)
     {
-        // Chỉ dùng MoneyInput (vi-VN + InvariantCulture). Không fallback về
-        // CultureInfo.CurrentCulture để tránh giá trị đổi theo bàn phím/Windows.
-        return MoneyInput.TryParse(value, false, out result, out _) ||
-               SoLuongFormat.TryParse(value, out result);
+        // Đọc số lượng qua bộ parse dùng chung SoLuongFormat (hỗ trợ cả 1.5, 1,5, 1.500, 1.500,5)
+        // và hoàn toàn không phụ thuộc CultureInfo của Windows.
+        return SoLuongFormat.TryParse(value, out result) && result >= 0m;
     }
 
     private static string? NullIfEmpty(string? value) =>

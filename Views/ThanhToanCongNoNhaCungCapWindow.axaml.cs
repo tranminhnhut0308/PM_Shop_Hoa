@@ -19,8 +19,6 @@ public partial class ThanhToanCongNoNhaCungCapWindow : Window
 
     private readonly decimal _conNo;
     private readonly decimal _soDuTraTruoc;
-    private bool _dangDinhDangSoTien;
-    private string _soTienHopLeCuoi = string.Empty;
 
     public ThanhToanCongNoNhaCungCapWindow()
         : this("", "Nhà cung cấp", 0m, 0m, "")
@@ -77,6 +75,7 @@ public partial class ThanhToanCongNoNhaCungCapWindow : Window
     private void OnConfirmClick(object? sender, RoutedEventArgs e)
     {
         var btn = sender as Button;
+        WindowsImeTextInputFix.CommitComposition(TxtSoTienThanhToan);
 
         if (!TryDocSoTien(TxtSoTienThanhToan.Text, out var amount) || amount <= 0m)
         {
