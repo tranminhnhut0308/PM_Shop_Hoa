@@ -6865,6 +6865,9 @@ public sealed partial class DatabaseService
             await transaction.CommitAsync();
             daCommit = true;
 
+            if (khachHangId is > 0)
+                await RecalculateDebtSnapshotsAsync(true, khachHangId.Value, now);
+
             var receipt = await GetHoaDonBanHangTheoMaAsync(maCanTim);
 
             if (receipt is null)
@@ -7352,7 +7355,7 @@ public sealed partial class DatabaseService
                         : $"Khách hàng thanh toán dư {tienThanhToanDu:N0} đ qua phiếu thu {maPhieuThu}. {ghiChu.Trim()}");
             }
 
-            var congNoSau = conNoHienTai - soTien;
+            var congNoSau = Math.Max(0m, conNoHienTai - soTien);
 
             const string insertPaymentHistorySql = """
             INSERT INTO lich_su_thanh_toan_cong_no_khach_hang
@@ -8064,7 +8067,7 @@ public sealed partial class DatabaseService
             daCommit = true;
 
             if (phieu.NhaCungCapId is uint nccThanhToanId && nccThanhToanId > 0)
-                await RecalculateDebtSnapshotsAsync(false, nccThanhToanId, DateTime.Now);
+                await RecalculateDebtSnapshotsAsync(false, nccThanhToanId, now);
 
             return new ThanhToanPhieuNhapKetQua
             {
@@ -11664,7 +11667,7 @@ public sealed partial class DatabaseService
             }
             await transaction.CommitAsync();
             if (phieu.NhaCungCapId is uint nccSnapshotId && nccSnapshotId > 0)
-                await RecalculateDebtSnapshotsAsync(false, nccSnapshotId, DateTime.Now);
+                await RecalculateDebtSnapshotsAsync(false, nccSnapshotId, phieu.ThoiGianNhap);
             progress?.Report($"Đã commit phiếu nhập {code}.");
             return true;
         }
@@ -12085,6 +12088,9 @@ public sealed partial class DatabaseService
                 transaction: transaction);
 
             await transaction.CommitAsync();
+
+            if (phieu.NhaCungCapId is uint nccIdMoi && nccIdMoi > 0)
+                await RecalculateDebtSnapshotsAsync(false, nccIdMoi, phieu.ThoiGianNhap);
 
             foreach (var tempFile in attachmentCleanup.TempFilesToDeleteOnCommit)
                 ChungTuStorageService.XoaFileTamNeuCo(tempFile);
@@ -14492,6 +14498,40 @@ public sealed partial class DatabaseService
 
             await transaction.CommitAsync();
 
+            // Sau khi import sổ quỹ: tính lại snapshot công nợ cho các khách hàng/NCC bị ảnh hưởng
+            // tính từ mốc thời gian sớm nhất trong file import.
+            var khachImport = dongGhi
+                .Where(d => d.LaThu && !string.IsNullOrWhiteSpace(d.NguoiNopNhan))
+                .GroupBy(d => d.NguoiNopNhan!.Trim(), StringComparer.OrdinalIgnoreCase);
+            foreach (var nhom in khachImport)
+            {
+                try
+                {
+                    await RecalculateDebtSnapshotTheoPhieuQuyAsync(
+                        true, nhom.Key, null, nhom.Min(x => x.ThoiGian), null);
+                }
+                catch (Exception syncEx)
+                {
+                    SafeLog.WriteError($"Không thể đồng bộ snapshot công nợ KH sau import sổ quỹ ({nhom.Key})", syncEx);
+                }
+            }
+
+            var nccImport = dongGhi
+                .Where(d => !d.LaThu && !string.IsNullOrWhiteSpace(d.NguoiNopNhan))
+                .GroupBy(d => d.NguoiNopNhan!.Trim(), StringComparer.OrdinalIgnoreCase);
+            foreach (var nhom in nccImport)
+            {
+                try
+                {
+                    await RecalculateDebtSnapshotTheoPhieuQuyAsync(
+                        false, nhom.Key, null, nhom.Min(x => x.ThoiGian), null);
+                }
+                catch (Exception syncEx)
+                {
+                    SafeLog.WriteError($"Không thể đồng bộ snapshot công nợ NCC sau import sổ quỹ ({nhom.Key})", syncEx);
+                }
+            }
+
             return ketQua;
         }
         catch (Exception ex)
@@ -14703,6 +14743,13 @@ public sealed partial class DatabaseService
             truongThayDoi: laPhieuThu ? "Phiếu thu mới" : "Phiếu chi mới",
             giaTriTruoc: "Chưa tồn tại",
             giaTriSau: $"Số tiền: {soTien:N0} đ | Phương thức: {phuongThucNorm}");
+
+        await RecalculateDebtSnapshotTheoPhieuQuyAsync(
+            laPhieuThu,
+            null,
+            nguoiNopNhan,
+            null,
+            thoiGian);
     }
 
     /// <summary>Cắt chuỗi cho vừa độ dài của cột varchar(150) của nguoi_nop_nhan.</summary>
@@ -14751,6 +14798,7 @@ public sealed partial class DatabaseService
               SELECT id AS Id,
                      loai_phieu AS LoaiPhieu,
                      so_tien AS SoTien,
+                     thoi_gian_chi AS ThoiGianChi,
                      phuong_thuc AS PhuongThuc,
                      noi_dung AS NoiDung,
                      nguoi_nop_nhan AS NguoiNopNhan,
@@ -14763,6 +14811,7 @@ public sealed partial class DatabaseService
               SELECT id AS Id,
                      loai_phieu AS LoaiPhieu,
                      so_tien AS SoTien,
+                     thoi_gian_chi AS ThoiGianChi,
                      phuong_thuc AS PhuongThuc,
                      noi_dung AS NoiDung,
                      CAST(NULL AS CHAR(150)) AS NguoiNopNhan,
@@ -14775,6 +14824,7 @@ public sealed partial class DatabaseService
             ulong Id,
             string? LoaiPhieu,
             decimal SoTien,
+            DateTime ThoiGianChi,
             string? PhuongThuc,
             string? NoiDung,
             string? NguoiNopNhan,
@@ -14866,6 +14916,50 @@ public sealed partial class DatabaseService
                 truongThayDoi: truongList.Count > 0 ? string.Join(", ", truongList) : "Thông tin phiếu quỹ",
                 giaTriTruoc: truocList.Count > 0 ? string.Join("\n", truocList) : (cu.HasValue ? $"Số tiền: {cu.Value.SoTien:N0} đ" : null),
                 giaTriSau: sauList.Count > 0 ? string.Join("\n", sauList) : $"Số tiền: {soTien:N0} đ");
+
+            // Đồng bộ bảng lịch sử thanh toán công nợ (nếu phiếu gắn với công nợ) và tính lại snapshot từ mốc sớm hơn.
+            try
+            {
+                if (laPhieuThu)
+                {
+                    await connection.ExecuteAsync(
+                        """
+                        UPDATE lich_su_thanh_toan_cong_no_khach_hang
+                        SET so_tien = @SoTien,
+                            thoi_gian = @ThoiGian,
+                            phuong_thuc = COALESCE(@PhuongThuc, phuong_thuc),
+                            ghi_chu = COALESCE(@GhiChu, ghi_chu)
+                        WHERE ma_giao_dich = @MaPhieu
+                          AND COALESCE(trang_thai, 'HOAN_THANH') = 'HOAN_THANH';
+                        """,
+                        new { MaPhieu = maClean, SoTien = soTien, ThoiGian = thoiGian, PhuongThuc = phuongThucMoi, GhiChu = ghiChuMoi });
+                }
+                else
+                {
+                    await connection.ExecuteAsync(
+                        """
+                        UPDATE lich_su_thanh_toan_cong_no_nha_cung_cap
+                        SET so_tien = @SoTien,
+                            thoi_gian = @ThoiGian,
+                            phuong_thuc = COALESCE(@PhuongThuc, phuong_thuc),
+                            ghi_chu = COALESCE(@GhiChu, ghi_chu)
+                        WHERE ma_giao_dich = @MaPhieu
+                          AND COALESCE(trang_thai, 'HOAN_THANH') = 'HOAN_THANH';
+                        """,
+                        new { MaPhieu = maClean, SoTien = soTien, ThoiGian = thoiGian, PhuongThuc = phuongThucMoi, GhiChu = ghiChuMoi });
+                }
+
+                await RecalculateDebtSnapshotTheoPhieuQuyAsync(
+                    laPhieuThu,
+                    cu?.NguoiNopNhan,
+                    nguoiMoi,
+                    cu?.ThoiGianChi,
+                    thoiGian);
+            }
+            catch (Exception syncEx)
+            {
+                SafeLog.WriteError($"Không thể tính lại snapshot công nợ sau khi sửa phiếu quỹ {maClean}", syncEx);
+            }
         }
 
         return affected;

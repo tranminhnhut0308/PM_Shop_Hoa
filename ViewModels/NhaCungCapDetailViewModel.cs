@@ -104,11 +104,14 @@ public sealed partial class NhaCungCapDetailViewModel : ObservableObject
         }
     }
 
+    public TongHopSnapshotCongNo? SnapshotTongHop { get; private set; }
+
     public void NapSnapshotCongNo(
         IReadOnlyList<SnapshotCongNo> items,
         int totalCount,
         int page,
-        int pageSize)
+        int pageSize,
+        TongHopSnapshotCongNo? tongHop = null)
     {
         SnapshotCongNos.Clear();
         foreach (var item in items)
@@ -117,6 +120,8 @@ public sealed partial class NhaCungCapDetailViewModel : ObservableObject
         SnapshotPage = page;
         SnapshotPageSize = pageSize;
         SnapshotTotalCount = totalCount;
+        if (tongHop is not null)
+            SnapshotTongHop = tongHop;
 
         OnPropertyChanged(nameof(HasSnapshotCongNo));
         OnPropertyChanged(nameof(SnapshotPage));
@@ -126,6 +131,14 @@ public sealed partial class NhaCungCapDetailViewModel : ObservableObject
         OnPropertyChanged(nameof(CanSnapshotTrangSau));
         OnPropertyChanged(nameof(SnapshotPageText));
         OnPropertyChanged(nameof(SnapshotRangeText));
+        OnPropertyChanged(nameof(HasCongNoData));
+        OnPropertyChanged(nameof(CanhBaoCongNo));
+        OnPropertyChanged(nameof(TongTienNhapText));
+        OnPropertyChanged(nameof(TongMuaText));
+        OnPropertyChanged(nameof(TongDaThanhToanText));
+        OnPropertyChanged(nameof(TongCongNoText));
+        OnPropertyChanged(nameof(SoDuTraTruocText));
+        OnPropertyChanged(nameof(NguonCongNoText));
     }
 
     public void NapLichSuTraTruoc(IReadOnlyList<LichSuTraTruocItem> items)
@@ -137,7 +150,9 @@ public sealed partial class NhaCungCapDetailViewModel : ObservableObject
     }
 
     public string SoDuTraTruocText =>
-        ThongKe is null ? ChuaCo : FormatTien(ThongKe.SoDuTraTruoc);
+        SnapshotTongHop is { TongSoGiaoDich: > 0 }
+            ? FormatTien(SnapshotTongHop.SoDuTraTruoc)
+            : ThongKe is null ? ChuaCo : FormatTien(ThongKe.SoDuTraTruoc);
 
     // ============================================================
     // TRẠNG THÁI TAB
@@ -239,9 +254,13 @@ public sealed partial class NhaCungCapDetailViewModel : ObservableObject
     // CÔNG NỢ
     // ============================================================
 
-    public bool HasCongNoData => ThongKe?.CoDuLieu == true;
+    public bool HasCongNoData =>
+        SnapshotTongHop is { TongSoGiaoDich: > 0 } || ThongKe?.CoDuLieu == true;
 
-    public bool CanhBaoCongNo => (ThongKe?.TongCongNoHienTai ?? 0) > 0;
+    public bool CanhBaoCongNo =>
+        SnapshotTongHop is { TongSoGiaoDich: > 0 }
+            ? SnapshotTongHop.CongNoHienTai > 0m
+            : (ThongKe?.TongCongNoHienTai ?? 0) > 0;
 
     public bool HasLichSuCongNo => LichSuCongNos.Count > 0;
 
@@ -253,16 +272,24 @@ public sealed partial class NhaCungCapDetailViewModel : ObservableObject
         ThongKe is null ? ChuaCo : $"{ThongKe.SoPhieuNhap:N0} phiếu";
 
     public string TongTienNhapText =>
-        ThongKe is null ? ChuaCo : FormatTien(ThongKe.TongTienNhap);
+        SnapshotTongHop is { TongSoGiaoDich: > 0 }
+            ? FormatTien(SnapshotTongHop.TongTienDaMua)
+            : ThongKe is null ? ChuaCo : FormatTien(ThongKe.TongTienNhap);
 
     public string TongMuaText =>
-        ThongKe is null ? ChuaCo : FormatTien(ThongKe.TongMua);
+        SnapshotTongHop is { TongSoGiaoDich: > 0 }
+            ? FormatTien(SnapshotTongHop.TongTienDaMua)
+            : ThongKe is null ? ChuaCo : FormatTien(ThongKe.TongMua);
 
     public string TongDaThanhToanText =>
-        ThongKe is null ? ChuaCo : FormatTien(ThongKe.TongDaThanhToanHienThi);
+        SnapshotTongHop is { TongSoGiaoDich: > 0 }
+            ? FormatTien(SnapshotTongHop.TongTienDaThanhToan)
+            : ThongKe is null ? ChuaCo : FormatTien(ThongKe.TongDaThanhToanHienThi);
 
     public string TongCongNoText =>
-        ThongKe is null ? ChuaCo : FormatTien(ThongKe.TongCongNoHienTai);
+        SnapshotTongHop is { TongSoGiaoDich: > 0 }
+            ? FormatTien(SnapshotTongHop.CongNoHienTai)
+            : ThongKe is null ? ChuaCo : FormatTien(ThongKe.TongCongNoHienTai);
 
     public string SoLanGhiCongNoText =>
         ThongKe is null ? ChuaCo : $"{ThongKe.SoLanGhiCongNo:N0} lần ghi công nợ";

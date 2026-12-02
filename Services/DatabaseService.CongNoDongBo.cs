@@ -157,7 +157,7 @@ public sealed partial class DatabaseService
             decimal newCongNoTruoc = runningDebt;
             decimal tienTraNo = Math.Min(slip.SoTien, runningDebt);
             decimal tienDu = Math.Max(0m, slip.SoTien - runningDebt);
-            decimal newCongNoSau = newCongNoTruoc - slip.SoTien;
+            decimal newCongNoSau = Math.Max(0m, newCongNoTruoc - slip.SoTien);
 
             runningDebt -= tienTraNo;
             runningPrepaidTuPhieuThu += tienDu;

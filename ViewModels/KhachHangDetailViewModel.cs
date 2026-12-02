@@ -107,11 +107,14 @@ public sealed partial class KhachHangDetailViewModel : ObservableObject
         }
     }
 
+    public TongHopSnapshotCongNo? SnapshotTongHop { get; private set; }
+
     public void NapSnapshotCongNo(
         IReadOnlyList<SnapshotCongNo> items,
         int totalCount,
         int page,
-        int pageSize)
+        int pageSize,
+        TongHopSnapshotCongNo? tongHop = null)
     {
         SnapshotCongNos.Clear();
         foreach (var item in items)
@@ -120,6 +123,8 @@ public sealed partial class KhachHangDetailViewModel : ObservableObject
         SnapshotPage = page;
         SnapshotPageSize = pageSize;
         SnapshotTotalCount = totalCount;
+        if (tongHop is not null)
+            SnapshotTongHop = tongHop;
 
         OnPropertyChanged(nameof(HasSnapshotCongNo));
         OnPropertyChanged(nameof(SnapshotPage));
@@ -129,6 +134,13 @@ public sealed partial class KhachHangDetailViewModel : ObservableObject
         OnPropertyChanged(nameof(CanSnapshotTrangSau));
         OnPropertyChanged(nameof(SnapshotPageText));
         OnPropertyChanged(nameof(SnapshotRangeText));
+        OnPropertyChanged(nameof(HasCongNoData));
+        OnPropertyChanged(nameof(TongTienDaMuaText));
+        OnPropertyChanged(nameof(TongDaThanhToanText));
+        OnPropertyChanged(nameof(TongCongNoText));
+        OnPropertyChanged(nameof(SoDuTraTruocText));
+        OnPropertyChanged(nameof(NguonCongNoText));
+        OnPropertyChanged(nameof(CongNoDuong));
     }
 
     public void NapLichSuTraTruoc(IReadOnlyList<LichSuTraTruocItem> items)
@@ -140,7 +152,9 @@ public sealed partial class KhachHangDetailViewModel : ObservableObject
     }
 
     public string SoDuTraTruocText =>
-        ThongKe is null ? ChuaCo : FormatTien(ThongKe.SoDuTraTruoc);
+        SnapshotTongHop is { TongSoGiaoDich: > 0 }
+            ? FormatTien(SnapshotTongHop.SoDuTraTruoc)
+            : ThongKe is null ? ChuaCo : FormatTien(ThongKe.SoDuTraTruoc);
 
     // ============================================================
     // TRẠNG THÁI TAB
@@ -261,28 +275,34 @@ public sealed partial class KhachHangDetailViewModel : ObservableObject
     // CÔNG NỢ
     // ============================================================
 
-    public bool HasCongNoData => ThongKe?.CoDuLieu == true;
+    public bool HasCongNoData =>
+        SnapshotTongHop is { TongSoGiaoDich: > 0 } || ThongKe?.CoDuLieu == true;
 
     public string CongNoRongText => ChuaCoDuLieuCongNo;
 
     public string TongTienDaMuaText =>
-        ThongKe is null ? ChuaCo : FormatTien(ThongKe.TongTienDaMua);
+        SnapshotTongHop is { TongSoGiaoDich: > 0 }
+            ? FormatTien(SnapshotTongHop.TongTienDaMua)
+            : ThongKe is null ? ChuaCo : FormatTien(ThongKe.TongTienDaMua);
 
     /// <summary>
-    /// Số tiền đã thanh toán lấy từ cột <c>khach_da_thanh_toan</c> của hóa đơn.
-    /// Khách hàng chỉ có số tiền tổng hợp từ file KiotViet thì không có cột này,
-    /// nên báo "Chưa có" thay vì hiện 0 đ (số 0 sẽ mâu thuẫn với tổng đã mua).
+    /// Tổng tiền đã thanh toán thực tế đồng bộ từ bộ tính snapshot công nợ
+    /// (KHÔNG cộng trùng khoản phân bổ số dư trả trước lần thứ hai).
     /// </summary>
     public string TongDaThanhToanText =>
-        ThongKe is null || ThongKe.SoHoaDon == 0
-            ? ChuaCo
-            : FormatTien(ThongKe.TongDaThanhToan);
+        SnapshotTongHop is { TongSoGiaoDich: > 0 }
+            ? FormatTien(SnapshotTongHop.TongTienDaThanhToan)
+            : ThongKe is null || ThongKe.SoHoaDon == 0
+                ? ChuaCo
+                : FormatTien(ThongKe.TongDaThanhToan);
 
     public string TongBanTruTraHangText =>
         ThongKe is null ? ChuaCo : FormatTien(ThongKe.TongBanTruTraHang);
 
     public string TongCongNoText =>
-        ThongKe is null ? ChuaCo : FormatTien(ThongKe.TongConNoHienTai);
+        SnapshotTongHop is { TongSoGiaoDich: > 0 }
+            ? FormatTien(SnapshotTongHop.CongNoHienTai)
+            : ThongKe is null ? ChuaCo : FormatTien(ThongKe.TongConNoHienTai);
 
     public string SoHoaDonText =>
         ThongKe is null ? ChuaCo : $"{ThongKe.SoHoaDon:N0} hóa đơn";
@@ -298,6 +318,9 @@ public sealed partial class KhachHangDetailViewModel : ObservableObject
     {
         get
         {
+            if (SnapshotTongHop is { TongSoGiaoDich: > 0 })
+                return "Đồng bộ theo lịch sử snapshot công nợ theo dòng thời gian";
+
             if (ThongKe is null)
                 return ChuaCoDuLieuCongNo;
 
@@ -315,7 +338,10 @@ public sealed partial class KhachHangDetailViewModel : ObservableObject
         }
     }
 
-    public bool CongNoDuong => (ThongKe?.TongConNoHienTai ?? 0) > 0;
+    public bool CongNoDuong =>
+        SnapshotTongHop is { TongSoGiaoDich: > 0 }
+            ? SnapshotTongHop.CongNoHienTai > 0m
+            : (ThongKe?.TongConNoHienTai ?? 0) > 0;
 
     private static string HienThi(string? value)
         => string.IsNullOrWhiteSpace(value) ? ChuaCo : value.Trim();

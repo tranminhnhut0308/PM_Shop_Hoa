@@ -1133,8 +1133,9 @@ public partial class MainWindowViewModel : ObservableObject
             var itemsTask = _db.GetDebtSnapshotsAsync(
                 true, khachHangId.Value, null, null, null, page, detail.SnapshotPageSize);
             var countTask = _db.CountDebtSnapshotsAsync(true, khachHangId.Value, null, null, null);
-            await Task.WhenAll(itemsTask, countTask);
-            detail.NapSnapshotCongNo(await itemsTask, await countTask, page, detail.SnapshotPageSize);
+            var summaryTask = _db.GetDebtSnapshotSummaryAsync(true, khachHangId.Value);
+            await Task.WhenAll(itemsTask, countTask, summaryTask);
+            detail.NapSnapshotCongNo(await itemsTask, await countTask, page, detail.SnapshotPageSize, await summaryTask);
         }
         catch (Exception ex)
         {

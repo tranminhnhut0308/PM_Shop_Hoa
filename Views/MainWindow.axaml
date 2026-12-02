@@ -3631,11 +3631,11 @@
                                       <DataGrid.Columns>
                                         <DataGridTextColumn Header="Mã hóa đơn / phiếu thu" Binding="{Binding MaChungTu}" Width="170" />
                                         <DataGridTextColumn Header="Thời gian" Binding="{Binding ThoiGianHienThi}" Width="140" />
-                                        <DataGridTextColumn Header="Loại giao dịch" Binding="{Binding LoaiGiaoDichHienThi}" Width="110" />
+                                        <DataGridTextColumn Header="Loại" Binding="{Binding LoaiGiaoDichHienThi}" Width="100" />
                                         <DataGridTextColumn Header="Tổng tiền hóa đơn" Binding="{Binding TongTienHoaDonText}" Width="140" />
                                         <DataGridTextColumn Header="Số tiền thanh toán" Binding="{Binding SoTienThanhToanText}" Width="140" />
-                                        <DataGridTextColumn Header="Nguồn tiền TT" Binding="{Binding NguonTienHienThi}" Width="130" />
-                                        <DataGridTextColumn Header="Còn nợ tại thời điểm" Binding="{Binding CongNoSauText}" Width="150" />
+                                        <DataGridTextColumn Header="Nguồn tiền TT" Binding="{Binding NguonTienHienThi}" Width="135" />
+                                        <DataGridTextColumn Header="Số tiền còn nợ tại thời điểm tạo hóa đơn/thu nợ" Binding="{Binding CongNoSauText}" Width="210" />
                                         <DataGridTextColumn Header="Số dư trả trước" Binding="{Binding SoDuTraTruocSauText}" Width="130" />
                                         <DataGridTemplateColumn Header="Thao tác" Width="110">
                                           <DataGridTemplateColumn.CellTemplate>
@@ -5154,11 +5154,11 @@
                                     <DataGrid.Columns>
                                       <DataGridTextColumn Header="Mã hóa đơn / phiếu thanh toán" Binding="{Binding MaChungTu}" Width="180" />
                                       <DataGridTextColumn Header="Thời gian" Binding="{Binding ThoiGianHienThi}" Width="140" />
-                                      <DataGridTextColumn Header="Loại giao dịch" Binding="{Binding LoaiGiaoDichHienThi}" Width="110" />
+                                      <DataGridTextColumn Header="Loại" Binding="{Binding LoaiGiaoDichHienThi}" Width="105" />
                                       <DataGridTextColumn Header="Tổng tiền hóa đơn" Binding="{Binding TongTienHoaDonText}" Width="140" />
                                       <DataGridTextColumn Header="Số tiền thanh toán" Binding="{Binding SoTienThanhToanText}" Width="140" />
-                                      <DataGridTextColumn Header="Nguồn tiền TT" Binding="{Binding NguonTienHienThi}" Width="130" />
-                                      <DataGridTextColumn Header="Còn nợ tại thời điểm" Binding="{Binding CongNoSauText}" Width="150" />
+                                      <DataGridTextColumn Header="Nguồn tiền TT" Binding="{Binding NguonTienHienThi}" Width="135" />
+                                      <DataGridTextColumn Header="Số tiền còn nợ tại thời điểm tạo phiếu/thanh toán" Binding="{Binding CongNoSauText}" Width="210" />
                                       <DataGridTextColumn Header="Số dư trả trước" Binding="{Binding SoDuTraTruocSauText}" Width="130" />
                                       <DataGridTemplateColumn Header="Thao tác" Width="110">
                                         <DataGridTemplateColumn.CellTemplate>
