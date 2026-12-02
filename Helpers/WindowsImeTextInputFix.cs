@@ -175,6 +175,25 @@ public class WindowsImeTextInputFix
             SetEnabled(topLevel, true);
         else
             EnsureAttached(topLevel);
+
+        // Các ô nhập số tắt IME (IsInputMethodEnabled = false): dọn sạch mọi phiên
+        // composition cũ (nếu có) để bộ gõ tiếng Việt không giữ chữ số trong preedit.
+        if (!InputMethod.GetIsInputMethodEnabled(textBox))
+        {
+            if (s_states.TryGetValue(topLevel, out var state))
+            {
+                state.InComposition = false;
+                state.CommittedInCurrentComposition = false;
+                state.CanceledInCurrentComposition = true;
+                state.LastNonEmptyCompStr = null;
+                state.PendingDuplicateResultChars.Clear();
+                state.LastResultEndedWithSpace = false;
+            }
+
+            ClearPreedit(textBox, topLevel);
+            ClearCompositionState(topLevel);
+            CancelNativeComposition(topLevel);
+        }
     }
 
     internal static void EnsureAttached(TopLevel topLevel)
@@ -284,6 +303,16 @@ public class WindowsImeTextInputFix
 
     private static void HandleImeStartComposition(TopLevel topLevel, HookState state)
     {
+        if (topLevel.FocusManager?.GetFocusedElement() is TextBox focusedTb
+            && !InputMethod.GetIsInputMethodEnabled(focusedTb))
+        {
+            state.InComposition = false;
+            ClearPreedit(focusedTb, topLevel);
+            ClearCompositionState(topLevel);
+            CancelNativeComposition(topLevel);
+            return;
+        }
+
         state.InComposition = true;
         state.CommittedInCurrentComposition = false;
         state.CanceledInCurrentComposition = false;
@@ -303,6 +332,29 @@ public class WindowsImeTextInputFix
         IntPtr lParam,
         ref bool handled)
     {
+        var focusedTb = topLevel.FocusManager?.GetFocusedElement() as TextBox;
+        if (focusedTb is not null && !InputMethod.GetIsInputMethodEnabled(focusedTb))
+        {
+            int rawFlags = unchecked((int)lParam.ToInt64());
+            string? directResult = (rawFlags & GcsResultStr) != 0
+                ? ReadImmCompositionString(hWnd, (uint)GcsResultStr)
+                : null;
+            if (!string.IsNullOrEmpty(directResult) && focusedTb.IsEnabled && !focusedTb.IsReadOnly)
+            {
+                RecordPendingDuplicates(state, directResult);
+                InsertTextAtCaret(focusedTb, directResult);
+                SetIgnoreWmChar(topLevel, true);
+            }
+
+            state.InComposition = false;
+            state.LastNonEmptyCompStr = null;
+            ClearPreedit(focusedTb, topLevel);
+            ClearCompositionState(topLevel);
+            CancelNativeComposition(topLevel);
+            handled = true;
+            return;
+        }
+
         SetIgnoreComposition(topLevel, false);
         SetIsComposing(topLevel, true);
 
@@ -334,8 +386,6 @@ public class WindowsImeTextInputFix
             state.CommittedInCurrentComposition = false;
             state.CanceledInCurrentComposition = false;
         }
-
-        var focusedTb = topLevel.FocusManager?.GetFocusedElement() as TextBox;
 
         if (TestCompositionStringReader is not null)
         {
@@ -672,7 +722,7 @@ public class WindowsImeTextInputFix
         if (insertText.Length == 0 && start == end)
             return;
 
-        textBox.Text = current.Remove(start, end - start).Insert(start, insertText);
+        textBox.SetCurrentValue(TextBox.TextProperty, current.Remove(start, end - start).Insert(start, insertText));
         var caret = start + insertText.Length;
         textBox.CaretIndex = caret;
         textBox.SelectionStart = caret;

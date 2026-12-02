@@ -27,7 +27,6 @@ public partial class MainWindow : Window
     private bool _dangThemSanPhamNhapHang;
     private bool _suppressQuantityTextChanged;
     private TextBox? _suppressQuantityBox;
-    private TextBox? _pendingSelectAllQuantityBox;
 
     public MainWindow()
     {
@@ -41,48 +40,28 @@ public partial class MainWindow : Window
         DataContext = viewModel;
 
         viewModel.SaleCartItemAddedOrUpdated += FocusCartItemQuantity;
+        viewModel.FocusGiaNhapRequested += FocusImportItemPrice;
 
         AddHandler(KeyDownEvent, OnGlobalKeyDown, RoutingStrategies.Tunnel);
 
+        // Dùng chung cơ chế NumericTextEdit cho mọi ô số lượng (bán hàng & nhập hàng):
+        // tự gắn trước lần click/focus đầu tiên để SelectAll và bàn phím số hoạt động đồng nhất.
         AddHandler(InputElement.PointerPressedEvent, (sender, e) =>
         {
-            if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed
-                && TimQuantityTextBox(e.Source as StyledElement) is { } tb)
-            {
-                if (!tb.IsFocused)
-                {
-                    _pendingSelectAllQuantityBox = tb;
-                }
-            }
+            if (TimQuantityTextBox(e.Source as StyledElement) is { } tb)
+                EnsureQuantityBoxBehavior(tb);
         }, RoutingStrategies.Tunnel, handledEventsToo: true);
-
-        AddHandler(InputElement.PointerReleasedEvent, (sender, e) =>
-        {
-            if (e.InitialPressMouseButton == MouseButton.Left
-                && _pendingSelectAllQuantityBox is { } pendingTb)
-            {
-                _pendingSelectAllQuantityBox = null;
-                if (pendingTb.IsFocused && !string.IsNullOrEmpty(pendingTb.Text))
-                {
-                    pendingTb.SelectAll();
-                }
-            }
-        }, RoutingStrategies.Bubble, handledEventsToo: true);
 
         AddHandler(InputElement.GotFocusEvent, (sender, e) =>
         {
             if (e.Source is TextBox tb && (tb.Classes.Contains("cartQuantityBox") || tb.Classes.Contains("importQuantityBox")))
             {
-                if (!string.IsNullOrEmpty(tb.Text))
-                    tb.SelectAll();
-
-                Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-                {
-                    if (tb.IsFocused && !string.IsNullOrEmpty(tb.Text))
-                        tb.SelectAll();
-                }, Avalonia.Threading.DispatcherPriority.Input);
+                var wasAttached = NumericTextEdit.IsSelectAllAttached(tb);
+                EnsureQuantityBoxBehavior(tb);
+                if (!wasAttached)
+                    NumericTextEdit.TriggerSelectAllOnFocus(tb);
             }
-        }, RoutingStrategies.Bubble);
+        }, RoutingStrategies.Bubble, handledEventsToo: true);
 
         viewModel.PropertyChanged += (sender, e) =>
         {
@@ -190,6 +169,12 @@ public partial class MainWindow : Window
         return null;
     }
 
+    private static void EnsureQuantityBoxBehavior(TextBox tb)
+    {
+        NumericTextEdit.ConfigureNumericKeyboard(tb, allowDecimal: true, dotIsDecimal: true);
+        NumericTextEdit.AttachSelectAllOnFocus(tb);
+    }
+
     public void CommitActiveSaleInputs()
     {
         if (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is TextBox tb)
@@ -202,6 +187,10 @@ public partial class MainWindow : Window
             else if (tb.Classes.Contains("importQuantityBox"))
             {
                 CommitImportQuantityTextBox(tb);
+            }
+            else if (FindMoneyTextBoxAncestor(tb) is { } moneyBox)
+            {
+                moneyBox.CommitInput();
             }
         }
     }
@@ -1752,38 +1741,38 @@ public partial class MainWindow : Window
             return;
 
         GridPhieuNhapItems.SelectedItem = importItem;
-        GridPhieuNhapItems.ScrollIntoView(importItem, null);
+        var qtyColumn = GridPhieuNhapItems.Columns.FirstOrDefault(
+            c => string.Equals(c.Header?.ToString(), "SỐ LƯỢNG", StringComparison.OrdinalIgnoreCase));
+        GridPhieuNhapItems.ScrollIntoView(importItem, qtyColumn);
 
-        void TryFocus()
+        bool TryFocusNow()
         {
             var targetBox = GridPhieuNhapItems.GetVisualDescendants()
                 .OfType<TextBox>()
                 .FirstOrDefault(t => ReferenceEquals(t.DataContext, importItem) && t.Classes.Contains("importQuantityBox"));
 
-            if (targetBox is not null)
-            {
-                targetBox.BringIntoView();
-                targetBox.Focus();
+            if (targetBox is null)
+                return false;
+
+            EnsureQuantityBoxBehavior(targetBox);
+            targetBox.BringIntoView();
+            targetBox.Focus();
+            if (!string.IsNullOrEmpty(targetBox.Text))
                 targetBox.SelectAll();
+            return true;
+        }
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (TryFocusNow())
                 return;
-            }
 
             Dispatcher.UIThread.Post(() =>
             {
-                var retryBox = GridPhieuNhapItems.GetVisualDescendants()
-                    .OfType<TextBox>()
-                    .FirstOrDefault(t => ReferenceEquals(t.DataContext, importItem) && t.Classes.Contains("importQuantityBox"));
-
-                if (retryBox is not null)
-                {
-                    retryBox.BringIntoView();
-                    retryBox.Focus();
-                    retryBox.SelectAll();
-                }
+                if (!TryFocusNow())
+                    Dispatcher.UIThread.Post(() => TryFocusNow(), DispatcherPriority.Background);
             }, DispatcherPriority.Loaded);
-        }
-
-        Dispatcher.UIThread.Post(TryFocus, DispatcherPriority.Input);
+        }, DispatcherPriority.Input);
     }
 
     private void FocusImportItemPrice(ChiTietPhieuNhapHang importItem)
@@ -1792,36 +1781,35 @@ public partial class MainWindow : Window
             return;
 
         GridPhieuNhapItems.SelectedItem = importItem;
-        GridPhieuNhapItems.ScrollIntoView(importItem, null);
+        var priceColumn = GridPhieuNhapItems.Columns.FirstOrDefault(
+            c => string.Equals(c.Header?.ToString(), "GIÁ NHẬP", StringComparison.OrdinalIgnoreCase));
+        GridPhieuNhapItems.ScrollIntoView(importItem, priceColumn);
 
-        void TryFocus()
+        bool TryFocusNow()
         {
             var targetBox = GridPhieuNhapItems.GetVisualDescendants()
                 .OfType<MoneyTextBox>()
                 .FirstOrDefault(t => ReferenceEquals(t.DataContext, importItem));
 
-            if (targetBox is not null)
-            {
-                targetBox.BringIntoView();
-                targetBox.FocusInput();
+            if (targetBox is null)
+                return false;
+
+            targetBox.BringIntoView();
+            targetBox.FocusInput();
+            return true;
+        }
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (TryFocusNow())
                 return;
-            }
 
             Dispatcher.UIThread.Post(() =>
             {
-                var retryBox = GridPhieuNhapItems.GetVisualDescendants()
-                    .OfType<MoneyTextBox>()
-                    .FirstOrDefault(t => ReferenceEquals(t.DataContext, importItem));
-
-                if (retryBox is not null)
-                {
-                    retryBox.BringIntoView();
-                    retryBox.FocusInput();
-                }
+                if (!TryFocusNow())
+                    Dispatcher.UIThread.Post(() => TryFocusNow(), DispatcherPriority.Background);
             }, DispatcherPriority.Loaded);
-        }
-
-        Dispatcher.UIThread.Post(TryFocus, DispatcherPriority.Input);
+        }, DispatcherPriority.Input);
     }
 
     private void OnSaleSearchResultSelectionChanged(object? sender, SelectionChangedEventArgs e)
@@ -2219,11 +2207,19 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnImportQuantityLoaded(object? sender, RoutedEventArgs e)
+    {
+        if (sender is TextBox tb)
+            EnsureQuantityBoxBehavior(tb);
+    }
+
     private void OnImportQuantityTextChanged(object? sender, TextChangedEventArgs e)
     {
         if (sender is not TextBox tb)
             return;
 
+        EnsureQuantityBoxBehavior(tb);
+        NumericTextEdit.MarkUserInteracted(tb);
         ApplyLiveImportQuantityText(tb, WindowsImeTextInputFix.GetEffectiveText(tb));
     }
 
@@ -2238,6 +2234,8 @@ public partial class MainWindow : Window
         if (!viewModel.PhieuNhapItems.Contains(item))
             return;
 
+        EnsureQuantityBoxBehavior(tb);
+
         var currentText = tb.Text ?? string.Empty;
         var rawText = (effectiveText ?? string.Empty).Trim();
 
@@ -2251,9 +2249,12 @@ public partial class MainWindow : Window
         if (!SoLuongFormat.TryParse(rawText, out var soLuong) || soLuong <= 0)
             return;
 
-        var caret = tb.CaretIndex;
-        var selStart = tb.SelectionStart;
-        var selEnd = tb.SelectionEnd;
+        // Không bao giờ ghi đè chuỗi hiển thị về rỗng khi effectiveText đến từ bộ gõ/preedit.
+        var displayText = !string.IsNullOrEmpty(currentText) ? currentText : rawText;
+        var caretOverride = NumericTextEdit.ConsumePendingCaretOverride(tb);
+        var caret = caretOverride ?? (!string.IsNullOrEmpty(currentText) ? tb.CaretIndex : displayText.Length);
+        var selStart = caretOverride ?? (!string.IsNullOrEmpty(currentText) ? tb.SelectionStart : displayText.Length);
+        var selEnd = caretOverride ?? (!string.IsNullOrEmpty(currentText) ? tb.SelectionEnd : displayText.Length);
 
         var suppressBoxCuNhap = _suppressQuantityBox;
         _suppressQuantityTextChanged = true;
@@ -2263,12 +2264,12 @@ public partial class MainWindow : Window
             item.SoLuong = soLuong;
             viewModel.RecalculatePhieuNhapTongTienHang();
 
-            if (tb.Text != currentText)
+            if (tb.Text != displayText)
             {
-                tb.SetCurrentValue(TextBox.TextProperty, currentText);
-                tb.CaretIndex = Math.Clamp(caret, 0, currentText.Length);
-                tb.SelectionStart = Math.Clamp(selStart, 0, currentText.Length);
-                tb.SelectionEnd = Math.Clamp(selEnd, 0, currentText.Length);
+                tb.SetCurrentValue(TextBox.TextProperty, displayText);
+                tb.CaretIndex = Math.Clamp(caret, 0, displayText.Length);
+                tb.SelectionStart = Math.Clamp(selStart, 0, displayText.Length);
+                tb.SelectionEnd = Math.Clamp(selEnd, 0, displayText.Length);
             }
         }
         finally
@@ -2305,7 +2306,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (e.Key == Key.Tab && sender is TextBox tabTb)
+        if (e.Key == Key.Tab && !e.KeyModifiers.HasFlag(KeyModifiers.Shift) && sender is TextBox tabTb)
         {
             // Issue #138: Tab sau khi nhập số lượng phải chuyển thẳng sang ô giá
             // (không cần dùng chuột), đồng thời giữ lại số lượng vừa gõ.
