@@ -53,6 +53,15 @@
     <Style Selector="Button.preset:pointerover">
       <Setter Property="Background" Value="#DCFCE7" />
     </Style>
+    <Style Selector="Button.preset.active">
+      <Setter Property="Background" Value="#087F6E" />
+      <Setter Property="Foreground" Value="White" />
+      <Setter Property="BorderBrush" Value="#087F6E" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.preset.active:pointerover">
+      <Setter Property="Background" Value="#056B5D" />
+    </Style>
     <Style Selector="RadioButton">
       <Setter Property="FontSize" Value="12.5" />
       <Setter Property="Foreground" Value="#1F2937" />
@@ -89,19 +98,21 @@
               <TextBlock Text="1. KHOẢNG THỜI GIAN" FontSize="12" FontWeight="Bold"
                          Foreground="#087F6E" />
               <WrapPanel Orientation="Horizontal">
-                <Button Classes="preset" Content="Hôm nay" Command="{Binding ChonHomNayCommand}" Margin="0,0,6,6" />
-                <Button Classes="preset" Content="Tuần này" Command="{Binding ChonTuanNayCommand}" Margin="0,0,6,6" />
-                <Button Classes="preset" Content="7 ngày qua" Command="{Binding Chon7NgayQuaCommand}" Margin="0,0,6,6" />
-                <Button Classes="preset" Content="30 ngày qua" Command="{Binding Chon30NgayQuaCommand}" Margin="0,0,6,6" />
-                <Button Classes="preset" Content="Tháng này" Command="{Binding ChonThangNayCommand}" Margin="0,0,6,6" />
-                <Button Classes="preset" Content="Tháng trước" Command="{Binding ChonThangTruocCommand}" Margin="0,0,6,6" />
-                <Button Classes="preset" Content="Tháng này (âm lịch)" Command="{Binding ChonThangNayAmLichCommand}" Margin="0,0,6,6" />
-                <Button Classes="preset" Content="Tháng trước (âm lịch)" Command="{Binding ChonThangTruocAmLichCommand}" Margin="0,0,6,6" />
-                <Button Classes="preset" Content="Quý này" Command="{Binding ChonQuyNayCommand}" Margin="0,0,6,6" />
-                <Button Classes="preset" Content="Năm nay" Command="{Binding ChonNamNayCommand}" Margin="0,0,6,6" />
-                <Button Classes="preset" Content="Năm nay (âm lịch)" Command="{Binding ChonNamNayAmLichCommand}" Margin="0,0,6,6" />
-                <Button Classes="preset" Content="Toàn thời gian" Command="{Binding ChonToanThoiGianCommand}" Margin="0,0,6,6" />
-                <Button Classes="preset" Content="Lựa chọn khác" Command="{Binding ChonTuChonCommand}" Margin="0,0,6,6" />
+                <Button Classes="preset" Classes.active="{Binding IsPresetHomNay}" Content="Hôm nay" Command="{Binding ChonHomNayCommand}" Margin="0,0,6,6" />
+                <Button Classes="preset" Classes.active="{Binding IsPresetTuanNay}" Content="Tuần này" Command="{Binding ChonTuanNayCommand}" Margin="0,0,6,6" />
+                <Button Classes="preset" Classes.active="{Binding IsPreset7NgayQua}" Content="7 ngày qua" Command="{Binding Chon7NgayQuaCommand}" Margin="0,0,6,6" />
+                <Button Classes="preset" Classes.active="{Binding IsPreset30NgayQua}" Content="30 ngày qua" Command="{Binding Chon30NgayQuaCommand}" Margin="0,0,6,6" />
+                <Button Classes="preset" Classes.active="{Binding IsPresetThangNay}" Content="Tháng này" Command="{Binding ChonThangNayCommand}" Margin="0,0,6,6" />
+                <Button Classes="preset" Classes.active="{Binding IsPresetThangTruoc}" Content="Tháng trước" Command="{Binding ChonThangTruocCommand}" Margin="0,0,6,6" />
+                <Button Classes="preset" Classes.active="{Binding IsPresetThangNayAmLich}" Content="Tháng này (âm lịch)" Command="{Binding ChonThangNayAmLichCommand}" Margin="0,0,6,6" />
+                <Button Classes="preset" Classes.active="{Binding IsPresetThangTruocAmLich}" Content="Tháng trước (âm lịch)" Command="{Binding ChonThangTruocAmLichCommand}" Margin="0,0,6,6" />
+                <Button Classes="preset" Classes.active="{Binding IsPresetQuyNay}" Content="Quý này" Command="{Binding ChonQuyNayCommand}" Margin="0,0,6,6" />
+                <Button Classes="preset" Classes.active="{Binding IsPresetQuyTruoc}" Content="Quý trước" Command="{Binding ChonQuyTruocCommand}" Margin="0,0,6,6" />
+                <Button Classes="preset" Classes.active="{Binding IsPresetNamNay}" Content="Năm nay" Command="{Binding ChonNamNayCommand}" Margin="0,0,6,6" />
+                <Button Classes="preset" Classes.active="{Binding IsPresetNamTruoc}" Content="Năm trước" Command="{Binding ChonNamTruocCommand}" Margin="0,0,6,6" />
+                <Button Classes="preset" Classes.active="{Binding IsPresetNamNayAmLich}" Content="Năm nay (âm lịch)" Command="{Binding ChonNamNayAmLichCommand}" Margin="0,0,6,6" />
+                <Button Classes="preset" Classes.active="{Binding IsPresetToanThoiGian}" Content="Toàn thời gian" Command="{Binding ChonToanThoiGianCommand}" Margin="0,0,6,6" />
+                <Button Classes="preset" Classes.active="{Binding IsPresetTuChon}" Content="Lựa chọn khác" Command="{Binding ChonTuChonCommand}" Margin="0,0,6,6" />
               </WrapPanel>
               <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="10">
                 <StackPanel Grid.Column="0" Spacing="4">
@@ -141,7 +152,7 @@
                 <CheckBox IsChecked="{Binding HienThiDonGia}" Content="Đơn giá" Margin="0,0,12,4" />
                 <CheckBox IsChecked="{Binding HienThiGiamGia}" Content="Giảm giá" Margin="0,0,12,4" />
                 <CheckBox IsChecked="{Binding HienThiVat}" Content="VAT" Margin="0,0,12,4" />
-                <CheckBox IsChecked="{Binding HienThiGiaBanTra}" Content="Giá bán/trả" Margin="0,0,12,4" />
+                <CheckBox IsChecked="{Binding HienThiGiaBanTra}" Content="{Binding NhanGiaBanNhap}" Margin="0,0,12,4" />
                 <CheckBox IsChecked="{Binding HienThiThanhTien}" Content="Thành tiền" Margin="0,0,12,4" />
               </WrapPanel>
             </StackPanel>

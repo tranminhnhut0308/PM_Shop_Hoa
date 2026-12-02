@@ -43,7 +43,8 @@ public static class ExcelHelper
         DateTime? thoiDiemXuat = null,
         string? tenCuaHang = null,
         string? nguoiXuat = null,
-        int tongSoCot = 8)
+        int tongSoCot = 8,
+        string? thongTinDoiTuong = null)
     {
         var dong = 1;
 
@@ -72,6 +73,17 @@ public static class ExcelHelper
             oTime.Style.Font.Italic = true;
             oTime.Style.Font.FontSize = 11;
             oTime.Style.Font.FontColor = XLColor.FromHtml("#4A5B56");
+            dong++;
+        }
+
+        // 3b. Thông tin đối tượng (khách hàng / nhà cung cấp) khi xuất báo cáo riêng
+        if (!string.IsNullOrWhiteSpace(thongTinDoiTuong))
+        {
+            var oDoiTuong = sheet.Cell(dong, 1);
+            oDoiTuong.Value = thongTinDoiTuong;
+            oDoiTuong.Style.Font.Bold = true;
+            oDoiTuong.Style.Font.FontSize = 10;
+            oDoiTuong.Style.Font.FontColor = XLColor.FromHtml("#1F2937");
             dong++;
         }
 

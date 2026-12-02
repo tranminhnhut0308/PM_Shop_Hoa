@@ -18,6 +18,8 @@ internal class Program
         Console.OutputEncoding = System.Text.Encoding.UTF8;
         if (args.Contains("--verify-issue-140", StringComparer.OrdinalIgnoreCase))
             return Issue140FullVerifier.Run();
+        if (args.Contains("--verify-issue-121", StringComparer.OrdinalIgnoreCase))
+            return Issue121Verifier.Run();
         if (args.Contains("--verify-money-input", StringComparer.OrdinalIgnoreCase))
             return MoneyInputVerifier.Run();
         if (args.Contains("--verify-ngay-nhap", StringComparer.OrdinalIgnoreCase))
@@ -303,6 +305,9 @@ internal class Program
 
         if (args.Contains("--verify-issue-146", StringComparer.OrdinalIgnoreCase))
             return Issue146Verifier.Run();
+
+        if (args.Contains("--verify-issue-146-db", StringComparer.OrdinalIgnoreCase))
+            return await Issue146Verifier.RunLiveDbReadOnlyAsync();
 
         if (args.Contains("--verify-issue-149", StringComparer.OrdinalIgnoreCase))
             return KiemTraIssue149_TimKiemVaDieuHuongKhachHang();

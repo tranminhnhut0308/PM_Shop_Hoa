@@ -17,13 +17,8 @@ public sealed class ThousandsSeparatorConverter : IValueConverter
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
-        var text = value?.ToString()?.Trim() ?? string.Empty;
-        if (string.IsNullOrWhiteSpace(text))
-            return 0m;
-
-        var normalized = text.Replace(".", string.Empty).Replace(",", string.Empty);
-        return decimal.TryParse(normalized, NumberStyles.Number, CultureInfo.InvariantCulture, out var number)
-            ? number
-            : 0m;
+        // Dùng chung bộ parse của MoneyInput để không phụ thuộc CultureInfo và
+        // không làm mất phần thập phân khi người dùng sửa ô hiển thị.
+        return ShopHoa.Helpers.MoneyInput.Parse(value?.ToString());
     }
 }

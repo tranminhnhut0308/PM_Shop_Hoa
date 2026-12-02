@@ -41,7 +41,7 @@ public partial class MainWindowViewModel
             StatusMessage = "Đang tải hóa đơn của khách hàng để xuất Excel...";
 
             var yeuCauDb = BaoCaoDoiTuongExportHelper.TaoYeuCauXuatExcel(yeuCau);
-            var (tongQuan, chiTiet, _) = await _db.GetHoaDonXuatExcelDataAsync(
+            var (tongQuan, chiTiet, tongHopSanPham) = await _db.GetHoaDonXuatExcelDataAsync(
                 yeuCauDb,
                 khachHangId: khachHang.Id,
                 trangThaiThanhToan: null,
@@ -65,21 +65,16 @@ public partial class MainWindowViewModel
             }
 
             var doiTuong = TaoThongTinKhachHang(khachHang);
-            var tenLoai = yeuCau.LoaiBaoCao switch
-            {
-                LoaiBaoCaoXuat.TongQuan => "TongQuan",
-                LoaiBaoCaoXuat.ChiTiet => "ChiTiet",
-                _ => "DayDu"
-            };
 
             await ReportExportService.ExportReportAsync(
                 cuaSo,
                 $"Hóa đơn - {khachHang.TenKhachHang}",
-                BaoCaoDoiTuongExportHelper.TaoTenFile(
-                    $"HoaDon_{tenLoai}", khachHang.TenKhachHang, yeuCau.TuNgay, yeuCau.DenNgay),
+                BaoCaoDoiTuongExportHelper.TaoTenFileBaoCao(
+                    true, khachHang.TenKhachHang, yeuCau.TuNgay, yeuCau.DenNgay),
                 () => BaoCaoDoiTuongExcel.TaoHoaDonExcel(
                     tongQuan, chiTiet, yeuCau, doiTuong,
-                    LayTenCuaHang(), LayNguoiXuat(), Session.CurrentUser?.TenChiNhanh),
+                    LayTenCuaHang(), LayNguoiXuat(), LayTenChiNhanh(),
+                    tongHopSanPham),
                 recordCount: soBanGhi,
                 statusCallback: msg => StatusMessage = msg,
                 reportPeriod: yeuCau.MoTaKhoangThoiGian);
@@ -184,7 +179,7 @@ public partial class MainWindowViewModel
             StatusMessage = "Đang tải phiếu nhập của nhà cung cấp để xuất Excel...";
 
             var yeuCauDb = BaoCaoDoiTuongExportHelper.TaoYeuCauXuatExcel(yeuCau);
-            var (tongQuan, chiTiet, _) = await _db.GetPhieuNhapXuatExcelDataAsync(
+            var (tongQuan, chiTiet, tongHopSanPham) = await _db.GetPhieuNhapXuatExcelDataAsync(
                 yeuCauDb,
                 nhaCungCapId: nhaCungCap.Id,
                 trangThaiThanhToan: null,
@@ -206,21 +201,16 @@ public partial class MainWindowViewModel
             }
 
             var doiTuong = TaoThongTinNhaCungCap(nhaCungCap);
-            var tenLoai = yeuCau.LoaiBaoCao switch
-            {
-                LoaiBaoCaoXuat.TongQuan => "TongQuan",
-                LoaiBaoCaoXuat.ChiTiet => "ChiTiet",
-                _ => "DayDu"
-            };
 
             await ReportExportService.ExportReportAsync(
                 cuaSo,
                 $"Phiếu nhập - {nhaCungCap.TenNhaCungCap}",
-                BaoCaoDoiTuongExportHelper.TaoTenFile(
-                    $"PhieuNhap_{tenLoai}", nhaCungCap.TenNhaCungCap, yeuCau.TuNgay, yeuCau.DenNgay),
+                BaoCaoDoiTuongExportHelper.TaoTenFileBaoCao(
+                    false, nhaCungCap.TenNhaCungCap, yeuCau.TuNgay, yeuCau.DenNgay),
                 () => BaoCaoDoiTuongExcel.TaoPhieuNhapExcel(
                     tongQuan, chiTiet, yeuCau, doiTuong,
-                    LayTenCuaHang(), LayNguoiXuat(), Session.CurrentUser?.TenChiNhanh),
+                    LayTenCuaHang(), LayNguoiXuat(), LayTenChiNhanh(),
+                    tongHopSanPham),
                 recordCount: soBanGhi,
                 statusCallback: msg => StatusMessage = msg,
                 reportPeriod: yeuCau.MoTaKhoangThoiGian);
@@ -326,6 +316,11 @@ public partial class MainWindowViewModel
 
     private string LayTenCuaHang()
         => string.IsNullOrWhiteSpace(ThongTinTiem.TenTiem) ? "VỰA HOA NHÀ HUY" : ThongTinTiem.TenTiem;
+
+    private string LayTenChiNhanh()
+        => !string.IsNullOrWhiteSpace(Session.CurrentUser?.TenChiNhanh)
+            ? Session.CurrentUser.TenChiNhanh
+            : LayTenCuaHang();
 
     private static string LayNguoiXuat()
         => Session.CurrentUser?.HoTen ?? Session.CurrentUser?.TenDangNhap ?? "Hệ thống";
