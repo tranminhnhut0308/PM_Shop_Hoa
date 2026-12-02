@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using ShopHoa.Helpers;
 using ShopHoa.Models;
 
 namespace ShopHoa.Services;
@@ -25,7 +26,7 @@ public static class BaoCaoDoiTuongExportHelper
 
     public static string TaoTenFile(string loai, uint doiTuongId, DateTime? thoiGian = null)
     {
-        var dt = thoiGian ?? DateTime.Now;
+        var dt = thoiGian ?? VietnameseCalendar.Now();
         return $"{loai}_ID{doiTuongId}_{dt:yyyyMMdd_HHmmss}.xlsx";
     }
 
@@ -39,8 +40,20 @@ public static class BaoCaoDoiTuongExportHelper
         var khoang = tuNgay.Date == denNgay.Date
             ? tuNgay.ToString("yyyyMMdd")
             : $"{tuNgay:yyyyMMdd}-{denNgay:yyyyMMdd}";
-        var dt = thoiGian ?? DateTime.Now;
+        var dt = thoiGian ?? VietnameseCalendar.Now();
         return $"{loai}_{ten}_{khoang}_{dt:yyyyMMdd_HHmmss}.xlsx";
+    }
+
+    /// <summary>
+    /// Tên file theo đúng cấu trúc yêu cầu của Issue #146:
+    /// BaoCao_KhachHang_TenKhachHang_TuNgay_DenNgay.xlsx (hoặc BaoCao_NhaCungCap_...).
+    /// </summary>
+    public static string TaoTenFileBaoCao(
+        bool laKhachHang, string tenDoiTuong, DateTime tuNgay, DateTime denNgay)
+    {
+        var loai = laKhachHang ? "KhachHang" : "NhaCungCap";
+        return $"BaoCao_{loai}_{ChuanHoaTenFile(tenDoiTuong)}_" +
+               $"{tuNgay:yyyyMMdd}_{denNgay:yyyyMMdd}.xlsx";
     }
 
     private static string ChuanHoaTenFile(string? ten)

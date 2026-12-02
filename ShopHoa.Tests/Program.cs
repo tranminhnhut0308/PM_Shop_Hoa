@@ -306,6 +306,9 @@ internal class Program
         if (args.Contains("--verify-issue-146", StringComparer.OrdinalIgnoreCase))
             return Issue146Verifier.Run();
 
+        if (args.Contains("--verify-issue-146-db", StringComparer.OrdinalIgnoreCase))
+            return await Issue146Verifier.RunLiveDbReadOnlyAsync();
+
         if (args.Contains("--verify-issue-149", StringComparer.OrdinalIgnoreCase))
             return KiemTraIssue149_TimKiemVaDieuHuongKhachHang();
 

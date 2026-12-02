@@ -3510,8 +3510,19 @@
                               <!-- TAB 2: LỊCH SỬ MUA HÀNG -->
                               <StackPanel IsVisible="{Binding Detail.IsTabLichSuMuaHang}" Spacing="10">
 
-                                <TextBlock Text="Danh sách hóa đơn của khách hàng"
-                                  Foreground="#61736E" FontSize="12" />
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                  <TextBlock Text="Danh sách hóa đơn của khách hàng"
+                                    Foreground="#61736E" FontSize="12" VerticalAlignment="Center" />
+                                  <Button Grid.Column="1" Content="⇩ Xuất file"
+                                    Padding="12,6" CornerRadius="8" FontSize="12" FontWeight="SemiBold"
+                                    Background="White" Foreground="#087F6E"
+                                    BorderBrush="#087F6E" BorderThickness="1"
+                                    Cursor="Hand" VerticalAlignment="Center"
+                                    ToolTip.Tip="Xuất báo cáo hóa đơn của riêng khách hàng này ra Excel"
+                                    Command="{Binding ElementName=RootWindow, Path=DataContext.XuatBaoCaoKhachHangCommand}"
+                                    CommandParameter="{Binding}"
+                                    IsVisible="{Binding $parent[Window].DataContext.CanExportCustomer}" />
+                                </Grid>
 
                                 <TextBlock Text="{Binding Detail.LichSuMuaHangRongText}"
                                   IsVisible="{Binding !Detail.HasLichSuMuaHang}"
@@ -4996,9 +5007,20 @@
                               <StackPanel IsVisible="{Binding Detail.IsTabLichSuNhapHang}"
                                 Spacing="10">
 
-                                <TextBlock Text="Các phiếu nhập hàng của nhà cung cấp này. Nhấn đúp vào phiếu hoặc bấm Xem chi tiết để mở đầy đủ hàng hóa và lịch sử thanh toán."
-                                  Foreground="#61736E" FontSize="12"
-                                  TextWrapping="Wrap" />
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                  <TextBlock Text="Các phiếu nhập hàng của nhà cung cấp này. Nhấn đúp vào phiếu hoặc bấm Xem chi tiết để mở đầy đủ hàng hóa và lịch sử thanh toán."
+                                    Foreground="#61736E" FontSize="12"
+                                    TextWrapping="Wrap" VerticalAlignment="Center" />
+                                  <Button Grid.Column="1" Content="⇩ Xuất file"
+                                    Padding="12,6" CornerRadius="8" FontSize="12" FontWeight="SemiBold"
+                                    Background="White" Foreground="#087F6E"
+                                    BorderBrush="#087F6E" BorderThickness="1"
+                                    Cursor="Hand" VerticalAlignment="Center"
+                                    ToolTip.Tip="Xuất báo cáo phiếu nhập của riêng nhà cung cấp này ra Excel"
+                                    Command="{Binding ElementName=RootWindow, Path=DataContext.XuatBaoCaoNhaCungCapCommand}"
+                                    CommandParameter="{Binding}"
+                                    IsVisible="{Binding $parent[Window].DataContext.CanExportSupplier}" />
+                                </Grid>
 
                                 <TextBlock Text="{Binding Detail.LichSuNhapHangRongText}"
                                   IsVisible="{Binding !Detail.HasLichSuNhapHang}"

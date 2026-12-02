@@ -200,8 +200,8 @@ public partial class DatabaseService
                 COALESCE(kh.ma_khach_hang, '') AS MaKhachHang,
                 COALESCE(NULLIF(TRIM(kh.ten_khach_hang), ''), 'Khách lẻ') AS TenKhachHang,
                 COALESCE(NULLIF(TRIM(hd.so_dien_thoai), ''), kh.so_dien_thoai, '') AS SoDienThoai,
-                COALESCE(sub_ct.TongMatHang, 0) AS TongSoMatHang,
-                COALESCE(sub_ct.TongSoLuong, 0) AS TongSoLuongSanPham,
+                COALESCE((SELECT COUNT(ct.id) FROM chi_tiet_hoa_don_ban_hang ct WHERE ct.hoa_don_id = hd.id), 0) AS TongSoMatHang,
+                COALESCE((SELECT SUM(ct.so_luong) FROM chi_tiet_hoa_don_ban_hang ct WHERE ct.hoa_don_id = hd.id), 0) AS TongSoLuongSanPham,
                 hd.tong_tien_hang AS TongTienHang,
                 hd.giam_gia AS GiamGia,
                 hd.khach_can_tra AS TongThanhToan,
@@ -231,14 +231,6 @@ public partial class DatabaseService
             FROM hoa_don_ban_hang hd
             LEFT JOIN khach_hang kh ON kh.id = hd.khach_hang_id
             LEFT JOIN nguoi_dung nd ON nd.id = hd.nguoi_ban_id
-            LEFT JOIN (
-                SELECT
-                    hoa_don_id,
-                    COUNT(id) AS TongMatHang,
-                    SUM(so_luong) AS TongSoLuong
-                FROM chi_tiet_hoa_don_ban_hang
-                GROUP BY hoa_don_id
-            ) sub_ct ON sub_ct.hoa_don_id = hd.id
             {whereClause}
             ORDER BY hd.thoi_gian_ban DESC, hd.id DESC;
             """;
@@ -311,7 +303,7 @@ public partial class DatabaseService
             LEFT JOIN nhom_san_pham nsp ON nsp.id = sp.nhom_san_pham_id
             LEFT JOIN khach_hang kh ON kh.id = hd.khach_hang_id
             {whereClause}
-              AND hd.trang_thai_hoa_don NOT IN ('DA_HUY', 'HUY')
+              AND COALESCE(hd.trang_thai_hoa_don, 'HOAN_THANH') NOT IN ('DA_HUY', 'HUY', 'LUU_TAM')
             GROUP BY ct.ma_san_pham, ct.ten_san_pham, NhomHang, ct.don_vi_tinh
             ORDER BY TongSoLuongBan DESC, DoanhThuSauGiamGia DESC;
             """;
@@ -428,8 +420,8 @@ public partial class DatabaseService
                 COALESCE(ncc.ma_nha_cung_cap, p.ma_nha_cung_cap_excel, '') AS MaNhaCungCap,
                 COALESCE(ncc.ten_nha_cung_cap, p.ten_nha_cung_cap_excel, '') AS TenNhaCungCap,
                 COALESCE(ncc.so_dien_thoai, p.dien_thoai_ncc_excel, '') AS SoDienThoai,
-                COALESCE(sub_ct.TongMatHang, 0) AS TongSoMatHang,
-                COALESCE(sub_ct.TongSoLuong, 0) AS TongSoLuongNhap,
+                COALESCE((SELECT COUNT(ct.id) FROM chi_tiet_phieu_nhap_hang ct WHERE ct.phieu_nhap_id = p.id), 0) AS TongSoMatHang,
+                COALESCE((SELECT SUM(ct.so_luong) FROM chi_tiet_phieu_nhap_hang ct WHERE ct.phieu_nhap_id = p.id), 0) AS TongSoLuongNhap,
                 p.tong_tien_hang AS TongTienHang,
                 p.giam_gia AS GiamGia,
                 p.chi_phi_khac AS ChiPhiKhac,
@@ -457,14 +449,6 @@ public partial class DatabaseService
             FROM phieu_nhap_hang p
             LEFT JOIN nha_cung_cap ncc ON ncc.id = p.nha_cung_cap_id
             LEFT JOIN nguoi_dung nd ON nd.id = p.nguoi_nhap_id
-            LEFT JOIN (
-                SELECT
-                    phieu_nhap_id,
-                    COUNT(id) AS TongMatHang,
-                    SUM(so_luong) AS TongSoLuong
-                FROM chi_tiet_phieu_nhap_hang
-                GROUP BY phieu_nhap_id
-            ) sub_ct ON sub_ct.phieu_nhap_id = p.id
             {whereClause}
             ORDER BY p.thoi_gian_nhap DESC, p.id DESC;
             """;
@@ -499,7 +483,7 @@ public partial class DatabaseService
                 ct.giam_gia AS GiamGia,
                 ct.thanh_tien AS ThanhTien,
                 COALESCE(nd.ho_ten, p.nguoi_nhap_excel, p.nguoi_tao_excel, '') AS NguoiNhap,
-                COALESCE(p.ghi_chu, '') AS GhiChu,
+                COALESCE(NULLIF(TRIM(ct.ghi_chu), ''), p.ghi_chu, '') AS GhiChu,
                 CASE WHEN p.trang_thai IN ('DA_HUY', 'HUY') THEN 1 ELSE 0 END AS LaPhieuDaHuy
             FROM chi_tiet_phieu_nhap_hang ct
             INNER JOIN phieu_nhap_hang p ON p.id = ct.phieu_nhap_id
@@ -540,7 +524,7 @@ public partial class DatabaseService
             LEFT JOIN nhom_san_pham nsp ON nsp.id = sp.nhom_san_pham_id
             LEFT JOIN don_vi_tinh dvt ON dvt.id = sp.don_vi_tinh_id
             {whereClause}
-              AND p.trang_thai NOT IN ('DA_HUY', 'HUY')
+              AND COALESCE(p.trang_thai, 'DA_NHAP_HANG') NOT IN ('DA_HUY', 'HUY', 'LUU_TAM')
             GROUP BY ct.ma_san_pham, ct.ten_san_pham, NhomHang, DonViTinh
             ORDER BY TongSoLuongNhap DESC, TongTienNhap DESC;
             """;

@@ -7,6 +7,9 @@ public static class VietnameseCalendar
     public static DateTimeOffset Today()
         => FromDateTime(DateTime.UtcNow);
 
+    public static DateTime Now()
+        => DateTime.SpecifyKind(DateTime.UtcNow.Add(UtcOffset), DateTimeKind.Unspecified);
+
     public static DateTimeOffset FromCalendarDate(DateTimeOffset value)
         => FromDateTime(DateTime.SpecifyKind(value.Date, DateTimeKind.Unspecified));
 
