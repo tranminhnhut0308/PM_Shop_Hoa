@@ -25,6 +25,7 @@ public enum TruongSoQuy
     MaPhieu,
     NgayGio,
     LoaiPhieu,
+    MaKhachHang,
     NguoiNopNhan,
     LoaiThuChi,
     SoTien,
@@ -46,6 +47,7 @@ public static class TenTruongSoQuy
         TruongSoQuy.MaPhieu => "Mã phiếu",
         TruongSoQuy.NgayGio => "Ngày giờ",
         TruongSoQuy.LoaiPhieu => "Loại phiếu",
+        TruongSoQuy.MaKhachHang => "Mã khách hàng",
         TruongSoQuy.NguoiNopNhan => "Người nộp/nhận",
         TruongSoQuy.LoaiThuChi => "Loại thu/chi",
         TruongSoQuy.SoTien => "Số tiền",
@@ -60,7 +62,7 @@ public static class TenTruongSoQuy
     /// <summary>
     /// Thứ tự cột trong file mẫu, đúng như yêu cầu nghiệp vụ: mã phiếu, ngày giờ,
     /// loại phiếu, người nộp/nhận, loại thu/chi, số tiền, trạng thái, nội dung,
-    /// ghi chú, người tạo (kèm quỹ ở cuối vì có thể để trống).
+    /// ghi chú, người tạo (kèm quỹ và mã khách hàng ở cuối vì có thể để trống).
     /// </summary>
     public static readonly IReadOnlyList<TruongSoQuy> ThuTuCot =
     [
@@ -74,7 +76,8 @@ public static class TenTruongSoQuy
         TruongSoQuy.NoiDung,
         TruongSoQuy.GhiChu,
         TruongSoQuy.NguoiTao,
-        TruongSoQuy.Quy
+        TruongSoQuy.Quy,
+        TruongSoQuy.MaKhachHang
     ];
 }
 
@@ -119,6 +122,15 @@ public sealed class SoQuyImportRow
     public DateTime ThoiGian => ThoiGianRaw ?? DateTime.Now;
 
     public string NguoiNopNhan { get; init; } = "";
+
+    /// <summary>Mã khách hàng đọc trực tiếp từ file (nếu có cột Mã khách hàng / Mã đối tượng).</summary>
+    public string MaKhachHangRaw { get; init; } = "";
+
+    /// <summary>Id khách hàng sau khi ánh xạ chính xác (theo mã khách hàng hoặc tên duy nhất không mơ hồ).</summary>
+    public uint? KhachHangId { get; init; }
+
+    /// <summary>Mã khách hàng chuẩn trong database sau khi ánh xạ.</summary>
+    public string? MaKhachHang { get; init; }
 
     /// <summary>id của nhom_chi_phi sau khi tra cứu; null khi file không chỉ định loại.</summary>
     public uint? NhomChiPhiId { get; init; }
@@ -352,4 +364,15 @@ public sealed class SoQuyImportDanhMuc
     public string TienToThu => "PT";
 
     public string TienToChi => "PC";
+
+    /// <summary>Tra cứu chính xác khách hàng theo mã khách hàng (không phân biệt hoa/thường).</summary>
+    public Dictionary<string, (uint Id, string Ma, string Ten)> KhachHangTheoMa { get; init; } =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Tra cứu khách hàng theo tên chính xác (giữ nguyên dấu tiếng Việt, không phân biệt hoa/thường).
+    /// Chỉ chứa tên duy nhất trong bảng khach_hang và loại trừ "Khách lẻ" để không bao giờ ghép nhầm.
+    /// </summary>
+    public Dictionary<string, (uint Id, string Ma, string Ten)> KhachHangTheoTenDuyNhat { get; init; } =
+        new(StringComparer.OrdinalIgnoreCase);
 }

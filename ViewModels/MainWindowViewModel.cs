@@ -1107,7 +1107,12 @@ public partial class MainWindowViewModel : ObservableObject
 
             detail.NapLichSuMuaHang(await historyTask);
             detail.NapLichSuTraTruoc(await traTruocTask);
-            detail.ThongKe = await statsTask;
+            var thongKe = await statsTask;
+            detail.ThongKe = thongKe;
+            row.CapNhatSoLieuCongNo(
+                thongKe.TongConNoHienTai,
+                thongKe.TongTienDaMua,
+                thongKe.TongBanTruTraHang);
             await TaiSnapshotCongNoKhachHangAsync(1);
             detail.IsLoading = false;
 
@@ -1187,6 +1192,23 @@ public partial class MainWindowViewModel : ObservableObject
                 await new ChiTietThanhToanKhachHangWindow(_db, chiTiet).ShowDialog(OwnerWindow);
                 return;
             }
+
+            var phieuQuy = await _db.GetSoQuyChiTietDayDuAsync(snapshot.MaChungTu);
+            if (phieuQuy is not null)
+            {
+                var noiDung = NoiDungChiTietSnapshot(snapshot, true)
+                    + $"\nNgười nộp/nhận: {(string.IsNullOrWhiteSpace(phieuQuy.NguoiNopNhan) ? "—" : phieuQuy.NguoiNopNhan)}"
+                    + $"\nPhương thức: {(string.IsNullOrWhiteSpace(phieuQuy.PhuongThuc) ? "—" : phieuQuy.PhuongThuc)}"
+                    + (string.IsNullOrWhiteSpace(phieuQuy.NoiDung) ? "" : $"\nNội dung: {phieuQuy.NoiDung}")
+                    + (string.IsNullOrWhiteSpace(phieuQuy.GhiChu) ? "" : $"\nGhi chú: {phieuQuy.GhiChu}");
+
+                await new ConfirmationWindow(
+                        "Chi tiết phiếu thu từ Sổ quỹ",
+                        noiDung,
+                        "Đóng")
+                    .ShowDialog(OwnerWindow);
+                return;
+            }
         }
 
         await new ConfirmationWindow(
@@ -1231,15 +1253,18 @@ public partial class MainWindowViewModel : ObservableObject
 
     private static string NoiDungChiTietSnapshot(SnapshotCongNo snapshot, bool laKhachHang)
     {
-        return $"Mã chứng từ: {snapshot.MaChungTu}\n"
+        return $"Mã phiếu: {snapshot.MaChungTu}\n"
             + $"Thời gian: {snapshot.ThoiGianHienThi}\n"
             + $"Loại giao dịch: {snapshot.LoaiGiaoDichHienThi}\n"
+            + $"Nguồn giao dịch: {snapshot.NguonGiaoDichHienThi}\n"
             + $"Tổng tiền hóa đơn: {snapshot.TongTienHoaDonText}\n"
             + $"Số tiền thanh toán: {snapshot.SoTienThanhToanText}\n"
+            + $"Phát sinh công nợ: {snapshot.PhatSinhCongNoText}\n"
             + $"Nguồn tiền thanh toán: {snapshot.NguonTienHienThi}\n"
             + $"Công nợ trước giao dịch: {snapshot.CongNoTruoc:N0} đ\n"
             + $"Công nợ sau giao dịch: {snapshot.CongNoSauText}\n"
             + $"Số dư trả trước sau giao dịch: {snapshot.SoDuTraTruocSauText}\n"
+            + (string.IsNullOrWhiteSpace(snapshot.GhiChu) ? "" : $"Ghi chú: {snapshot.GhiChu}\n")
             + $"Đối tác: {(laKhachHang ? "Khách hàng" : "Nhà cung cấp")}";
     }
 

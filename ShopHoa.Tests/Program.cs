@@ -304,6 +304,12 @@ internal class Program
         if (args.Contains("--verify-issue-146", StringComparer.OrdinalIgnoreCase))
             return Issue146Verifier.Run();
 
+        if (args.Contains("--verify-issue-155", StringComparer.OrdinalIgnoreCase))
+            return Issue155Verifier.Run(!args.Contains("--no-db", StringComparer.OrdinalIgnoreCase));
+
+        if (args.Contains("--verify-debt-snapshot", StringComparer.OrdinalIgnoreCase))
+            return DebtSnapshotVerifier.Run() ? 0 : 1;
+
         if (args.Contains("--verify-issue-149", StringComparer.OrdinalIgnoreCase))
             return KiemTraIssue149_TimKiemVaDieuHuongKhachHang();
 

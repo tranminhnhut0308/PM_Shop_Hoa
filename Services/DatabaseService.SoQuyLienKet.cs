@@ -536,6 +536,7 @@ public sealed partial class DatabaseService
 
         await EnsurePhieuQuyCancelColumnsAsync();
         await EnsurePhieuQuyHoaDonColumnsAsync();
+        var coCotKhachHang = await EnsurePhieuQuyKhachHangColumnsAsync();
         await EnsurePhieuQuyPhieuNhapColumnsAsync();
         await EnsureAuditTableAsync();
 
@@ -585,6 +586,15 @@ public sealed partial class DatabaseService
                 var now = DateTime.Now;
                 var soTienPhieu = phieu.SoTien;
                 var userHuyId = userId ?? Session.CurrentUser?.Id;
+                uint? khachHangAnhHuongId = null;
+
+                if (laThu && coCotKhachHang)
+                {
+                    khachHangAnhHuongId = await connection.ExecuteScalarAsync<uint?>(
+                        "SELECT khach_hang_id FROM phieu_chi WHERE id = @Id LIMIT 1;",
+                        new { Id = phieu.Id },
+                        transaction);
+                }
 
                 if (laThu)
                 {
@@ -676,6 +686,7 @@ public sealed partial class DatabaseService
                         // Khôi phục công nợ khách hàng (ghi nợ = tăng nợ lại)
                         if (khachInfo.KhachHangId is > 0)
                         {
+                            khachHangAnhHuongId = khachInfo.KhachHangId.Value;
                             var soDuCu = await connection.ExecuteScalarAsync<decimal>(
                                 """
                                 SELECT COALESCE(SUM(ghi_no - ghi_co), 0)
@@ -785,6 +796,7 @@ public sealed partial class DatabaseService
                         // Khôi phục công nợ tổng của khách hàng
                         if (lstt.KhachHangId > 0)
                         {
+                            khachHangAnhHuongId = lstt.KhachHangId;
                             var soDuCu = await connection.ExecuteScalarAsync<decimal>(
                                 """
                                 SELECT COALESCE(SUM(ghi_no - ghi_co), 0)
@@ -1107,6 +1119,11 @@ public sealed partial class DatabaseService
                     transaction: transaction);
 
                 await transaction.CommitAsync();
+
+                if (khachHangAnhHuongId is > 0)
+                {
+                    await RecalculateDebtSnapshotsAsync(true, khachHangAnhHuongId.Value);
+                }
 
                 return affected;
             }

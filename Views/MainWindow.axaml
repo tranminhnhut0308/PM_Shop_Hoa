@@ -3629,15 +3629,16 @@
                                       HorizontalScrollBarVisibility="Auto"
                                       VerticalScrollBarVisibility="Auto">
                                       <DataGrid.Columns>
-                                        <DataGridTextColumn Header="Mã hóa đơn / phiếu thu" Binding="{Binding MaChungTu}" Width="170" />
-                                        <DataGridTextColumn Header="Thời gian" Binding="{Binding ThoiGianHienThi}" Width="140" />
+                                        <DataGridTextColumn Header="Mã phiếu" Binding="{Binding MaChungTu}" Width="160" />
+                                        <DataGridTextColumn Header="Thời gian" Binding="{Binding ThoiGianHienThi}" Width="135" />
                                         <DataGridTextColumn Header="Loại giao dịch" Binding="{Binding LoaiGiaoDichHienThi}" Width="110" />
-                                        <DataGridTextColumn Header="Tổng tiền hóa đơn" Binding="{Binding TongTienHoaDonText}" Width="140" />
-                                        <DataGridTextColumn Header="Số tiền thanh toán" Binding="{Binding SoTienThanhToanText}" Width="140" />
-                                        <DataGridTextColumn Header="Nguồn tiền TT" Binding="{Binding NguonTienHienThi}" Width="130" />
-                                        <DataGridTextColumn Header="Còn nợ tại thời điểm" Binding="{Binding CongNoSauText}" Width="150" />
-                                        <DataGridTextColumn Header="Số dư trả trước" Binding="{Binding SoDuTraTruocSauText}" Width="130" />
-                                        <DataGridTemplateColumn Header="Thao tác" Width="110">
+                                        <DataGridTextColumn Header="Tổng tiền hóa đơn" Binding="{Binding TongTienHoaDonText}" Width="135" />
+                                        <DataGridTextColumn Header="Số tiền thanh toán" Binding="{Binding SoTienThanhToanText}" Width="135" />
+                                        <DataGridTextColumn Header="Nguồn giao dịch" Binding="{Binding NguonGiaoDichHienThi}" Width="115" />
+                                        <DataGridTextColumn Header="Phát sinh công nợ" Binding="{Binding PhatSinhCongNoText}" Width="135" />
+                                        <DataGridTextColumn Header="Công nợ sau giao dịch" Binding="{Binding CongNoSauText}" Width="145" />
+                                        <DataGridTextColumn Header="Số dư trả trước" Binding="{Binding SoDuTraTruocSauText}" Width="125" />
+                                        <DataGridTemplateColumn Header="Thao tác" Width="105">
                                           <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate x:DataType="models:SnapshotCongNo">
                                               <Button Content="Xem chi tiết" FontSize="11" Padding="6,3"
