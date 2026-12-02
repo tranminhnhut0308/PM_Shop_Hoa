@@ -12,7 +12,6 @@ namespace ShopHoa.Views;
 public partial class ChinhSoLuongNhanhWindow : Window
 {
     public KetQuaChinhSoLuong? KetQua { get; private set; }
-    private bool _updatingSoLuong;
 
     public ChinhSoLuongNhanhWindow()
     {
@@ -72,15 +71,8 @@ public partial class ChinhSoLuongNhanhWindow : Window
             return;
         }
 
-        // Bỏ dấu chấm phân cách hàng nghìn nếu có
-        text = text.Replace(".", "").Replace(",", ".");
-
-        if (!decimal.TryParse(
-                text,
-                NumberStyles.Any,
-                CultureInfo.InvariantCulture,
-                out var soLuong)
-            || soLuong <= 0)
+        // Đọc số lượng bằng bộ parse dùng chung SoLuongFormat (hỗ trợ cả 1.5, 1,5, 1.500, 1.500,5)
+        if (!SoLuongFormat.TryParse(text, out var soLuong) || soLuong <= 0)
         {
             LoiTextBlock.Text = "Số lượng phải là số lớn hơn 0.";
             LoiTextBlock.IsVisible = true;

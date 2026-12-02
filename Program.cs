@@ -1,5 +1,7 @@
 using Avalonia;
 using System;
+using System.Globalization;
+using System.Threading;
 using Velopack;
 
 namespace ShopHoa;
@@ -11,6 +13,14 @@ internal sealed class Program
     {
         try
         {
+            // Toàn bộ ứng dụng dùng định dạng vi-VN cố định: dấu chấm phân cách
+            // hàng nghìn, dấu phẩy thập phân, không đổi theo bàn phím/Windows culture.
+            var vietnamese = CultureInfo.GetCultureInfo("vi-VN");
+            CultureInfo.DefaultThreadCurrentCulture = vietnamese;
+            CultureInfo.DefaultThreadCurrentUICulture = vietnamese;
+            Thread.CurrentThread.CurrentCulture = vietnamese;
+            Thread.CurrentThread.CurrentUICulture = vietnamese;
+
             VelopackApp.Build().Run();
 
             BuildAvaloniaApp()

@@ -2224,10 +2224,11 @@
                                       CommandParameter="{Binding}" />
                               <TextBox Grid.Column="1" Width="44" Height="28" Padding="2,0"
                                       Classes="cartQuantityBox"
+                                      InputMethod.IsInputMethodEnabled="False"
                                       TextAlignment="Center" BorderThickness="0" Background="Transparent"
                                       HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                                       FontSize="13" FontWeight="SemiBold"
-                                      Text="{Binding SoLuong, Mode=OneWay, Converter={x:Static converters:SoLuongRawConverter.Instance}}"
+                                      Text="{Binding SoLuong, Mode=OneWay, Converter={x:Static converters:SoLuongHienThiConverter.Instance}}"
                                       TextChanged="OnCartQuantityTextChanged"
                                       KeyDown="OnCartQuantityKeyDown"
                                       LostFocus="OnCartQuantityLostFocus" />
@@ -4044,7 +4045,7 @@
                   <TextBlock Text="Khoảng tiền (VNĐ)" FontSize="12" FontWeight="SemiBold"
                     Foreground="#4F6861" />
                   <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBox Text="{Binding InvoiceFilterMinTotal, Mode=TwoWay}"
+                    <TextBox x:Name="InvoiceFilterMinTotalBox" Text="{Binding InvoiceFilterMinTotal, Mode=TwoWay}"
                       Width="220" MinWidth="160"
                       Watermark="Từ 0 đ"
                       Height="36" FontSize="12"
@@ -4052,7 +4053,7 @@
                       ToolTip.Tip="Chỉ hiện hóa đơn có tổng tiền từ mức này trở lên" />
                     <TextBlock Text="–" Margin="10,0" FontSize="14" FontWeight="Bold"
                       Foreground="#61736E" VerticalAlignment="Center" />
-                    <TextBox Text="{Binding InvoiceFilterMaxTotal, Mode=TwoWay}"
+                    <TextBox x:Name="InvoiceFilterMaxTotalBox" Text="{Binding InvoiceFilterMaxTotal, Mode=TwoWay}"
                       Width="220" MinWidth="160"
                       Watermark="Đến không giới hạn"
                       Height="36" FontSize="12"
@@ -5865,6 +5866,7 @@
 
                                 <TextBox Grid.Column="1"
                                          Classes="importQuantityBox"
+                                         InputMethod.IsInputMethodEnabled="False"
                                          MinWidth="52"
                                          Height="28"
                                          Margin="0"
@@ -5875,7 +5877,7 @@
                                          Background="#F8FBFA"
                                          BorderBrush="#CFE6E1"
                                          BorderThickness="1"
-                                         Text="{Binding SoLuong, Mode=OneWay, Converter={x:Static converters:SoLuongRawConverter.Instance}}"
+                                         Text="{Binding SoLuong, Mode=OneWay, Converter={x:Static converters:SoLuongHienThiConverter.Instance}}"
                                          TextChanged="OnImportQuantityTextChanged"
                                          KeyDown="OnImportQuantityKeyDown"
                                          LostFocus="OnImportQuantityLostFocus" />
@@ -6550,7 +6552,7 @@
                       <TextBlock Classes="sq-label" Text="KHOẢNG TIỀN" />
 
                       <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="6">
-                        <TextBox Grid.Column="0"
+                        <TextBox x:Name="SoQuyLocTienTuBox" Grid.Column="0"
                           Classes="sq-input"
                           FontSize="12"
                           Watermark="Từ số tiền"
@@ -6562,7 +6564,7 @@
                           Foreground="#98A2B3"
                           VerticalAlignment="Center" />
 
-                        <TextBox Grid.Column="2"
+                        <TextBox x:Name="SoQuyLocTienDenBox" Grid.Column="2"
                           Classes="sq-input"
                           FontSize="12"
                           Watermark="Đến số tiền"

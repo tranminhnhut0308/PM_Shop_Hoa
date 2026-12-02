@@ -21,6 +21,9 @@ namespace ShopHoa.Views;
 
 public partial class MainWindow : Window
 {
+    private static readonly NumericInputOptions QuantityBoxOptions =
+        NumericInputBehavior.Quantity(999999m, "Số lượng");
+
     private HelpWindow? _helpWindow;
     private bool _dangThemSanPhamBanHang;
     private bool _dangChonKhachHangBan;
@@ -32,6 +35,17 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+
+        // Bộ lọc tiền cũng là ô nhập số: dùng chung cơ chế định dạng/parse/bôi đen (cho phép để trống khi không lọc).
+        foreach (var box in new[]
+                 {
+                     InvoiceFilterMinTotalBox, InvoiceFilterMaxTotalBox,
+                     SoQuyLocTienTuBox, SoQuyLocTienDenBox
+                 })
+        {
+            if (box is not null)
+                NumericInputBehavior.Attach(box, NumericInputBehavior.OptionalMoney(MoneyInput.GiaTienToiDa, "Số tiền"));
+        }
 
         var viewModel = new MainWindowViewModel
         {
@@ -49,6 +63,7 @@ public partial class MainWindow : Window
             if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed
                 && TimQuantityTextBox(e.Source as StyledElement) is { } tb)
             {
+                NumericInputBehavior.ConfigureNumericKeyboard(tb, QuantityBoxOptions);
                 if (!tb.IsFocused)
                 {
                     _pendingSelectAllQuantityBox = tb;
@@ -62,7 +77,9 @@ public partial class MainWindow : Window
                 && _pendingSelectAllQuantityBox is { } pendingTb)
             {
                 _pendingSelectAllQuantityBox = null;
-                if (pendingTb.IsFocused && !string.IsNullOrEmpty(pendingTb.Text))
+                if (pendingTb.IsFocused
+                    && pendingTb.SelectionStart == pendingTb.SelectionEnd
+                    && !string.IsNullOrEmpty(pendingTb.Text))
                 {
                     pendingTb.SelectAll();
                 }
@@ -73,12 +90,22 @@ public partial class MainWindow : Window
         {
             if (e.Source is TextBox tb && (tb.Classes.Contains("cartQuantityBox") || tb.Classes.Contains("importQuantityBox")))
             {
+                NumericInputBehavior.ConfigureNumericKeyboard(tb, QuantityBoxOptions);
+                if (ReferenceEquals(_pendingSelectAllQuantityBox, tb))
+                    return;
+
                 if (!string.IsNullOrEmpty(tb.Text))
                     tb.SelectAll();
 
+                var textAtFocus = tb.Text;
                 Avalonia.Threading.Dispatcher.UIThread.Post(() =>
                 {
-                    if (tb.IsFocused && !string.IsNullOrEmpty(tb.Text))
+                    // Chỉ bôi đen khi nội dung chưa đổi: nếu người dùng đã gõ/nhập
+                    // trước khi lệnh Post chạy thì không được giật selection về đầu.
+                    if (tb.IsFocused
+                        && tb.Text == textAtFocus
+                        && tb.SelectionStart == tb.SelectionEnd
+                        && !string.IsNullOrEmpty(tb.Text))
                         tb.SelectAll();
                 }, Avalonia.Threading.DispatcherPriority.Input);
             }
@@ -741,6 +768,7 @@ public partial class MainWindow : Window
         switch (e.Key)
         {
             case Key.Enter:
+                moneyTextBox.CommitInput();
                 if (viewModel.LuuGiaBanNhanhCommand.CanExecute(product))
                     viewModel.LuuGiaBanNhanhCommand.Execute(product);
 
@@ -1526,7 +1554,7 @@ public partial class MainWindow : Window
             targetBox.BringIntoView();
             targetBox.Focus();
 
-            var expectedText = SoLuongFormat.Raw(cartItem.SoLuong);
+            var expectedText = SoLuongFormat.HienThi(cartItem.SoLuong);
             if (string.IsNullOrEmpty(targetBox.Text))
             {
                 _suppressQuantityTextChanged = true;
@@ -2008,6 +2036,8 @@ public partial class MainWindow : Window
         if (!viewModel.SaleCart.Contains(item))
             return;
 
+        NumericInputBehavior.ConfigureNumericKeyboard(tb, QuantityBoxOptions);
+
         var currentText = tb.Text ?? string.Empty;
         var rawText = (effectiveText ?? string.Empty).Trim();
 
@@ -2027,24 +2057,27 @@ public partial class MainWindow : Window
         if (soLuong <= 0)
             return;
 
-        // Nếu vượt tồn kho: chưa cắt số ngay lúc đang gõ dở, sẽ kiểm tra và thông báo khi Enter/LostFocus
-        var heSoQuyDoi = item.HeSoQuyDoi > 0 ? item.HeSoQuyDoi : 1m;
-        if (item.SanPham is not null && item.SanPham.TonKho > 0 && soLuong > item.SanPham.TonKho / heSoQuyDoi)
-            return;
-
-        var caret = tb.CaretIndex;
-        var selStart = tb.SelectionStart;
-        var selEnd = tb.SelectionEnd;
-
+        // Định dạng hàng nghìn trực tiếp ngay khi gõ (vd 1500 -> 1.500) nhưng giữ nguyên con trỏ.
         var suppressBoxCu = _suppressQuantityBox;
         _suppressQuantityTextChanged = true;
         _suppressQuantityBox = tb;
         try
         {
+            if (NumericInputBehavior.FormatLive(tb, QuantityBoxOptions))
+                currentText = tb.Text ?? currentText;
+
+            var heSoQuyDoi = item.HeSoQuyDoi > 0 ? item.HeSoQuyDoi : 1m;
+            if (item.SanPham is not null && item.SanPham.TonKho > 0 && soLuong > item.SanPham.TonKho / heSoQuyDoi)
+                return;
+
+            var caret = tb.CaretIndex;
+            var selStart = tb.SelectionStart;
+            var selEnd = tb.SelectionEnd;
+
             item.SoLuong = soLuong;
             viewModel.CapNhatTongTienBanHangCommand.Execute(null);
 
-            // Bảo toàn tuyệt đối chuỗi người dùng đang gõ (ví dụ "1,5", "1.0", "05") và vị trí con trỏ
+            // Bảo toàn chuỗi người dùng đang gõ (ví dụ "1,5", "1.500") và vị trí con trỏ
             if (tb.Text != currentText)
             {
                 tb.SetCurrentValue(TextBox.TextProperty, currentText);
@@ -2070,7 +2103,7 @@ public partial class MainWindow : Window
                 _suppressQuantityTextChanged = true;
                 try
                 {
-                    escTb.SetCurrentValue(TextBox.TextProperty, SoLuongFormat.Raw(escItem.SoLuong));
+                    escTb.SetCurrentValue(TextBox.TextProperty, SoLuongFormat.HienThi(escItem.SoLuong));
                 }
                 finally
                 {
@@ -2122,7 +2155,7 @@ public partial class MainWindow : Window
         var heSoQuyDoi = item.HeSoQuyDoi > 0 ? item.HeSoQuyDoi : 1m;
         if (item.SanPham is not null && item.SanPham.TonKho > 0 && soLuong > item.SanPham.TonKho / heSoQuyDoi)
         {
-            viewModel.StatusMessage = $"⚠️ Sản phẩm '{item.SanPham.TenSanPham}' chỉ còn tồn kho {item.SanPham.TonKho:N0}!";
+            viewModel.StatusMessage = $"⚠️ Sản phẩm '{item.SanPham.TenSanPham}' chỉ còn tồn kho {SoLuongFormat.HienThi(item.SanPham.TonKho)}!";
             tb.SelectAll();
             return;
         }
@@ -2131,7 +2164,7 @@ public partial class MainWindow : Window
         try
         {
             item.SoLuong = soLuong;
-            tb.SetCurrentValue(TextBox.TextProperty, SoLuongFormat.Raw(item.SoLuong));
+            tb.SetCurrentValue(TextBox.TextProperty, SoLuongFormat.HienThi(item.SoLuong));
         }
         finally
         {
@@ -2197,7 +2230,7 @@ public partial class MainWindow : Window
                         item.SoLuong = tonTheoDonVi;
                         if (isItemInActiveCart)
                         {
-                            viewModel.StatusMessage = $"⚠️ Sản phẩm '{item.SanPham.TenSanPham}' chỉ còn tồn kho {item.SanPham.TonKho:N0}. Đã điều chỉnh về mức tối đa.";
+                            viewModel.StatusMessage = $"⚠️ Sản phẩm '{item.SanPham.TenSanPham}' chỉ còn tồn kho {SoLuongFormat.HienThi(item.SanPham.TonKho)}. Đã điều chỉnh về mức tối đa.";
                             viewModel.CapNhatTongTienBanHangCommand.Execute(null);
                         }
                     }
@@ -2211,7 +2244,7 @@ public partial class MainWindow : Window
             }
 
             // Ép chữ trên ô = số thật trong model (dùng SetCurrentValue để bảo toàn OneWay binding)
-            tb.SetCurrentValue(TextBox.TextProperty, SoLuongFormat.Raw(item.SoLuong));
+            tb.SetCurrentValue(TextBox.TextProperty, SoLuongFormat.HienThi(item.SoLuong));
         }
         finally
         {
@@ -2238,6 +2271,8 @@ public partial class MainWindow : Window
         if (!viewModel.PhieuNhapItems.Contains(item))
             return;
 
+        NumericInputBehavior.ConfigureNumericKeyboard(tb, QuantityBoxOptions);
+
         var currentText = tb.Text ?? string.Empty;
         var rawText = (effectiveText ?? string.Empty).Trim();
 
@@ -2251,15 +2286,18 @@ public partial class MainWindow : Window
         if (!SoLuongFormat.TryParse(rawText, out var soLuong) || soLuong <= 0)
             return;
 
-        var caret = tb.CaretIndex;
-        var selStart = tb.SelectionStart;
-        var selEnd = tb.SelectionEnd;
-
         var suppressBoxCuNhap = _suppressQuantityBox;
         _suppressQuantityTextChanged = true;
         _suppressQuantityBox = tb;
         try
         {
+            if (NumericInputBehavior.FormatLive(tb, QuantityBoxOptions))
+                currentText = tb.Text ?? currentText;
+
+            var caret = tb.CaretIndex;
+            var selStart = tb.SelectionStart;
+            var selEnd = tb.SelectionEnd;
+
             item.SoLuong = soLuong;
             viewModel.RecalculatePhieuNhapTongTienHang();
 
@@ -2288,7 +2326,7 @@ public partial class MainWindow : Window
                 _suppressQuantityTextChanged = true;
                 try
                 {
-                    escTb.SetCurrentValue(TextBox.TextProperty, SoLuongFormat.Raw(escItem.SoLuong));
+                    escTb.SetCurrentValue(TextBox.TextProperty, SoLuongFormat.HienThi(escItem.SoLuong));
                 }
                 finally
                 {
@@ -2341,7 +2379,7 @@ public partial class MainWindow : Window
         try
         {
             item.SoLuong = soLuong;
-            tb.SetCurrentValue(TextBox.TextProperty, SoLuongFormat.Raw(item.SoLuong));
+            tb.SetCurrentValue(TextBox.TextProperty, SoLuongFormat.HienThi(item.SoLuong));
         }
         finally
         {
@@ -2394,7 +2432,7 @@ public partial class MainWindow : Window
                 }
             }
 
-            tb.SetCurrentValue(TextBox.TextProperty, SoLuongFormat.Raw(item.SoLuong));
+            tb.SetCurrentValue(TextBox.TextProperty, SoLuongFormat.HienThi(item.SoLuong));
         }
         finally
         {

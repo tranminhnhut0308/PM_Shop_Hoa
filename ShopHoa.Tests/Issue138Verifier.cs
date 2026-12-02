@@ -194,8 +194,9 @@ internal static class Issue138Verifier
             typed += digit;
             input.SetCurrentValue(TextBox.TextProperty, typed);
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-            KiemTra(input.Text == typed, $"Mất chữ số khi gõ '{typed}'.");
-            KiemTra(item.DonGiaNhap == decimal.Parse(typed), $"Giá nhập phải cập nhật ngay khi gõ '{typed}'.");
+            var expected = MoneyInput.Format(decimal.Parse(typed, System.Globalization.CultureInfo.InvariantCulture));
+            KiemTra(input.Text == expected, $"Mất chữ số hoặc sai định dạng khi gõ '{typed}': kỳ vọng '{expected}', thực tế '{input.Text}'.");
+            KiemTra(item.DonGiaNhap == decimal.Parse(typed, System.Globalization.CultureInfo.InvariantCulture), $"Giá nhập phải cập nhật ngay khi gõ '{typed}'.");
         }
 
         KiemTra(item.ThanhTien == 2m * 3842857m, "Thành tiền phải theo giá nhập vừa gõ.");

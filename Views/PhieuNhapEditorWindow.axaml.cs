@@ -3,6 +3,8 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
+using ShopHoa.Controls;
 using ShopHoa.Helpers;
 using ShopHoa.Models;
 using ShopHoa.Services;
@@ -288,6 +290,13 @@ public partial class PhieuNhapEditorWindow : Window
     private async void BtnLuu_OnClick(object? sender, RoutedEventArgs e)
     {
         AnLoi();
+
+        foreach (var moneyBox in this.GetVisualDescendants().OfType<MoneyTextBox>())
+            moneyBox.CommitInput();
+        NumChiPhiKhac.CommitInput();
+        NumGiamGia.CommitInput();
+        NumDaThanhToan.CommitInput();
+        CapNhatTongTien();
 
         // 1. Kiểm tra nhà cung cấp
         SupplierOption? supplier = null;

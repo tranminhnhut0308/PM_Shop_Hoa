@@ -22,7 +22,7 @@ public static class SoLuongFormat
     {
         return value == decimal.Truncate(value)
             ? value.ToString("0", CultureInfo.InvariantCulture)
-            : value.ToString("0.###", CultureInfo.InvariantCulture).TrimEnd('0').TrimEnd('.');
+            : value.ToString("0.######", CultureInfo.InvariantCulture).TrimEnd('0').TrimEnd('.');
     }
 
     /// <summary>
@@ -34,12 +34,12 @@ public static class SoLuongFormat
     {
         return value == decimal.Truncate(value)
             ? value.ToString("N0", VietnameseCulture)
-            : value.ToString("#,0.###", VietnameseCulture);
+            : value.ToString("#,0.######", VietnameseCulture);
     }
 
     /// <summary>
     /// Đọc số lượng an toàn từ chuỗi người dùng nhập (hỗ trợ cả số nguyên, dấu phẩy và dấu chấm thập phân,
-    /// ví dụ: "5", "10", "1.5", "1,5", "100.5", "1.000").
+    /// ví dụ: "5", "10", "1.5", "1,5", "100.5", "1.000", "1.000.000", "1.000,5").
     /// </summary>
     public static bool TryParse(string? text, out decimal value)
     {
@@ -47,7 +47,7 @@ public static class SoLuongFormat
         if (string.IsNullOrWhiteSpace(text))
             return false;
 
-        var raw = text.Trim();
+        var raw = text.Trim().Replace(" ", string.Empty);
 
         // Nếu có cả . và , (ví dụ "1.000,5") -> . là phân cách nghìn, , là thập phân
         if (raw.Contains('.') && raw.Contains(','))
@@ -64,12 +64,15 @@ public static class SoLuongFormat
         }
 
         // Nếu chỉ có dấu chấm:
-        // Với số lượng hàng hóa hoa (bó, cành, giỏ, kg), số lượng thường là số thực (ví dụ 1.5, 0.5, 2.5)
-        // hoặc số nguyên có dấu chấm phân cách nghìn (ví dụ 1.000).
+        // Với số lượng hàng hóa hoa (bó, cành, giỏ, kg), số lượng có thể là số thực (ví dụ 1.5, 0.5, 0.125)
+        // hoặc số nguyên có dấu chấm phân cách nghìn (ví dụ 1.000, 10.500, 1.000.000).
         if (raw.Contains('.'))
         {
             var parts = raw.Split('.');
-            if (parts.Length == 2 && parts[1].Length == 3 && int.TryParse(parts[0], out var p0) && p0 >= 1)
+            if (parts.Length >= 2
+                && long.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var p0)
+                && p0 >= 1
+                && parts.Skip(1).All(p => p.Length == 3 && p.All(char.IsDigit)))
             {
                 if (decimal.TryParse(raw.Replace(".", string.Empty), NumberStyles.Integer | NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out value))
                     return true;
@@ -79,7 +82,8 @@ public static class SoLuongFormat
                 return true;
         }
 
-        return decimal.TryParse(raw, NumberStyles.Any, CultureInfo.InvariantCulture, out value)
-               || decimal.TryParse(raw, NumberStyles.Any, CultureInfo.CurrentCulture, out value);
+        // Không dùng CultureInfo.CurrentCulture: cùng một dữ liệu nhập phải cho
+        // cùng một kết quả dù bàn phím/ngôn ngữ của Windows thay đổi thế nào.
+        return decimal.TryParse(raw, NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out value);
     }
 }

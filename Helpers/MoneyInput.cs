@@ -38,10 +38,18 @@ public static class MoneyInput
         decimal maximum,
         out string formatted,
         out int formattedCaret,
-        bool allowDecimal = true)
+        bool allowDecimal = true,
+        bool dotIsDecimal = false)
     {
         var source = text ?? string.Empty;
         caret = Math.Clamp(caret, 0, source.Length);
+
+        // Số lượng cho phép cả "1.5" lẫn "1,5" là thập phân; tiền chỉ dùng ","
+        // làm dấu thập phân vì "." luôn là dấu phân cách hàng nghìn.
+        // Khi nhận dấu "." thập phân ở ô số lượng, quy về dấu "," chuẩn vi-VN
+        // để luôn phân biệt rạch ròi dấu "." hàng nghìn và dấu "," thập phân (vd 1.234,5).
+        if (dotIsDecimal && allowDecimal && TryReplaceDecimalDot(source, out var normalizedDotSource))
+            source = normalizedDotSource;
 
         if (ContainsNegativeSign(source))
         {
@@ -83,10 +91,63 @@ public static class MoneyInput
             ? FindCaretAfterDecimal(formatted, parts.FractionDigitsBeforeCaret)
             : FindCaretAfterIntegerDigits(formatted, digitsBeforeCaret);
 
-        if (formatted.Length == 0 || formatted == ",")
+        if (formatted.Length == 0 || formatted is "," or "." || formatted.EndsWith(','))
             return true;
 
+        if (dotIsDecimal)
+            return SoLuongFormat.TryParse(formatted, out var qtyParsed)
+                   && qtyParsed >= 0m
+                   && qtyParsed <= maximum;
+
         return TryParse(formatted, false, out var parsed, out _) && parsed <= maximum;
+    }
+
+    private static bool TryReplaceDecimalDot(string source, out string result)
+    {
+        result = source;
+        if (source.Contains(','))
+            return false;
+
+        var firstDot = source.IndexOf('.');
+        if (firstDot < 0)
+            return false;
+
+        var lastDot = source.LastIndexOf('.');
+        if (firstDot == lastDot)
+        {
+            // "0.5", "0.125", "0.500", "0." hoặc ".5" luôn là thập phân (không bao giờ là hàng nghìn).
+            var integerSpan = source.AsSpan(0, firstDot).Trim();
+            var fractionSpan = source.AsSpan(firstDot + 1).Trim();
+            var isZeroInteger = integerSpan.Length == 0
+                || (integerSpan.Length == 1 && integerSpan[0] == '0');
+
+            // "1.000", "10.500" là phân cách nghìn; "1.5", "10.50", "1234.5", "1." là thập phân.
+            if (!isZeroInteger && fractionSpan.Length == 3 && AllDigits(fractionSpan) && integerSpan.Length <= 3)
+                return false;
+
+            result = string.Concat(source.AsSpan(0, firstDot), ",", source.AsSpan(firstDot + 1));
+            return true;
+        }
+
+        // Trường hợp người dùng đã có số phân cách nghìn (vd "1.234") rồi gõ thêm "." ở cuối ("1.234." hoặc "1.234.5")
+        var trailingFraction = source.AsSpan(lastDot + 1).Trim();
+        if (trailingFraction.Length != 3)
+        {
+            result = string.Concat(source.AsSpan(0, lastDot), ",", source.AsSpan(lastDot + 1));
+            return true;
+        }
+
+        return false;
+    }
+
+    private static bool AllDigits(ReadOnlySpan<char> span)
+    {
+        foreach (var ch in span)
+        {
+            if (ch is < '0' or > '9')
+                return false;
+        }
+        return span.Length > 0;
     }
 
     /// <summary>
@@ -104,16 +165,18 @@ public static class MoneyInput
         string? text,
         bool batBuoc,
         out decimal value,
-        out string loi)
+        out string loi,
+        string tenTruong = "Giá bán")
     {
         value = 0m;
         loi = "";
 
+        var ten = string.IsNullOrWhiteSpace(tenTruong) ? "Giá bán" : tenTruong.Trim();
         var raw = (text ?? "").Trim();
 
         if (ContainsNegativeSign(raw))
         {
-            loi = "Giá bán không được âm.";
+            loi = $"{ten} không được âm.";
             return false;
         }
 
@@ -123,7 +186,7 @@ public static class MoneyInput
 
         if (normalized.Length == 0)
         {
-            loi = batBuoc ? "Giá bán không được để trống." : "";
+            loi = batBuoc ? $"{ten} không được để trống." : "";
             return !batBuoc;
         }
 
@@ -141,19 +204,19 @@ public static class MoneyInput
                 out value))
         {
             value = 0m;
-            loi = "Giá bán chỉ được nhập bằng số, không nhập chữ.";
+            loi = $"{ten} chỉ được nhập bằng số, không nhập chữ.";
             return false;
         }
 
         if (value < 0)
         {
-            loi = "Giá bán không được âm.";
+            loi = $"{ten} không được âm.";
             return false;
         }
 
         if (value > GiaTienToiDa)
         {
-            loi = $"Giá bán vượt quá giới hạn cho phép ({Format(GiaTienToiDa)} đ).";
+            loi = $"{ten} vượt quá giới hạn cho phép ({Format(GiaTienToiDa)} đ).";
             value = 0m;
             return false;
         }

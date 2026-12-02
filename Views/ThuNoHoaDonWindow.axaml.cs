@@ -1,7 +1,7 @@
 using System.Collections.Generic;
-using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using ShopHoa.Helpers;
 using ShopHoa.Models;
 
 namespace ShopHoa.Views;
@@ -35,9 +35,9 @@ public partial class ThuNoHoaDonWindow : Window
         TxtKhachHang.Text = string.IsNullOrWhiteSpace(hoaDon.TenKhachHang)
             ? "Khách lẻ"
             : hoaDon.TenKhachHang;
-        TxtTongTien.Text = $"{hoaDon.KhachCanTra:N0} đ";
-        TxtDaThanhToan.Text = $"{hoaDon.KhachDaThanhToan:N0} đ";
-        TxtConNo.Text = $"{hoaDon.ConNo:N0} đ";
+        TxtTongTien.Text = $"{MoneyInput.Format(hoaDon.KhachCanTra)} đ";
+        TxtDaThanhToan.Text = $"{MoneyInput.Format(hoaDon.KhachDaThanhToan)} đ";
+        TxtConNo.Text = $"{MoneyInput.Format(hoaDon.ConNo)} đ";
 
         // Mặc định thu hết phần còn nợ cho tiện.
         TienThuBox.Value = hoaDon.ConNo;
@@ -45,6 +45,7 @@ public partial class ThuNoHoaDonWindow : Window
 
     private void OnConfirmClick(object? sender, RoutedEventArgs e)
     {
+        TienThuBox.CommitInput();
         var soTien = TienThuBox.Value;
 
         if (soTien <= 0)
@@ -55,8 +56,8 @@ public partial class ThuNoHoaDonWindow : Window
 
         if (soTien > _conNo)
         {
-            HienLoi($"Số tiền thu ({soTien.ToString("N0", CultureInfo.InvariantCulture)} đ) "
-                + $"vượt quá công nợ còn lại ({_conNo.ToString("N0", CultureInfo.InvariantCulture)} đ).");
+            HienLoi($"Số tiền thu ({MoneyInput.Format(soTien)} đ) "
+                + $"vượt quá công nợ còn lại ({MoneyInput.Format(_conNo)} đ).");
             return;
         }
 
