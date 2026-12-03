@@ -129,6 +129,12 @@ public partial class MainWindowViewModel
             var chiNhanh = string.IsNullOrWhiteSpace(baoCao.ChiNhanh)
                 ? Session.CurrentUser?.TenChiNhanh ?? "Chi nhánh hiện tại"
                 : baoCao.ChiNhanh;
+            var thongTinCuaHang = new ShopHoa.Models.ThongTinTiem
+            {
+                TenTiem = ThongTinTiem.TenTiem,
+                DiaChi = ThongTinTiem.DiaChi,
+                SoDienThoai = ThongTinTiem.SoDienThoai
+            };
 
             await ReportExportService.ExportReportAsync(
                 cuaSo,
@@ -136,7 +142,7 @@ public partial class MainWindowViewModel
                 BaoCaoDoiTuongExportHelper.TaoTenFile(
                     "CongNoKH", khachHang.TenKhachHang, yeuCau.TuNgay, yeuCau.DenNgay),
                 () => BaoCaoKhachHangExcel.TaoWorkbookCongNoChiTiet(
-                    baoCao, ThongTinTiem, chiNhanh, LayNguoiXuat()),
+                    baoCao, thongTinCuaHang, chiNhanh, LayNguoiXuat()),
                 recordCount: baoCao.GiaoDich.Count,
                 statusCallback: msg => StatusMessage = msg,
                 reportPeriod: yeuCau.MoTaKhoangThoiGian);

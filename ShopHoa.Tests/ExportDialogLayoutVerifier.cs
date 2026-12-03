@@ -27,7 +27,10 @@ internal static class ExportDialogLayoutVerifier
 
         var doiTuongVm = new XuatBaoCaoDoiTuongViewModel();
         doiTuongVm.KhoiTao(LoaiXuatDoiTuong.CongNoKhachHang, "Khách hàng kiểm thử");
-        if (!KiemTra(new XuatBaoCaoDoiTuongWindow { DataContext = doiTuongVm }, "Đối tượng", 9))
+        if (!doiTuongVm.IsDayDu || doiTuongVm.HienThiTuyChonNoiDung)
+            return Fail("Công nợ khách hàng không được mặc định xuất đầy đủ hoặc vẫn cho chọn nội dung.");
+        if (!KiemTra(new XuatBaoCaoDoiTuongWindow { DataContext = doiTuongVm }, "Đối tượng", 0,
+                yeuCauKhongHienThiNoiDung: true))
             return false;
 
         var excelVm = new XuatExcelDialogViewModel();
@@ -35,7 +38,11 @@ internal static class ExportDialogLayoutVerifier
         return KiemTra(new XuatExcelDialogWindow { DataContext = excelVm }, "Excel", 0);
     }
 
-    private static bool KiemTra(Window window, string ten, int soCheckBox)
+    private static bool KiemTra(
+        Window window,
+        string ten,
+        int soCheckBox,
+        bool yeuCauKhongHienThiNoiDung = false)
     {
         window.Show();
         ChayJobs();
@@ -49,12 +56,18 @@ internal static class ExportDialogLayoutVerifier
         window.MinHeight = 480;
         window.MaxHeight = 480;
         ChayJobs();
-        var nho = KiemTraTaiChieuCao(window, ten, "màn hình thấp 480px", soCheckBox);
+        var nho = KiemTraTaiChieuCao(window, ten, "màn hình thấp 480px", soCheckBox,
+            yeuCauKhongHienThiNoiDung);
         window.Close();
         return nho;
     }
 
-    private static bool KiemTraTaiChieuCao(Window window, string ten, string muc, int soCheckBox)
+    private static bool KiemTraTaiChieuCao(
+        Window window,
+        string ten,
+        string muc,
+        int soCheckBox,
+        bool yeuCauKhongHienThiNoiDung = false)
     {
         var nutHuy = Mot(window, Huy);
         var nutXacNhan = Mot(window, XacNhan);
@@ -83,6 +96,10 @@ internal static class ExportDialogLayoutVerifier
         var dateBoxes = window.GetVisualDescendants().OfType<DateEntryBox>().Count();
         var radios = window.GetVisualDescendants().OfType<RadioButton>().Count();
         var checks = window.GetVisualDescendants().OfType<CheckBox>().Count();
+        if (yeuCauKhongHienThiNoiDung
+            && (window.GetVisualDescendants().OfType<RadioButton>().Any(x => x.IsEffectivelyVisible)
+                || window.GetVisualDescendants().OfType<CheckBox>().Any(x => x.IsEffectivelyVisible)))
+            return Fail($"{ten} @{muc}: vẫn hiển thị lựa chọn nội dung xuất công nợ.");
         if (dateBoxes < 2 || radios < 3 || checks < soCheckBox)
             return Fail($"{ten} @{muc}: mất nội dung cấu hình (date={dateBoxes}, radio={radios}, check={checks}).");
 

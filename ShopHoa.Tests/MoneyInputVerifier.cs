@@ -8,6 +8,7 @@ internal static class MoneyInputVerifier
     public static int Run()
     {
         if (!VerifyCommonAmounts()
+            || !VerifyRealtimeTyping()
             || !VerifyExcelPaste()
             || !VerifyCaret()
             || !VerifyDecimalInput()
@@ -49,6 +50,47 @@ internal static class MoneyInputVerifier
             {
                 return Fail($"Sai định dạng tiền cho {testCase.Value}.");
             }
+        }
+
+        return true;
+    }
+
+    private static bool VerifyRealtimeTyping()
+    {
+        var raw = string.Empty;
+        var expected = new[] { "1", "10", "100", "1.000", "10.000", "100.000", "1.000.000" };
+        foreach (var expectedText in expected)
+        {
+            raw += expectedText[^1];
+            if (!MoneyInput.TryFormatEditingText(
+                    raw, raw.Length, MoneyInput.GiaTienToiDa,
+                    out var formatted, out var caret)
+                || formatted != expectedText
+                || caret != formatted.Length)
+            {
+                return Fail($"Định dạng real-time sai: raw='{raw}', expected='{expectedText}', actual='{formatted}'.");
+            }
+
+            // Người dùng tiếp tục gõ trên chuỗi đang hiển thị đã có dấu chấm.
+            raw = formatted;
+        }
+
+        if (!MoneyInput.TryFormatEditingText(
+                "10000", 2, MoneyInput.GiaTienToiDa,
+                out var inserted, out var insertedCaret)
+            || inserted != "10.000"
+            || insertedCaret != 3)
+        {
+            return Fail("Chèn chữ số giữa chuỗi không giữ đúng định dạng/caret.");
+        }
+
+        if (!MoneyInput.TryFormatEditingText(
+                "1.00", 4, MoneyInput.GiaTienToiDa,
+                out var deleted, out var deletedCaret)
+            || deleted != "100"
+            || deletedCaret != 3)
+        {
+            return Fail("Xóa chữ số giữa chuỗi không định dạng lại đúng.");
         }
 
         return true;

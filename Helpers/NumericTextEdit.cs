@@ -190,9 +190,15 @@ public static class NumericTextEdit
         var current = textBox.Text ?? string.Empty;
         var caret = Math.Clamp(textBox.CaretIndex, 0, current.Length);
 
-        // IME composition được Avalonia giữ ở lớp native; nếu một platform đã
-        // commit tạm ký tự chữ vào TextBox số thì lọc nó sau TextChanged, không
-        // can thiệp TextInput và không làm mất các chữ số hợp lệ.
+        // Let native text input/IME finish a transient composition first.
+        // Filtering it here can consume Telex/Windows IME input before Avalonia
+        // emits the final text, which is especially visible on Windows.
+        if (MoneyInput.IsTransientComposition(current, caret))
+            return;
+
+        // Only clean up characters after TextChanged. We never synthesize input
+        // from KeyDown/TextInput, so native keyboard and IME delivery remains
+        // responsible for the actual characters.
         var cleaned = new System.Text.StringBuilder(current.Length);
         var cleanedCaret = 0;
         for (var index = 0; index < current.Length; index++)
