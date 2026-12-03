@@ -1,24 +1,30 @@
 using System;
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Threading;
+using Avalonia.VisualTree;
 using ShopHoa.Helpers;
 
 namespace ShopHoa.Controls;
 
 /// <summary>
-/// Ô nhập số tiền với trạng thái nhập liệu tách biệt khỏi giá trị đã xác nhận:
-/// - Khi đang focus: giữ nguyên chuỗi người dùng gõ, không format lại, không đẩy Value
-///   xuống binding rồi binding lại ghi đè (nguyên nhân làm mất chữ số ở issue #140).
+/// Ô nhập số tiền dùng chung:
+/// - Dùng chung cấu hình bàn phím số và SelectAll khi focus tại <see cref="NumericTextEdit"/>,
+///   tắt IME composition để bàn phím tiếng Việt/tiếng Anh/Numpad nhập ổn định ngay từng ký tự.
+/// - Khi đang focus: tự chèn dấu phân cách hàng nghìn ngay lập tức, giữ đúng vị trí con trỏ
+///   và đồng bộ Value về ViewModel theo thời gian thực.
 /// - Khi rời ô / nhấn Enter: parse một lần, cập nhật Value và định dạng lại để hiển thị.
 /// - Khi Value đổi từ ViewModel lúc không focus: đồng bộ nội dung hiển thị.
 /// </summary>
 public partial class MoneyTextBox : UserControl
 {
     public static readonly StyledProperty<decimal> ValueProperty =
-        AvaloniaProperty.Register<MoneyTextBox, decimal>(nameof(Value));
+        AvaloniaProperty.Register<MoneyTextBox, decimal>(
+            nameof(Value),
+            defaultBindingMode: BindingMode.TwoWay);
 
     public static readonly StyledProperty<decimal> MaximumProperty =
         AvaloniaProperty.Register<MoneyTextBox, decimal>(
@@ -80,9 +86,19 @@ public partial class MoneyTextBox : UserControl
 
         AddHandler(InputElement.PointerPressedEvent, (_, e) =>
         {
-            if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed && Input is not null && !Input.IsFocused)
+            if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || Input is null || Input.IsFocused)
+                return;
+
+            // Chỉ tự chuyển focus khi click vào vùng viền ngoài Input;
+            // nếu click trực tiếp vào Input, để AttachSelectAllOnFocus xử lý focus + SelectAll đúng lần click đầu.
+            var clickedInsideInput = e.Source is Visual visual
+                && (ReferenceEquals(visual, Input) || visual.GetVisualAncestors().Any(a => ReferenceEquals(a, Input)));
+            if (!clickedInsideInput)
                 Input.Focus();
         }, RoutingStrategies.Tunnel);
+
+        NumericTextEdit.ConfigureNumericKeyboard(Input, allowDecimal: true, dotIsDecimal: false);
+        NumericTextEdit.AttachSelectAllOnFocus(Input);
 
         Input.GotFocus += OnInputGotFocus;
         Input.LostFocus += OnInputLostFocus;
@@ -96,7 +112,8 @@ public partial class MoneyTextBox : UserControl
     public void FocusInput()
     {
         Input.Focus();
-        SelectAllIfUntouched(Input.Text);
+        if (Input.IsFocused && !string.IsNullOrEmpty(Input.Text))
+            Input.SelectAll();
     }
 
     public void CommitInput()
@@ -108,23 +125,14 @@ public partial class MoneyTextBox : UserControl
     private void OnInputGotFocus(object? sender, RoutedEventArgs e)
     {
         _isEditing = true;
-        SelectAllIfUntouched(Input.Text);
-    }
-
-    private void SelectAllIfUntouched(string? textAtFocus)
-    {
-        Dispatcher.UIThread.Post(() =>
-        {
-            if (Input is not null && Input.IsFocused && Input.Text == textAtFocus
-                && !string.IsNullOrEmpty(Input.Text))
-            {
-                Input.SelectAll();
-            }
-        }, DispatcherPriority.Input);
     }
 
     private void OnInputKeyDown(object? sender, KeyEventArgs e)
     {
+        // Enter đã được xử lý ở tầng điều hướng (MainWindow): không commit/xóa focus lần 2.
+        if (e.Handled)
+            return;
+
         if (e.Key == Key.Enter)
         {
             e.Handled = true;
@@ -145,21 +153,61 @@ public partial class MoneyTextBox : UserControl
         if (_updatingText)
             return;
 
+        NumericTextEdit.MarkUserInteracted(Input);
+
         if (_isEditing)
         {
-            // Đang gõ: giữ nguyên mọi ký tự người dùng vừa nhập, tuyệt đối không
-            // format lại TextBox. Chỉ cập nhật Value để ViewModel/tổng tiền theo kịp;
-            // mọi lần binding đẩy Value ngược lại đều bị SyncFromValue chặn (đang focus).
+            var currentText = Input.Text ?? string.Empty;
+            var caretOverride = NumericTextEdit.ConsumePendingCaretOverride(Input);
+            var effectiveCaret = caretOverride ?? Input.CaretIndex;
+
+            if (MoneyInput.TryFormatEditingText(
+                    currentText,
+                    effectiveCaret,
+                    Maximum,
+                    out var formatted,
+                    out var nextCaret,
+                    allowDecimal: true))
+            {
+                if (formatted != currentText)
+                {
+                    _updatingText = true;
+                    try
+                    {
+                        Input.SetCurrentValue(TextBox.TextProperty, formatted);
+                    }
+                    finally
+                    {
+                        _updatingText = false;
+                    }
+                }
+
+                if (Input.CaretIndex != nextCaret || Input.SelectionStart != nextCaret || Input.SelectionEnd != nextCaret)
+                {
+                    Input.CaretIndex = nextCaret;
+                    Input.SelectionStart = nextCaret;
+                    Input.SelectionEnd = nextCaret;
+                }
+            }
+
             var raw = (Input.Text ?? string.Empty).Trim();
             if (raw.Length == 0)
-                Value = 0m;
+                GanValue(0m);
             else if (MoneyInput.TryParse(raw, false, out var value, out _) && value <= Maximum)
-                Value = value;
+                GanValue(value);
             return;
         }
 
         // Thay đổi từ code/binding khi không có focus: coi như giá trị mới cần xác nhận.
         CommitFromInputText();
+    }
+
+    private void GanValue(decimal value)
+    {
+        if (Value == value)
+            return;
+
+        Value = value;
     }
 
     private void CommitFromInputText()
@@ -168,13 +216,13 @@ public partial class MoneyTextBox : UserControl
         if (MoneyInput.TryParse(raw, false, out var parsed, out var loi)
             && parsed <= Maximum)
         {
-            Value = parsed;
+            GanValue(parsed);
             var formatted = MoneyInput.Format(Value);
             _updatingText = true;
             try
             {
                 if (Input.Text != formatted)
-                    Input.Text = formatted;
+                    Input.SetCurrentValue(TextBox.TextProperty, formatted);
             }
             finally
             {
@@ -202,7 +250,7 @@ public partial class MoneyTextBox : UserControl
         try
         {
             if (Input is not null && Input.Text != formatted)
-                Input.Text = formatted;
+                Input.SetCurrentValue(TextBox.TextProperty, formatted);
         }
         finally
         {

@@ -3542,15 +3542,35 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     /// <summary>
+    /// View đăng ký để đưa con trỏ tới ô Giá nhập của dòng được chỉ định
+    /// (khi nhấn nút › hoặc khi chọn Hủy, quay lại chỉnh sửa từ hộp thoại cảnh báo giá nhập = 0).
+    /// </summary>
+    public event Action<ChiTietPhieuNhapHang>? FocusGiaNhapRequested;
+
+    /// <summary>
+    /// Nút điều hướng "›" cạnh ô Số lượng: commit số lượng đang gõ và chuyển thẳng tới ô Giá nhập của cùng dòng.
+    /// </summary>
+    [RelayCommand]
+    private void ChuyenDenGiaNhap(ChiTietPhieuNhapHang? item)
+    {
+        if (OwnerWindow is MainWindow mainWindow)
+            mainWindow.CommitActiveSaleInputs();
+
+        if (item is not null)
+            FocusGiaNhapRequested?.Invoke(item);
+    }
+
+    /// <summary>
     /// Chỉ lấy các dòng THỰC CÓ trong phiếu (đã gắn sản phẩm, số lượng &gt; 0)
-    /// và có giá nhập bằng 0. Không lấy sản phẩm chưa thêm vào phiếu, không sửa giá.
+    /// và có giá nhập thực tế (decimal) bằng 0. Không lấy sản phẩm chưa thêm vào phiếu, không sửa giá.
     /// </summary>
     internal static IReadOnlyList<SanPhamChuaCoGia> LayDanhSachSanPhamChuaCoGia(
         IEnumerable<ChiTietPhieuNhapHang>? dongHopLe)
         => (dongHopLe ?? [])
-            .Where(item => item.SanPham.Id != 0 && item.SoLuong > 0 && item.DonGiaNhap <= 0m)
-            .Select(item => new SanPhamChuaCoGia
+            .Where(item => item.SanPham.Id != 0 && item.SoLuong > 0 && item.DonGiaNhap == 0m)
+            .Select((item, index) => new SanPhamChuaCoGia
             {
+                STT = index + 1,
                 SanPhamId = item.SanPham.Id,
                 TenSanPham = item.SanPham.TenSanPham ?? "",
                 MaSanPham = item.SanPham.MaSanPham ?? "",
@@ -3570,8 +3590,8 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Trả về false nếu người dùng chọn quay lại thiết lập giá; true nếu không có
-    /// sản phẩm nào thiếu giá hoặc người dùng chủ động bỏ qua cảnh báo.
+    /// Trả về false nếu người dùng chọn hủy để quay lại chỉnh sửa giá; true nếu không có
+    /// sản phẩm nào có giá bằng 0 hoặc người dùng chủ động chọn bỏ qua và tạo phiếu.
     /// </summary>
     private async Task<bool> XacNhanGiaNhapBangKhongAsync(IReadOnlyList<ChiTietPhieuNhapHang> dongHopLe)
     {
@@ -3583,7 +3603,17 @@ public partial class MainWindowViewModel : ObservableObject
         if (cuaSo is null)
             return true;
 
-        return await CanhBaoGiaNhapWindow.ShowAsync(cuaSo, danhSach);
+        var boQua = await CanhBaoGiaNhapWindow.ShowAsync(cuaSo, danhSach);
+        if (!boQua)
+        {
+            // Giữ nguyên phiếu, đưa con trỏ vào ô Giá nhập của sản phẩm đầu tiên có giá 0
+            // và tự động bôi đen giá trị cũ để nhập ngay.
+            var dongDauTien = dongHopLe.FirstOrDefault(item => item.SanPham.Id != 0 && item.SoLuong > 0 && item.DonGiaNhap == 0m);
+            if (dongDauTien is not null)
+                FocusGiaNhapRequested?.Invoke(dongDauTien);
+        }
+
+        return boQua;
     }
 
     /// <summary>
@@ -7693,6 +7723,10 @@ public partial class MainWindowViewModel : ObservableObject
         }
         if (IsSavingPhieuNhap)
             return;
+
+        // Chốt ô số lượng / giá nhập đang focus trước khi kiểm tra giá nhập bằng 0 và lưu phiếu.
+        if (OwnerWindow is MainWindow mainWindow)
+            mainWindow.CommitActiveSaleInputs();
 
         // Cập nhật ngày giờ người dùng vừa gõ trực tiếp (nếu có) trước khi lưu.
         if (!KiemTraVaCapNhatPhieuNhapNgayNhapTuText())

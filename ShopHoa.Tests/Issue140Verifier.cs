@@ -60,6 +60,14 @@ internal static class Issue140Verifier
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
     }
 
+    private static string DinhDangKhiGo(string raw)
+    {
+        return MoneyInput.TryFormatEditingText(raw, raw.Length, MoneyInput.GiaTienToiDa,
+            out var formatted, out _)
+            ? formatted
+            : raw;
+    }
+
     private static bool VerifyParseAndFormat()
     {
         var cases = new (string Text, decimal Value, string Formatted)[]
@@ -92,7 +100,7 @@ internal static class Issue140Verifier
         {
             typed += digit;
             DatText(input, typed);
-            if (input.Text != typed)
+            if (input.Text != DinhDangKhiGo(typed))
                 return Fail($"Mất chữ số sau khi gõ '{typed}': thực tế '{input.Text}'.");
             if (box.Value != decimal.Parse(typed, CultureInfo.InvariantCulture))
                 return Fail($"Value phải theo kịp chuỗi đang gõ '{typed}', thực tế {box.Value}.");
@@ -109,20 +117,20 @@ internal static class Issue140Verifier
         input.Focus();
         DatText(input, "123456789");
         input.SelectAll();
-        if (input.SelectedText != "123456789")
+        if (input.SelectedText != "123.456.789")
             return Fail("Ctrl+A phải chọn toàn bộ nội dung ô tiền.");
 
         DatText(input, "1500000");
-        if (input.Text != "1500000")
+        if (input.Text != "1.500.000")
             return Fail("Thay thế toàn bộ bằng Ctrl+A bị ghi đè.");
 
         input.CaretIndex = 4;
         DatText(input, "1509000");
-        if (input.Text != "1509000")
+        if (input.Text != "1.509.000")
             return Fail("Sửa giữa chuỗi đang nhập bị ghi đè.");
 
         DatText(input, "15000");
-        if (input.Text != "15000")
+        if (input.Text != "15.000")
             return Fail("Backspace/Delete (xóa bớt chữ số) bị ghi đè.");
 
         return true;
@@ -155,7 +163,7 @@ internal static class Issue140Verifier
         if (!input.IsFocused)
             return Fail("Không thiết lập được focus cho ô tiền trong môi trường kiểm thử.");
         box.Value = 999m;
-        if (input.Text != "123456")
+        if (input.Text != "123.456")
             return Fail($"Binding/VM đổi Value lúc đang gõ không được ghi đè Text, thực tế '{input.Text}'.");
 
         box.CommitInput();
