@@ -68,13 +68,16 @@ public static class NumericTextEdit
             InputElement.KeyDownEvent,
             (_, e) => HandleNumericKeyDown(textBox, state, e),
             RoutingStrategies.Tunnel,
-            handledEventsToo: false);
+            // Win32/IME có thể đánh dấu KeyDown trước khi event tới TextBox.
+            // Vẫn phải nhận event ở đây để bàn phím hàng số và Numpad không bị nuốt.
+            handledEventsToo: true);
 
         textBox.AddHandler(
             InputElement.TextInputEvent,
             (_, e) => HandleNumericTextInput(textBox, state, e),
             RoutingStrategies.Tunnel,
-            handledEventsToo: false);
+            // Tương tự với TextInput: Windows có thể đã xử lý event ở lớp native.
+            handledEventsToo: true);
     }
 
     public static bool IsSelectAllAttached(TextBox textBox)
@@ -327,11 +330,23 @@ public static class NumericTextEdit
                 return;
             }
 
+            // Tự chèn dấu thay vì phụ thuộc TextBox xử lý TextInput. Trên Win32,
+            // event có thể đã bị native IME đánh dấu trước khi tới TextBox.
+            e.Handled = true;
+            ReplaceSelection(textBox, state, incoming);
             return;
         }
 
         if (!ContainsOnlyAllowedNumericInput(incoming, state.AllowDecimal, state.DotIsDecimal))
+        {
             e.Handled = true;
+            return;
+        }
+
+        // Sở hữu luôn đường TextInput giúp hành vi giống nhau trên Win32 và Linux,
+        // kể cả khi TextInput đã bị đánh dấu Handled bởi IME/native platform.
+        e.Handled = true;
+        ReplaceSelection(textBox, state, incoming);
     }
 
     private static bool TryMapDigitKey(Key key, out char digit)

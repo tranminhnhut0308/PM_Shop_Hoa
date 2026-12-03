@@ -45,6 +45,8 @@ internal static class ThanhToanCongNoNccInputVerifier
             || !VerifyKeyboard("Bàn phím VIE (0000042a)", Key.D2, "â", Key.D0, "đ", false)
             || !VerifyKeyboard("Numpad", Key.NumPad2, "2", Key.NumPad0, "0", false)
             || !VerifyLettersBlocked()
+            || !VerifyTextInputFallback()
+            || !VerifyRequiredAmounts()
             || !VerifyDeleteAndRetype()
             || !VerifyLargeAmount()
             || !VerifyConfirm())
@@ -140,6 +142,74 @@ internal static class ThanhToanCongNoNccInputVerifier
         {
             window.Close();
         }
+    }
+
+    private static bool VerifyTextInputFallback()
+    {
+        var (window, box) = MoCuaSo();
+        try
+        {
+            box.Focus();
+            Jobs();
+
+            // Mô phỏng đường TextInput của Win32 khi KeyDown đã bị native/IME xử lý.
+            foreach (var digit in "2500000")
+            {
+                box.RaiseEvent(new TextInputEventArgs
+                {
+                    Text = digit.ToString(),
+                    RoutedEvent = InputElement.TextInputEvent,
+                    Source = box
+                });
+            }
+
+            if (box.Text != "2500000")
+                return Fail($"TextInput fallback kỳ vọng '2500000', thực tế '{box.Text}'.");
+
+            box.RaiseEvent(new RoutedEventArgs(InputElement.LostFocusEvent, box));
+            if (box.Text != "2.500.000")
+                return Fail($"TextInput fallback sau LostFocus kỳ vọng '2.500.000', thực tế '{box.Text}'.");
+
+            if (!MoneyInput.TryParse(box.Text, false, out var value, out _) || value != 2_500_000m)
+                return Fail($"TextInput fallback lưu decimal sai: {value}.");
+
+            return true;
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    private static bool VerifyRequiredAmounts()
+    {
+        foreach (var expected in new[] { "100000", "2500000" })
+        {
+            var (window, box) = MoCuaSo();
+            try
+            {
+                box.Focus();
+                Jobs();
+                foreach (var digit in expected)
+                    Go(box, Key.D0 + (digit - '0'), digit.ToString());
+
+                if (box.Text != expected)
+                    return Fail($"Nhập {expected} kỳ vọng chuỗi thô tương ứng, thực tế '{box.Text}'.");
+
+                Go(box, Key.Enter, null);
+                if (!MoneyInput.TryParse(box.Text, false, out var value, out _)
+                    || value != decimal.Parse(expected, CultureInfo.InvariantCulture))
+                {
+                    return Fail($"Nhập {expected} lưu decimal sai: '{box.Text}' -> {value}.");
+                }
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+
+        return true;
     }
 
     private static bool VerifyLargeAmount()
