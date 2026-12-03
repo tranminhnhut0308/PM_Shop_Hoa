@@ -509,6 +509,7 @@ public static class BaoCaoDoiTuongExcel
     private static IOrderedEnumerable<SnapshotCongNo> SapXepGiaoDich(IEnumerable<SnapshotCongNo> snapshots)
         => snapshots
             .OrderBy(x => x.ThoiGian)
+            .ThenBy(x => x.LaHoaDon ? 0 : 1)
             .ThenBy(x => x.MaChungTu, StringComparer.Ordinal);
 
     private static int GhiTongQuanCongNo(

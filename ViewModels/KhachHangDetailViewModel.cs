@@ -274,7 +274,7 @@ public sealed partial class KhachHangDetailViewModel : ObservableObject
     /// nên báo "Chưa có" thay vì hiện 0 đ (số 0 sẽ mâu thuẫn với tổng đã mua).
     /// </summary>
     public string TongDaThanhToanText =>
-        ThongKe is null || ThongKe.SoHoaDon == 0
+        ThongKe is null || (ThongKe.SoHoaDon == 0 && ThongKe.SoGiaoDichCongNo == 0 && ThongKe.TongDaThanhToan <= 0)
             ? ChuaCo
             : FormatTien(ThongKe.TongDaThanhToan);
 
@@ -300,6 +300,9 @@ public sealed partial class KhachHangDetailViewModel : ObservableObject
         {
             if (ThongKe is null)
                 return ChuaCoDuLieuCongNo;
+
+            if (ThongKe.SoGiaoDichCongNo > 0)
+                return "Đồng bộ từ hóa đơn, phiếu thu công nợ và sổ quỹ";
 
             if (ThongKe.SoLanGhiCongNo > 0)
                 return "Theo sổ cái công nợ khách hàng (ghi nợ - ghi có)";

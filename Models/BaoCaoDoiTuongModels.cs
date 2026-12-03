@@ -70,13 +70,14 @@ public sealed class TongHopCongNoKy
     {
         var danhSach = (snapshots ?? Enumerable.Empty<SnapshotCongNo>())
             .OrderBy(x => x.ThoiGian)
+            .ThenBy(x => x.LaHoaDon ? 0 : 1)
             .ThenBy(x => x.MaChungTu, StringComparer.Ordinal)
             .ToList();
 
         var dau = danhSach.FirstOrDefault();
         var cuoi = danhSach.LastOrDefault();
         var tang = danhSach.Sum(x => x.TongTienHoaDon);
-        var daThanhToan = danhSach.Where(x => !x.LaHoaDon).Sum(x => x.SoTienThanhToan);
+        var daThanhToan = danhSach.Sum(x => x.SoTienThanhToan);
         var noDauKy = dau?.CongNoTruoc ?? 0m;
         var noCuoiKy = cuoi?.CongNoSau ?? 0m;
         var giam = noDauKy + tang - noCuoiKy;

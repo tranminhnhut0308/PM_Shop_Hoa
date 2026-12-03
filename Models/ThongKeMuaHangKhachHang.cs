@@ -39,6 +39,9 @@ public sealed class ThongKeMuaHangKhachHang
     /// <summary>Thời điểm ghi công nợ gần nhất, null nếu chưa có phát sinh.</summary>
     public DateTime? LanGhiCongNoGanNhat { get; set; }
 
+    /// <summary>Tổng số giao dịch công nợ đồng bộ (hóa đơn, phiếu thu, sổ quỹ, điều chỉnh...).</summary>
+    public int SoGiaoDichCongNo { get; set; }
+
     /// <summary>
     /// Hệ thống đã có dữ liệu để hiển thị vùng "Công nợ" cho khách hàng này chưa.
     /// Phải tính cả số tiền tổng hợp đã nhập từ file KiotViet, vì phần lớn
@@ -49,9 +52,12 @@ public sealed class ThongKeMuaHangKhachHang
     public bool CoDuLieu =>
         SoHoaDon > 0
         || SoLanGhiCongNo > 0
+        || SoGiaoDichCongNo > 0
         || TongTienDaMua > 0
+        || TongDaThanhToan > 0
         || TongBanTruTraHang > 0
-        || TongConNoHienTai > 0;
+        || TongConNoHienTai > 0
+        || SoDuTraTruoc > 0;
 
     /// <summary>
     /// Số tiền chỉ có trong dữ liệu tổng hợp nhập từ file KiotViet, tức khách

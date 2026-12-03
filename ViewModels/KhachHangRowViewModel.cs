@@ -169,6 +169,22 @@ public sealed partial class KhachHangRowViewModel : ObservableObject
         OnPropertyChanged(nameof(CoTheKichHoatLai));
     }
 
+    public void CapNhatSoLieuCongNo(decimal noHienTai, decimal tongBan, decimal tongBanTruTraHang)
+    {
+        Customer.NoHienTai = noHienTai;
+        Customer.TongBan = tongBan;
+        Customer.TongBanTruTraHang = tongBanTruTraHang;
+
+        OnPropertyChanged(nameof(NoHienTai));
+        OnPropertyChanged(nameof(CoNo));
+        OnPropertyChanged(nameof(NoHienTaiForeground));
+        OnPropertyChanged(nameof(TongBan));
+        OnPropertyChanged(nameof(TongBanTruTraHang));
+        OnPropertyChanged(nameof(NoHienTaiText));
+        OnPropertyChanged(nameof(TongBanText));
+        OnPropertyChanged(nameof(TongBanTruTraHangText));
+    }
+
     private static string HienThi(string? value)
         => string.IsNullOrWhiteSpace(value) ? ChuaCo : value.Trim();
 

@@ -41,6 +41,9 @@ public sealed class SoQuyImportService
         (TruongSoQuy.LoaiPhieu, TaoKhoa(
             "loaiphieu", "loaichungtu", "loaiso", "khoanchit", "type", "typeof",
             "phieuthu", "thuchit", "loaitien")),
+        (TruongSoQuy.MaKhachHang, TaoKhoa(
+            "makhachhang", "makh", "madoituong", "manguoinop", "manguoinopnhan",
+            "customercode", "partnercode")),
         (TruongSoQuy.NguoiNopNhan, TaoKhoa(
             "nguoinopnhan", "nguoinop", "nguoihan", "nguoithu", "nguoichi",
             "nguoiphatnhan", "khachhang", "tennguoichitien", "nguoichitien",
@@ -154,6 +157,7 @@ public sealed class SoQuyImportService
             // Ngày giờ: thiếu thì lấy thời điểm hiện tại chứ không chặn dòng.
             var thoiGian = DocThoiGian(dongFile);
 
+            var maKhachHangRaw = (dongFile.GiaTri.GetValueOrDefault(TruongSoQuy.MaKhachHang) ?? "").Trim();
             var nguoiNopNhan = (dongFile.GiaTri.GetValueOrDefault(TruongSoQuy.NguoiNopNhan) ?? "").Trim();
 
             var noiDung = (dongFile.GiaTri.GetValueOrDefault(TruongSoQuy.NoiDung) ?? "").Trim();
@@ -168,6 +172,37 @@ public sealed class SoQuyImportService
 
                 if (nhomChiPhiId is null)
                     ketQua.Loi.Add($"Loại thu/chi \"{tenLoai}\" không có trong danh mục");
+            }
+
+            uint? khachHangId = null;
+            string? maKhachHang = null;
+            var laPhieuLienQuanKhachHang = laThu
+                || (nhomChiPhiId.HasValue
+                    && danhMuc.LoaiThuChiTheoMa.TryGetValue("hoan_tien_khach", out var idHoanTien)
+                    && nhomChiPhiId.Value == idHoanTien);
+
+            if (laPhieuLienQuanKhachHang)
+            {
+                if (maKhachHangRaw.Length > 0)
+                {
+                    if (danhMuc.KhachHangTheoMa.TryGetValue(maKhachHangRaw, out var khTheoMa))
+                    {
+                        khachHangId = khTheoMa.Id;
+                        maKhachHang = khTheoMa.Ma;
+                        if (nguoiNopNhan.Length == 0)
+                            nguoiNopNhan = khTheoMa.Ten;
+                    }
+                    else if (!string.Equals(maKhachHangRaw, "KL", StringComparison.OrdinalIgnoreCase))
+                    {
+                        ketQua.Loi.Add($"Mã khách hàng \"{maKhachHangRaw}\" không tồn tại trong danh sách khách hàng");
+                    }
+                }
+                else if (nguoiNopNhan.Length > 0
+                         && danhMuc.KhachHangTheoTenDuyNhat.TryGetValue(nguoiNopNhan, out var khTheoTen))
+                {
+                    khachHangId = khTheoTen.Id;
+                    maKhachHang = khTheoTen.Ma;
+                }
             }
 
             string? phuongThuc = null;
@@ -255,6 +290,9 @@ public sealed class SoQuyImportService
                 LaThu = laThu,
                 ThoiGianRaw = thoiGian,
                 NguoiNopNhan = nguoiNopNhan,
+                MaKhachHangRaw = maKhachHangRaw,
+                KhachHangId = khachHangId,
+                MaKhachHang = maKhachHang,
                 NhomChiPhiId = nhomChiPhiId,
                 SoTien = soTien,
                 TrangThai = trangThai,
@@ -1090,7 +1128,8 @@ if (dauPhay >= 0 && dauCham >= 0)
             "Thu tiền khách hàng",
             "Đã thu tiền mặt",
             "",                                  // Người tạo: để trống thì lấy người đang đăng nhập
-            tenQuy
+            tenQuy,
+            ""                                   // Mã khách hàng (tùy chọn)
         };
 
         var dongChi = new object?[]
@@ -1105,7 +1144,8 @@ if (dauPhay >= 0 && dauCham >= 0)
             "Chi tiền thuê xe giao hàng",
             "Thanh toán tiền tháng 10",
             "",
-            tenQuy
+            tenQuy,
+            ""
         };
 
         GhiDong(sheet, 2, dongThu);
@@ -1123,6 +1163,7 @@ if (dauPhay >= 0 && dauCham >= 0)
                 TruongSoQuy.MaPhieu => "Để trống để hệ thống tự cấp; PTxxxx = thu, PCxxxx = chi",
                 TruongSoQuy.NgayGio => "dd/MM/yyyy hoặc dd/MM/yyyy HH:mm; để trống thì lấy thời điểm hiện tại",
                 TruongSoQuy.LoaiPhieu => "Thu hoặc Chi",
+                TruongSoQuy.MaKhachHang => "Tùy chọn: đúng mã khách hàng (ví dụ KH000134) để liên kết trực tiếp công nợ",
                 TruongSoQuy.NguoiNopNhan => "Người nộp tiền với phiếu thu, người nhận tiền với phiếu chi",
                 TruongSoQuy.LoaiThuChi => "Ghi đúng tên trong danh mục loại thu/chi của phần mềm; để trống nếu không có",
                 TruongSoQuy.SoTien => "Bắt buộc, số lớn hơn 0",

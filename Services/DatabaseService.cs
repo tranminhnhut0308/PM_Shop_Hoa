@@ -36,6 +36,8 @@ public sealed partial class DatabaseService
     private bool? _hasPhieuNhapPhuongThucColumn;
     private bool? _hasPhieuQuyExtraColumns;
     private bool? _hasPhieuQuyHoaDonColumns;
+    private bool? _hasPhieuQuyKhachHangColumns;
+    private readonly SemaphoreSlim _khoaEnsurePhieuQuyKhachHang = new(1, 1);
     private bool? _hasPhieuQuyPhieuNhapColumns;
     private bool? _hasPhieuQuyLoaiPhieuColumn;
     private readonly SemaphoreSlim _khoaEnsureLoaiPhieu = new(1, 1);
@@ -3364,7 +3366,9 @@ public sealed partial class DatabaseService
     private static (string NoHienTai, string TongBan, string TongBanTruTraHang) TaoBieuThucTienKhachHang(
         bool coBangTraHang,
         string idExpression,
-        bool coCotKiotViet)
+        bool coCotKiotViet,
+        bool coBangSnapshot = false,
+        bool coCotPhieuQuyKhachHang = false)
     {
         var tienNoiBo = $"""
             COALESCE(
@@ -3382,6 +3386,68 @@ public sealed partial class DatabaseService
                 0
             )
             """;
+
+        var phieuThuDocLapTatCa = coCotPhieuQuyKhachHang
+            ? $"""
+              COALESCE(
+                  (
+                      SELECT SUM(pc.so_tien)
+                      FROM phieu_chi pc
+                      WHERE pc.khach_hang_id = {idExpression}
+                        AND COALESCE(pc.loai_phieu, 'THU') = 'THU'
+                        AND COALESCE(pc.trang_thai, 'HOAN_THANH') = 'HOAN_THANH'
+                        AND pc.hoa_don_ban_hang_id IS NULL
+                        AND COALESCE(TRIM(pc.ma_hoa_don), '') = ''
+                        AND pc.ma_phieu_chi NOT LIKE 'TTHD%'
+                        AND NOT EXISTS (
+                            SELECT 1
+                            FROM lich_su_thanh_toan_cong_no_khach_hang lstt
+                            WHERE lstt.ma_giao_dich = pc.ma_phieu_chi
+                        )
+                  ),
+                  0
+              )
+              """
+            : "0";
+
+        var phieuThuDocLapSauKiotViet = coCotPhieuQuyKhachHang && coCotKiotViet
+            ? $"""
+              COALESCE(
+                  (
+                      SELECT SUM(pc.so_tien)
+                      FROM phieu_chi pc
+                      WHERE pc.khach_hang_id = {idExpression}
+                        AND COALESCE(pc.loai_phieu, 'THU') = 'THU'
+                        AND COALESCE(pc.trang_thai, 'HOAN_THANH') = 'HOAN_THANH'
+                        AND pc.hoa_don_ban_hang_id IS NULL
+                        AND COALESCE(TRIM(pc.ma_hoa_don), '') = ''
+                        AND pc.ma_phieu_chi NOT LIKE 'TTHD%'
+                        AND (kh.ngay_nhap_excel IS NULL OR pc.thoi_gian_chi > kh.ngay_nhap_excel)
+                        AND NOT EXISTS (
+                            SELECT 1
+                            FROM lich_su_thanh_toan_cong_no_khach_hang lstt
+                            WHERE lstt.ma_giao_dich = pc.ma_phieu_chi
+                        )
+                  ),
+                  0
+              )
+              """
+            : "0";
+
+        var noKhongKiotViet = coBangSnapshot
+            ? $"""
+              COALESCE(
+                  (
+                      SELECT sn.cong_no_sau
+                      FROM lich_su_snapshot_cong_no_khach_hang sn
+                      WHERE sn.khach_hang_id = {idExpression}
+                      ORDER BY sn.thoi_gian DESC, sn.id DESC
+                      LIMIT 1
+                  ),
+                  GREATEST(0, {tienNoiBo} - {phieuThuDocLapTatCa})
+              )
+              """
+            : $"GREATEST(0, {tienNoiBo} - {phieuThuDocLapTatCa})";
 
         var tienBanNoiBo = $"""
             COALESCE(
@@ -3402,10 +3468,10 @@ public sealed partial class DatabaseService
              """;
 
         if (!coCotKiotViet)
-            return ($"GREATEST(0, {tienNoiBo})", tienBanNoiBo, tienBanTruTraNoiBo);
+            return ($"GREATEST(0, {noKhongKiotViet})", tienBanNoiBo, tienBanTruTraNoiBo);
 
         return (
-            $"GREATEST(0, CASE WHEN (kh.co_du_lieu_kiotviet = 1 OR COALESCE(kh.no_can_thu_hien_tai, 0) > 0) THEN (COALESCE(kh.no_can_thu_hien_tai, 0) + {tienNoiBo}) ELSE {tienNoiBo} END)",
+            $"GREATEST(0, CASE WHEN (kh.co_du_lieu_kiotviet = 1 OR COALESCE(kh.no_can_thu_hien_tai, 0) > 0) THEN (COALESCE(kh.no_can_thu_hien_tai, 0) + {tienNoiBo} - {phieuThuDocLapSauKiotViet}) ELSE {noKhongKiotViet} END)",
             $"CASE WHEN (kh.co_du_lieu_kiotviet = 1 OR COALESCE(kh.tong_ban, 0) > 0) THEN (COALESCE(kh.tong_ban, 0) + {tienBanNoiBo}) ELSE {tienBanNoiBo} END",
             $"CASE WHEN (kh.co_du_lieu_kiotviet = 1 OR COALESCE(kh.tong_ban_tru_tra_hang, 0) > 0) THEN (COALESCE(kh.tong_ban_tru_tra_hang, 0) + {tienBanTruTraNoiBo}) ELSE {tienBanTruTraNoiBo} END");
     }
@@ -3414,9 +3480,14 @@ public sealed partial class DatabaseService
     /// Ba cột tiền của bảng danh sách khách hàng, dùng subquery tương quan theo
     /// kh.id nên chỉ tính cho các dòng thuộc trang đang xem thay vì gom nhóm toàn bảng.
     /// </summary>
-    private static string TienTruongKhachHangSql(bool coBangTraHang, bool coCotKiotViet)
+    private static string TienTruongKhachHangSql(
+        bool coBangTraHang,
+        bool coCotKiotViet,
+        bool coBangSnapshot = false,
+        bool coCotPhieuQuyKhachHang = false)
     {
-        var tien = TaoBieuThucTienKhachHang(coBangTraHang, "kh.id", coCotKiotViet);
+        var tien = TaoBieuThucTienKhachHang(
+            coBangTraHang, "kh.id", coCotKiotViet, coBangSnapshot, coCotPhieuQuyKhachHang);
 
         return $"""
                 {tien.NoHienTai} AS NoHienTai,
@@ -3629,6 +3700,9 @@ public sealed partial class DatabaseService
         int? trangThai = 1)
     {
         await EnsureHoaDonTrackingColumnsAsync();
+        await EnsureDebtSnapshotSchemaAsync();
+        await EnsureBangLichSuThanhToanKhachHangAsync();
+        var coCotPhieuQuyKhachHang = await EnsurePhieuQuyKhachHangColumnsAsync();
         var safePage = page < 1 ? 1 : page;
         var safePageSize = pageSize < 1 ? 20 : pageSize;
         var offset = (safePage - 1) * safePageSize;
@@ -3639,7 +3713,8 @@ public sealed partial class DatabaseService
 
         // Bộ lọc nhóm khách hàng và tình trạng công nợ, dùng cùng biểu thức
         // NoHienTai với cột tiền trong bảng nên số liệu lọc luôn khớp.
-        var noHienTai = TaoBieuThucTienKhachHang(coBangTraHang, "kh.id", coCotKiotViet).NoHienTai;
+        var noHienTai = TaoBieuThucTienKhachHang(
+            coBangTraHang, "kh.id", coCotKiotViet, _daDamBaoBangSnapshotCongNo, coCotPhieuQuyKhachHang).NoHienTai;
         var dieuKienTrangThai = trangThai switch
         {
             0 => "AND kh.trang_thai = 0 ",
@@ -3716,7 +3791,7 @@ public sealed partial class DatabaseService
                   ) AS DiaChi,
                   kh.ngay_tao AS NgayTao,
                   nkh.ten_nhom AS NhomKhachHang,
-                  {TienTruongKhachHangSql(coBangTraHang, coCotKiotViet)}
+                  {TienTruongKhachHangSql(coBangTraHang, coCotKiotViet, _daDamBaoBangSnapshotCongNo, coCotPhieuQuyKhachHang)}
               """;
 
         var pageSql = $"""
@@ -3825,9 +3900,13 @@ public sealed partial class DatabaseService
         GetThongKeDanhSachKhachHangAsync(int soNgay = SoNgayKhachMoiMacDinh)
     {
         await EnsureHoaDonTrackingColumnsAsync();
+        await EnsureDebtSnapshotSchemaAsync();
+        await EnsureBangLichSuThanhToanKhachHangAsync();
+        var coCotPhieuQuyKhachHang = await EnsurePhieuQuyKhachHangColumnsAsync();
         var coBangTraHang = await HasBangTraHangAsync();
         var coCotKiotViet = await DamBaoCotDuLieuKiotVietAsync();
-        var tien = TaoBieuThucTienKhachHang(coBangTraHang, "kh.id", coCotKiotViet);
+        var tien = TaoBieuThucTienKhachHang(
+            coBangTraHang, "kh.id", coCotKiotViet, _daDamBaoBangSnapshotCongNo, coCotPhieuQuyKhachHang);
 
         var sql = $"""
         SELECT
@@ -3936,9 +4015,13 @@ public sealed partial class DatabaseService
     public async Task<ThongKeMuaHangKhachHang> GetThongKeMuaHangCuaKhachHangAsync(uint customerId)
     {
         await EnsureHoaDonTrackingColumnsAsync();
+        await EnsureDebtSnapshotSchemaAsync();
+        await EnsureBangLichSuThanhToanKhachHangAsync();
+        var coCotPhieuQuyKhachHang = await EnsurePhieuQuyKhachHangColumnsAsync();
         var coBangTraHang = await HasBangTraHangAsync();
         var coCotKiotViet = await DamBaoCotDuLieuKiotVietAsync();
-        var tien = TaoBieuThucTienKhachHang(coBangTraHang, "kh.id", coCotKiotViet);
+        var tien = TaoBieuThucTienKhachHang(
+            coBangTraHang, "kh.id", coCotKiotViet, _daDamBaoBangSnapshotCongNo, coCotPhieuQuyKhachHang);
 
         var sql = $"""
         SELECT
@@ -4005,12 +4088,44 @@ public sealed partial class DatabaseService
             {
                 await DongBoVaTinhLaiCongNoKhachHangAsync(customerId);
             }
+
+            await RecalculateDebtSnapshotsAsync(true, customerId);
         }
 
         var thongKe = await connection.QueryFirstOrDefaultAsync<ThongKeMuaHangKhachHang>(
                           sql,
                           new { Id = customerId })
                       ?? new ThongKeMuaHangKhachHang();
+
+        if (customerId > 0)
+        {
+            var snapshotSummary = await GetDebtSnapshotSummaryAsync(true, customerId);
+            thongKe.SoGiaoDichCongNo = snapshotSummary.TongSoGiaoDich;
+
+            if (snapshotSummary.TongSoGiaoDich > 0)
+            {
+                var kiotVietInfo = coCotKiotViet
+                    ? await connection.QueryFirstOrDefaultAsync<(bool CoKv, decimal NoKv)>(
+                        "SELECT COALESCE(co_du_lieu_kiotviet, 0) AS CoKv, COALESCE(no_can_thu_hien_tai, 0) AS NoKv FROM khach_hang WHERE id = @Id LIMIT 1;",
+                        new { Id = customerId })
+                    : (CoKv: false, NoKv: 0m);
+
+                var laKhachKiotViet = kiotVietInfo.CoKv || kiotVietInfo.NoKv > 0m;
+
+                // Đồng bộ các chỉ số tổng hợp với đúng lịch sử giao dịch (bao gồm phiếu thu Sổ quỹ & Import).
+                thongKe.TongDaThanhToan = snapshotSummary.TongTienDaThanhToan;
+                if (!laKhachKiotViet)
+                {
+                    thongKe.TongTienDaMua = snapshotSummary.TongTienDaMua;
+                    thongKe.TongConNoHienTai = snapshotSummary.CongNoHienTai;
+                    thongKe.SoDuTraTruoc = snapshotSummary.SoDuTraTruoc;
+                }
+                else
+                {
+                    thongKe.SoDuTraTruoc = Math.Max(thongKe.SoDuTraTruoc, snapshotSummary.SoDuTraTruoc);
+                }
+            }
+        }
 
         return thongKe;
     }
@@ -4303,10 +4418,13 @@ public sealed partial class DatabaseService
         await EnsureBangLichSuThanhToanKhachHangAsync();
         await EnsurePhieuQuyCancelColumnsAsync();
         await EnsureTraTruocSchemaAsync();
+        await EnsureDebtSnapshotSchemaAsync();
+        var coCotPhieuQuyKhachHang = await EnsurePhieuQuyKhachHangColumnsAsync();
 
         var coBangTraHang = await HasBangTraHangAsync();
         var coCotKiotViet = await DamBaoCotDuLieuKiotVietAsync();
-        var tien = TaoBieuThucTienKhachHang(coBangTraHang, "kh.id", coCotKiotViet);
+        var tien = TaoBieuThucTienKhachHang(
+            coBangTraHang, "kh.id", coCotKiotViet, _daDamBaoBangSnapshotCongNo, coCotPhieuQuyKhachHang);
 
         await using var connection = await OpenAsync();
 
@@ -6268,6 +6386,7 @@ public sealed partial class DatabaseService
         // ALTER TABLE bên trong transaction sẽ làm MySQL báo
         // "Table definition has changed" và huỷ cả giao dịch.
         var coCotPhieuThuLienKet = await EnsurePhieuQuyHoaDonColumnsAsync();
+        await EnsurePhieuQuyKhachHangColumnsAsync();
         var coCotContactHoaDon = await EnsureHoaDonContactColumnsAsync();
         var coCotCongNoSnapshot = await EnsureHoaDonCongNoSnapshotColumnsAsync();
         var coLienKetHoaDonGoc = (hoaDonGocId is > 0 || !string.IsNullOrWhiteSpace(maHoaDonGoc))
@@ -6785,6 +6904,7 @@ public sealed partial class DatabaseService
         var userId = Session.CurrentUser?.Id;
 
         var coCotLienKet = await EnsurePhieuQuyHoaDonColumnsAsync();
+        await EnsurePhieuQuyKhachHangColumnsAsync();
         await EnsureAuditTableAsync();
 
         await using var connection = await OpenAsync();
@@ -6864,6 +6984,9 @@ public sealed partial class DatabaseService
 
             await transaction.CommitAsync();
             daCommit = true;
+
+            if (khachHangId is > 0)
+                await RecalculateDebtSnapshotsAsync(true, khachHangId.Value, now);
 
             var receipt = await GetHoaDonBanHangTheoMaAsync(maCanTim);
 
@@ -6951,6 +7074,10 @@ public sealed partial class DatabaseService
             },
             transaction);
 
+        // Sinh mã phiếu thu trước khi ghi thanh_toan để khóa liên kết ma_giao_dich
+        // luôn có giá trị chính xác phục vụ chống tính trùng công nợ.
+        var maPhieuLienKet = maPhieuThuGop ?? await SinhMaPhieuThuTrongGiaoDichAsync(connection, transaction);
+
         // Lưu dòng thanh toán.
         var maThanhToan = await SinhMaThanhToanTrongGiaoDichAsync(connection, transaction);
 
@@ -6975,9 +7102,9 @@ public sealed partial class DatabaseService
                 ThoiGian = now,
                 NguoiThucHienId = userId,
                 GhiChu = BlankToNull(maPhieuThuGop is null
-                    ? ghiChu
+                    ? $"{ghiChu?.Trim()} [Phiếu thu {maPhieuLienKet}]".Trim()
                     : $"{ghiChu?.Trim()} [Phiếu thu {maPhieuThuGop}]".Trim()),
-                MaGiaoDich = maPhieuThuGop
+                MaGiaoDich = maPhieuLienKet
             },
             transaction);
 
@@ -7028,7 +7155,7 @@ public sealed partial class DatabaseService
 
         // Ghi phiếu thu sổ quỹ (mã PT). KHÔNG gán hoa_don_ban_hang_id vì chỉ mục
         // duy nhất chỉ cho phép 1 phiếu/hóa đơn — phiếu thu đầu tiên đã giữ chỗ đó.
-        var maPhieu = await SinhMaPhieuThuTrongGiaoDichAsync(connection, transaction);
+        var maPhieu = maPhieuLienKet;
 
         // Phiếu thu nợ hóa đơn luôn thuộc loại "Thu khách hàng".
         var idNhomThuKhachHang = await LayIdNhomChiPhiTheoMaAsync(connection, transaction, "THU_KHACH_HANG");
@@ -7038,34 +7165,40 @@ public sealed partial class DatabaseService
             ? noiDung
             : $"{noiDung}. {ghiChu.Trim()}";
 
-        var insertPhieuSql = coCotLienKet
-            ? """
-              INSERT INTO phieu_chi
-              (ma_phieu_chi, chi_nhanh_id, nhom_chi_phi_id, so_tien, phuong_thuc,
-               noi_dung, nguoi_nop_nhan, ghi_chu, thoi_gian_chi,
-               nguoi_thuc_hien_id, trang_thai, hoa_don_ban_hang_id, ma_hoa_don)
-              VALUES
-              (@MaPhieu, @ChiNhanhId, @NhomChiPhiId, @SoTien, @PhuongThuc,
-               @NoiDung, @NguoiNopNhan, @GhiChu, @ThoiGian,
-               @NguoiTaoId, @TrangThai, NULL, @MaHoaDon);
-              """
-            : """
-              INSERT INTO phieu_chi
-              (ma_phieu_chi, chi_nhanh_id, nhom_chi_phi_id, so_tien, phuong_thuc,
-               noi_dung, nguoi_nop_nhan, ghi_chu, thoi_gian_chi,
-               nguoi_thuc_hien_id, trang_thai)
-              VALUES
-              (@MaPhieu, @ChiNhanhId, @NhomChiPhiId, @SoTien, @PhuongThuc,
-               @NoiDung, @NguoiNopNhan, @GhiChu, @ThoiGian,
-               @NguoiTaoId, @TrangThai);
-              """;
-
-        var tenKhach = khachHangId is null or 0
-            ? null
-            : await connection.ExecuteScalarAsync<string>(
-                "SELECT NULLIF(TRIM(ten_khach_hang), '') FROM khach_hang WHERE id = @Id LIMIT 1;",
+        var khachRow = khachHangId is null or 0
+            ? (Ma: (string?)null, Ten: (string?)null)
+            : await connection.QueryFirstOrDefaultAsync<(string? Ma, string? Ten)>(
+                "SELECT NULLIF(TRIM(ma_khach_hang), '') AS Ma, NULLIF(TRIM(ten_khach_hang), '') AS Ten FROM khach_hang WHERE id = @Id LIMIT 1;",
                 new { Id = khachHangId },
                 transaction);
+
+        var coCotKhachHang = _hasPhieuQuyKhachHangColumns == true;
+        var cols = new List<string>
+        {
+            "ma_phieu_chi", "loai_phieu", "chi_nhanh_id", "nhom_chi_phi_id", "so_tien", "phuong_thuc",
+            "noi_dung", "nguoi_nop_nhan", "ghi_chu", "thoi_gian_chi", "nguoi_thuc_hien_id", "trang_thai"
+        };
+        var vals = new List<string>
+        {
+            "@MaPhieu", "'THU'", "@ChiNhanhId", "@NhomChiPhiId", "@SoTien", "@PhuongThuc",
+            "@NoiDung", "@NguoiNopNhan", "@GhiChu", "@ThoiGian", "@NguoiTaoId", "@TrangThai"
+        };
+        if (coCotLienKet)
+        {
+            cols.Add("hoa_don_ban_hang_id");
+            cols.Add("ma_hoa_don");
+            vals.Add("NULL");
+            vals.Add("@MaHoaDon");
+        }
+        if (coCotKhachHang)
+        {
+            cols.Add("khach_hang_id");
+            cols.Add("ma_khach_hang");
+            vals.Add("@KhachHangId");
+            vals.Add("@MaKhachHang");
+        }
+
+        var insertPhieuSql = $"INSERT INTO phieu_chi ({string.Join(", ", cols)}) VALUES ({string.Join(", ", vals)});";
 
         await connection.ExecuteAsync(
             insertPhieuSql,
@@ -7077,12 +7210,14 @@ public sealed partial class DatabaseService
                 SoTien = thu,
                 PhuongThuc = ChuanHoaPhuongThuc(phuongThucThanhToan),
                 NoiDung = noiDung,
-                NguoiNopNhan = Truncate150(tenKhach),
+                NguoiNopNhan = Truncate150(khachRow.Ten),
                 GhiChu = ghiChuPhieu,
                 ThoiGian = now,
                 NguoiTaoId = userId,
                 TrangThai = TrangThaiPhieuHoanThanh,
-                MaHoaDon = maHoaDon
+                MaHoaDon = maHoaDon,
+                KhachHangId = khachHangId is > 0 ? khachHangId : null,
+                MaKhachHang = khachRow.Ma
             },
             transaction);
 
@@ -7120,8 +7255,10 @@ public sealed partial class DatabaseService
         var userId = nguoiThucHienId ?? Session.CurrentUser?.Id;
         await EnsureBangLichSuThanhToanKhachHangAsync();
         await EnsurePhieuQuyCancelColumnsAsync();
+        await EnsureDebtSnapshotSchemaAsync();
         var coCotKiotViet = await DamBaoCotDuLieuKiotVietAsync();
         var coCotLienKet = await EnsurePhieuQuyHoaDonColumnsAsync();
+        var coCotKhachHang = await EnsurePhieuQuyKhachHangColumnsAsync();
         await EnsureAuditTableAsync();
 
         await using var connection = await OpenAsync();
@@ -7195,7 +7332,8 @@ public sealed partial class DatabaseService
                 }
             }
 
-            var bieuThucConNo = TaoBieuThucTienKhachHang(false, "kh.id", coCotKiotViet).NoHienTai;
+            var bieuThucConNo = TaoBieuThucTienKhachHang(
+                false, "kh.id", coCotKiotViet, _daDamBaoBangSnapshotCongNo, coCotKhachHang).NoHienTai;
             var conNoHienTai = await connection.ExecuteScalarAsync<decimal>(
                 $"""
                 SELECT {bieuThucConNo}
@@ -7259,13 +7397,16 @@ public sealed partial class DatabaseService
                 transaction,
                 maPhieuThu,
                 chiNhanhCuaKhach,
+                khachHangId,
+                khach.MaKhachHang,
                 tenKhach,
                 soTien,
                 phuongThucThanhToan,
                 ghiChu,
                 now,
                 userId,
-                coCotLienKet);
+                coCotLienKet,
+                coCotKhachHang);
 
             var conLai = tienThanhToanCongNo;
             var tongDaThuHoaDon = 0m;
@@ -7490,13 +7631,16 @@ public sealed partial class DatabaseService
         MySqlTransaction transaction,
         string maPhieu,
         uint chiNhanhId,
+        uint khachHangId,
+        string? maKhachHang,
         string? tenKhach,
         decimal soTien,
         string? phuongThucThanhToan,
         string? ghiChu,
         DateTime now,
         uint? userId,
-        bool coCotLienKet)
+        bool coCotLienKet,
+        bool coCotKhachHang)
     {
         var idNhomThuKhachHang = await LayIdNhomChiPhiTheoMaAsync(connection, transaction, "THU_KHACH_HANG");
         const string noiDung = "Thu nợ khách hàng";
@@ -7504,27 +7648,32 @@ public sealed partial class DatabaseService
             ? noiDung
             : $"{noiDung}. {ghiChu.Trim()}";
 
-        var insertPhieuSql = coCotLienKet
-            ? """
-              INSERT INTO phieu_chi
-              (ma_phieu_chi, chi_nhanh_id, nhom_chi_phi_id, so_tien, phuong_thuc,
-               noi_dung, nguoi_nop_nhan, ghi_chu, thoi_gian_chi,
-               nguoi_thuc_hien_id, trang_thai, hoa_don_ban_hang_id, ma_hoa_don)
-              VALUES
-              (@MaPhieu, @ChiNhanhId, @NhomChiPhiId, @SoTien, @PhuongThuc,
-               @NoiDung, @NguoiNopNhan, @GhiChu, @ThoiGian,
-               @NguoiTaoId, @TrangThai, NULL, NULL);
-              """
-            : """
-              INSERT INTO phieu_chi
-              (ma_phieu_chi, chi_nhanh_id, nhom_chi_phi_id, so_tien, phuong_thuc,
-               noi_dung, nguoi_nop_nhan, ghi_chu, thoi_gian_chi,
-               nguoi_thuc_hien_id, trang_thai)
-              VALUES
-              (@MaPhieu, @ChiNhanhId, @NhomChiPhiId, @SoTien, @PhuongThuc,
-               @NoiDung, @NguoiNopNhan, @GhiChu, @ThoiGian,
-               @NguoiTaoId, @TrangThai);
-              """;
+        var cols = new List<string>
+        {
+            "ma_phieu_chi", "loai_phieu", "chi_nhanh_id", "nhom_chi_phi_id", "so_tien", "phuong_thuc",
+            "noi_dung", "nguoi_nop_nhan", "ghi_chu", "thoi_gian_chi", "nguoi_thuc_hien_id", "trang_thai"
+        };
+        var vals = new List<string>
+        {
+            "@MaPhieu", "'THU'", "@ChiNhanhId", "@NhomChiPhiId", "@SoTien", "@PhuongThuc",
+            "@NoiDung", "@NguoiNopNhan", "@GhiChu", "@ThoiGian", "@NguoiTaoId", "@TrangThai"
+        };
+        if (coCotLienKet)
+        {
+            cols.Add("hoa_don_ban_hang_id");
+            cols.Add("ma_hoa_don");
+            vals.Add("NULL");
+            vals.Add("NULL");
+        }
+        if (coCotKhachHang)
+        {
+            cols.Add("khach_hang_id");
+            cols.Add("ma_khach_hang");
+            vals.Add("@KhachHangId");
+            vals.Add("@MaKhachHang");
+        }
+
+        var insertPhieuSql = $"INSERT INTO phieu_chi ({string.Join(", ", cols)}) VALUES ({string.Join(", ", vals)});";
 
         await connection.ExecuteAsync(
             insertPhieuSql,
@@ -7540,7 +7689,9 @@ public sealed partial class DatabaseService
                 GhiChu = ghiChuPhieu,
                 ThoiGian = now,
                 NguoiTaoId = userId,
-                TrangThai = TrangThaiPhieuHoanThanh
+                TrangThai = TrangThaiPhieuHoanThanh,
+                KhachHangId = khachHangId > 0 ? (uint?)khachHangId : null,
+                MaKhachHang = string.IsNullOrWhiteSpace(maKhachHang) ? null : maKhachHang.Trim()
             },
             transaction);
     }
@@ -9205,35 +9356,33 @@ public sealed partial class DatabaseService
         if (debtAmount > 0)
             ghiChu += $" Còn nợ {debtAmount:N0} ghi vào sổ công nợ khách hàng.";
 
-        var sql = coCotLienKet
-            ? """
-              INSERT INTO phieu_chi
-              (
-                  ma_phieu_chi, chi_nhanh_id, nhom_chi_phi_id, so_tien, phuong_thuc,
-                  noi_dung, nguoi_nop_nhan, ghi_chu, thoi_gian_chi,
-                  nguoi_thuc_hien_id, trang_thai, hoa_don_ban_hang_id, ma_hoa_don
-              )
-              VALUES
-              (
-                  @MaPhieu, @ChiNhanhId, @NhomChiPhiId, @SoTien, @PhuongThuc,
-                  @NoiDung, @NguoiNopNhan, @GhiChu, @ThoiGian,
-                  @NguoiTaoId, @TrangThai, @HoaDonId, @MaHoaDon
-              );
-              """
-            : """
-              INSERT INTO phieu_chi
-              (
-                  ma_phieu_chi, chi_nhanh_id, nhom_chi_phi_id, so_tien, phuong_thuc,
-                  noi_dung, nguoi_nop_nhan, ghi_chu, thoi_gian_chi,
-                  nguoi_thuc_hien_id, trang_thai
-              )
-              VALUES
-              (
-                  @MaPhieu, @ChiNhanhId, @NhomChiPhiId, @SoTien, @PhuongThuc,
-                  @NoiDung, @NguoiNopNhan, @GhiChu, @ThoiGian,
-                  @NguoiTaoId, @TrangThai
-              );
-              """;
+        var coCotKhachHang = _hasPhieuQuyKhachHangColumns == true;
+        var cols = new List<string>
+        {
+            "ma_phieu_chi", "loai_phieu", "chi_nhanh_id", "nhom_chi_phi_id", "so_tien", "phuong_thuc",
+            "noi_dung", "nguoi_nop_nhan", "ghi_chu", "thoi_gian_chi", "nguoi_thuc_hien_id", "trang_thai"
+        };
+        var vals = new List<string>
+        {
+            "@MaPhieu", "'THU'", "@ChiNhanhId", "@NhomChiPhiId", "@SoTien", "@PhuongThuc",
+            "@NoiDung", "@NguoiNopNhan", "@GhiChu", "@ThoiGian", "@NguoiTaoId", "@TrangThai"
+        };
+        if (coCotLienKet)
+        {
+            cols.Add("hoa_don_ban_hang_id");
+            cols.Add("ma_hoa_don");
+            vals.Add("@HoaDonId");
+            vals.Add("@MaHoaDon");
+        }
+        if (coCotKhachHang)
+        {
+            cols.Add("khach_hang_id");
+            cols.Add("ma_khach_hang");
+            vals.Add("@KhachHangId");
+            vals.Add("@MaKhachHang");
+        }
+
+        var sql = $"INSERT INTO phieu_chi ({string.Join(", ", cols)}) VALUES ({string.Join(", ", vals)});";
 
         await connection.ExecuteAsync(
             sql,
@@ -9251,7 +9400,9 @@ public sealed partial class DatabaseService
                 NguoiTaoId = userId,
                 TrangThai = TrangThaiPhieuHoanThanh,
                 HoaDonId = invoiceId,
-                MaHoaDon = invoiceCode
+                MaHoaDon = invoiceCode,
+                KhachHangId = customer is { Id: > 0 } ? (uint?)customer.Id : null,
+                MaKhachHang = string.IsNullOrWhiteSpace(customer?.MaKhachHang) ? null : customer.MaKhachHang.Trim()
             },
             transaction);
 
@@ -13320,6 +13471,152 @@ public sealed partial class DatabaseService
     }
 
     /// <summary>
+    /// Bảo đảm <c>phieu_chi</c> có hai cột liên kết trực tiếp với khách hàng:
+    /// <c>khach_hang_id</c> và <c>ma_khach_hang</c>, kèm index tra cứu nhanh.
+    /// Nhờ vậy phiếu thu độc lập tạo từ Sổ quỹ hoặc import từ file vẫn gắn đúng
+    /// khách hàng trong lịch sử công nợ mà không cần liên kết hóa đơn cụ thể.
+    /// </summary>
+    internal async Task<bool> EnsurePhieuQuyKhachHangColumnsAsync()
+    {
+        if (_hasPhieuQuyKhachHangColumns.HasValue)
+            return _hasPhieuQuyKhachHangColumns.Value;
+
+        await _khoaEnsurePhieuQuyKhachHang.WaitAsync();
+        try
+        {
+            if (_hasPhieuQuyKhachHangColumns.HasValue)
+                return _hasPhieuQuyKhachHangColumns.Value;
+
+            await using var connection = await OpenAsync();
+
+            var coCot = (await connection.QueryAsync<string>(
+                """
+                SELECT COLUMN_NAME FROM information_schema.COLUMNS
+                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'phieu_chi'
+                  AND COLUMN_NAME IN ('khach_hang_id', 'ma_khach_hang');
+                """)).AsList();
+
+            var daCoKhId = coCot.Any(c => string.Equals(c, "khach_hang_id", StringComparison.OrdinalIgnoreCase));
+            var daCoMaKh = coCot.Any(c => string.Equals(c, "ma_khach_hang", StringComparison.OrdinalIgnoreCase));
+
+            if (!daCoKhId)
+            {
+                try
+                {
+                    await connection.ExecuteAsync(
+                        "ALTER TABLE phieu_chi ADD COLUMN khach_hang_id INT UNSIGNED DEFAULT NULL;");
+                }
+                catch (MySqlException ex) when (ex.Number == 1060) { }
+            }
+
+            if (!daCoMaKh)
+            {
+                try
+                {
+                    await connection.ExecuteAsync(
+                        "ALTER TABLE phieu_chi ADD COLUMN ma_khach_hang VARCHAR(50) DEFAULT NULL;");
+                }
+                catch (MySqlException ex) when (ex.Number == 1060) { }
+            }
+
+            var coIndex = await connection.ExecuteScalarAsync<long>(
+                """
+                SELECT COUNT(*) FROM information_schema.STATISTICS
+                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'phieu_chi'
+                  AND INDEX_NAME = 'idx_phieu_chi_khach_hang_id';
+                """);
+
+            if (coIndex == 0)
+            {
+                try
+                {
+                    await connection.ExecuteAsync(
+                        "CREATE INDEX idx_phieu_chi_khach_hang_id ON phieu_chi (khach_hang_id, thoi_gian_chi);");
+                }
+                catch (MySqlException ex) when (ex.Number == 1061) { }
+            }
+
+            _hasPhieuQuyKhachHangColumns = true;
+        }
+        catch
+        {
+            _hasPhieuQuyKhachHangColumns = false;
+        }
+        finally
+        {
+            _khoaEnsurePhieuQuyKhachHang.Release();
+        }
+
+        return _hasPhieuQuyKhachHangColumns.Value;
+    }
+
+    internal static bool LaTenKhachLe(string? maKhach, string? tenKhach)
+    {
+        var ma = (maKhach ?? string.Empty).Trim();
+        var ten = (tenKhach ?? string.Empty).Trim();
+        if (string.Equals(ma, "KL", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(ma, "KHACH_LE", StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        var tenChuan = ChuanHoaChuoi(ten);
+        return tenChuan is "khach le" or "khachle" or "khach vang lai";
+    }
+
+    /// <summary>
+    /// Tra cứu chính xác 1 khách hàng theo mã (ưu tiên) hoặc theo tên chính xác duy nhất
+    /// (giữ nguyên dấu tiếng Việt, không ghép gần đúng, không ghép "Khách lẻ").
+    /// </summary>
+    private static async Task<(uint Id, string Ma)?> TraCuuKhachHangChinhXacAsync(
+        MySqlConnection connection,
+        MySqlTransaction? transaction,
+        string? maKhachHang,
+        string? tenKhachHang)
+    {
+        var maClean = (maKhachHang ?? string.Empty).Trim();
+        if (maClean.Length > 0 && !LaTenKhachLe(maClean, null))
+        {
+            var byCode = await connection.QueryFirstOrDefaultAsync<(uint Id, string Ma, string Ten)?>(
+                """
+                SELECT id AS Id, COALESCE(ma_khach_hang, '') AS Ma, COALESCE(ten_khach_hang, '') AS Ten
+                FROM khach_hang
+                WHERE TRIM(ma_khach_hang) = @Ma
+                LIMIT 1;
+                """,
+                new { Ma = maClean },
+                transaction);
+
+            if (byCode.HasValue && byCode.Value.Id > 0 && !LaTenKhachLe(byCode.Value.Ma, byCode.Value.Ten))
+                return (byCode.Value.Id, byCode.Value.Ma.Trim());
+            return null;
+        }
+
+        var tenClean = (tenKhachHang ?? string.Empty).Trim();
+        if (tenClean.Length == 0 || LaTenKhachLe(null, tenClean))
+            return null;
+
+        var candidates = (await connection.QueryAsync<(uint Id, string Ma, string Ten)>(
+            """
+            SELECT id AS Id, COALESCE(ma_khach_hang, '') AS Ma, COALESCE(ten_khach_hang, '') AS Ten
+            FROM khach_hang
+            WHERE trang_thai = 1
+              AND TRIM(ten_khach_hang) = @Ten;
+            """,
+            new { Ten = tenClean },
+            transaction)).AsList();
+
+        // MySQL utf8mb4_unicode_ci coi "Lê Minh" = "Lệ Minh"; phải lọc lại chính xác
+        // có phân biệt dấu tiếng Việt trong C# và chỉ nhận khi duy nhất 1 khách hàng khớp.
+        var exactMatches = candidates
+            .Where(c => !LaTenKhachLe(c.Ma, c.Ten)
+                        && string.Equals(c.Ten.Trim(), tenClean, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        return exactMatches.Count == 1
+            ? (exactMatches[0].Id, exactMatches[0].Ma.Trim())
+            : null;
+    }
+
+    /// <summary>
     /// Trả về id của một loại thu/chi theo mã (<c>nhom_chi_phi.ma_nhom</c>),
     /// <c>null</c> nếu danh mục chưa tồn tại. Dùng để gắn đúng loại
     /// "Thu khách hàng" / "Chi nhà cung cấp" cho các phiếu quỹ do hệ thống tự
@@ -14319,6 +14616,44 @@ public sealed partial class DatabaseService
             danhMuc.QuyTheoTen[ChuanHoaChuoi(danhMuc.PhuongThucMacDinh)] = danhMuc.PhuongThucMacDinh;
         }
 
+        // Danh mục khách hàng để ánh xạ chính xác phiếu thu import từ file.
+        // Ưu tiên mã khách hàng; nếu file chỉ có tên thì chỉ ánh xạ khi tên chính xác
+        // (giữ nguyên dấu tiếng Việt) xuất hiện duy nhất một lần và không phải Khách lẻ.
+        const string sqlKhachHang = """
+        SELECT id AS Id,
+               COALESCE(TRIM(ma_khach_hang), '') AS Ma,
+               COALESCE(TRIM(ten_khach_hang), '') AS Ten
+        FROM khach_hang
+        WHERE trang_thai = 1;
+        """;
+
+        var khachTheoTenCount = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var khachList = (await connection.QueryAsync<(uint Id, string Ma, string Ten)>(sqlKhachHang)).AsList();
+
+        foreach (var kh in khachList)
+        {
+            if (LaTenKhachLe(kh.Ma, kh.Ten))
+                continue;
+
+            if (kh.Ma.Length > 0 && !danhMuc.KhachHangTheoMa.ContainsKey(kh.Ma))
+                danhMuc.KhachHangTheoMa[kh.Ma] = kh;
+
+            if (kh.Ten.Length > 0)
+            {
+                khachTheoTenCount.TryGetValue(kh.Ten, out var count);
+                khachTheoTenCount[kh.Ten] = count + 1;
+            }
+        }
+
+        foreach (var kh in khachList)
+        {
+            if (LaTenKhachLe(kh.Ma, kh.Ten) || kh.Ten.Length == 0)
+                continue;
+
+            if (khachTheoTenCount.TryGetValue(kh.Ten, out var count) && count == 1)
+                danhMuc.KhachHangTheoTenDuyNhat[kh.Ten] = kh;
+        }
+
         return danhMuc;
     }
 
@@ -14379,6 +14714,8 @@ public sealed partial class DatabaseService
         };
 
         var coCotMoi = await EnsurePhieuQuyExtraColumnsAsync();
+        var coCotKhachHang = await EnsurePhieuQuyKhachHangColumnsAsync();
+        var khachHangAnhHuong = new HashSet<uint>();
 
         await using var connection = await OpenAsync();
         await using var transaction = await connection.BeginTransactionAsync();
@@ -14406,24 +14743,59 @@ public sealed partial class DatabaseService
                         : "PC" + (soThuTuChi++).ToString("D4", CultureInfo.InvariantCulture);
                 }
 
-                const string sqlThem = """
+                uint? khachHangIdGhi = dong.KhachHangId;
+                string? maKhachHangGhi = string.IsNullOrWhiteSpace(dong.MaKhachHang)
+                    ? null
+                    : dong.MaKhachHang.Trim();
+
+                // Nếu caller truyền trực tiếp SoQuyImportRow chưa tra cứu sẵn (ví dụ test),
+                // vẫn ánh xạ chính xác theo mã hoặc tên duy nhất ngay trong transaction.
+                if (dong.LaThu && !khachHangIdGhi.HasValue
+                    && (!string.IsNullOrWhiteSpace(dong.MaKhachHangRaw) || !string.IsNullOrWhiteSpace(dong.NguoiNopNhan)))
+                {
+                    var khachKhop = await TraCuuKhachHangChinhXacAsync(
+                        connection, transaction, dong.MaKhachHangRaw, dong.NguoiNopNhan);
+                    if (khachKhop.HasValue)
+                    {
+                        khachHangIdGhi = khachKhop.Value.Id;
+                        maKhachHangGhi = khachKhop.Value.Ma;
+                    }
+                }
+
+                var cotKhachInsert = coCotKhachHang ? ", khach_hang_id, ma_khach_hang" : "";
+                var valKhachInsert = coCotKhachHang ? ", @KhachHangId, @MaKhachHang" : "";
+
+                var sqlThem = $"""
                 INSERT INTO phieu_chi
-                    (ma_phieu_chi, loai_phieu, chi_nhanh_id, nhom_chi_phi_id, so_tien, phuong_thuc, noi_dung, thoi_gian_chi, nguoi_thuc_hien_id, trang_thai)
+                    (ma_phieu_chi, loai_phieu, chi_nhanh_id, nhom_chi_phi_id, so_tien, phuong_thuc, noi_dung, thoi_gian_chi, nguoi_thuc_hien_id, trang_thai{cotKhachInsert})
                 VALUES
-                    (@MaPhieu, @LoaiPhieu, @ChiNhanhId, @NhomChiPhiId, @SoTien, @PhuongThuc, @NoiDung, @ThoiGian, @NguoiTaoId, @TrangThai);
+                    (@MaPhieu, @LoaiPhieu, @ChiNhanhId, @NhomChiPhiId, @SoTien, @PhuongThuc, @NoiDung, @ThoiGian, @NguoiTaoId, @TrangThai{valKhachInsert});
                 """;
 
-                const string sqlThemDayDu = """
+                var sqlThemDayDu = $"""
                 INSERT INTO phieu_chi
-                    (ma_phieu_chi, loai_phieu, chi_nhanh_id, nhom_chi_phi_id, so_tien, phuong_thuc, noi_dung, nguoi_nop_nhan, ghi_chu, thoi_gian_chi, nguoi_thuc_hien_id, trang_thai)
+                    (ma_phieu_chi, loai_phieu, chi_nhanh_id, nhom_chi_phi_id, so_tien, phuong_thuc, noi_dung, nguoi_nop_nhan, ghi_chu, thoi_gian_chi, nguoi_thuc_hien_id, trang_thai{cotKhachInsert})
                 VALUES
-                    (@MaPhieu, @LoaiPhieu, @ChiNhanhId, @NhomChiPhiId, @SoTien, @PhuongThuc, @NoiDung, @NguoiNopNhan, @GhiChu, @ThoiGian, @NguoiTaoId, @TrangThai);
+                    (@MaPhieu, @LoaiPhieu, @ChiNhanhId, @NhomChiPhiId, @SoTien, @PhuongThuc, @NoiDung, @NguoiNopNhan, @GhiChu, @ThoiGian, @NguoiTaoId, @TrangThai{valKhachInsert});
                 """;
 
                 if (dong.MaPhieuDaTonTai && xuLyTrung == XuLyPhieuTrung.ThayThe)
                 {
+                    if (coCotKhachHang)
+                    {
+                        var khCuId = await connection.ExecuteScalarAsync<uint?>(
+                            "SELECT khach_hang_id FROM phieu_chi WHERE ma_phieu_chi = @MaPhieu LIMIT 1;",
+                            new { MaPhieu = maPhieu },
+                            transaction);
+                        if (khCuId is > 0)
+                            khachHangAnhHuong.Add(khCuId.Value);
+                    }
+
                     var capNhatCotMoi = coCotMoi
                         ? ", nguoi_nop_nhan = @NguoiNopNhan, ghi_chu = @GhiChu"
+                        : "";
+                    var capNhatCotKhach = coCotKhachHang
+                        ? ", khach_hang_id = @KhachHangId, ma_khach_hang = @MaKhachHang"
                         : "";
 
                     var sqlCapNhat = $"""
@@ -14432,7 +14804,7 @@ public sealed partial class DatabaseService
                         nhom_chi_phi_id = @NhomChiPhiId,
                         so_tien = @SoTien,
                         phuong_thuc = COALESCE(@PhuongThuc, phuong_thuc),
-                        noi_dung = @NoiDung{capNhatCotMoi},
+                        noi_dung = @NoiDung{capNhatCotMoi}{capNhatCotKhach},
                         thoi_gian_chi = @ThoiGian,
                         nguoi_thuc_hien_id = COALESCE(@NguoiTaoId, nguoi_thuc_hien_id),
                         trang_thai = @TrangThai
@@ -14443,7 +14815,9 @@ public sealed partial class DatabaseService
                         maPhieu,
                         chiNhanhId,
                         dong,
-                        phuongThuc: dong.PhuongThuc), transaction);
+                        phuongThuc: dong.PhuongThuc,
+                        khachHangId: khachHangIdGhi,
+                        maKhachHang: maKhachHangGhi), transaction);
 
                     // UPDATE không sinh mã mới nên vẫn cần nới số thứ tự về sau mã vừa dùng.
                     if (maPhieu.StartsWith("PT", StringComparison.OrdinalIgnoreCase))
@@ -14454,6 +14828,8 @@ public sealed partial class DatabaseService
                     if (soDongCapNhat > 0)
                     {
                         ketQua.SoCapNhat++;
+                        if (khachHangIdGhi is > 0)
+                            khachHangAnhHuong.Add(khachHangIdGhi.Value);
                     }
                     else
                     {
@@ -14470,10 +14846,18 @@ public sealed partial class DatabaseService
                 {
                     await connection.ExecuteAsync(
                         coCotMoi ? sqlThemDayDu : sqlThem,
-                        TaoThamSoGhiPhieu(maPhieu, chiNhanhId, dong, phuongThuc: dong.PhuongThuc),
+                        TaoThamSoGhiPhieu(
+                            maPhieu,
+                            chiNhanhId,
+                            dong,
+                            phuongThuc: dong.PhuongThuc,
+                            khachHangId: khachHangIdGhi,
+                            maKhachHang: maKhachHangGhi),
                         transaction);
 
                     ketQua.SoThemMoi++;
+                    if (khachHangIdGhi is > 0)
+                        khachHangAnhHuong.Add(khachHangIdGhi.Value);
                 }
 
                 dongDaXuLy++;
@@ -14491,6 +14875,19 @@ public sealed partial class DatabaseService
             }
 
             await transaction.CommitAsync();
+
+            // Đồng bộ lại lịch sử công nợ cho các khách hàng có phiếu thu được thêm/cập nhật.
+            foreach (var khId in khachHangAnhHuong)
+            {
+                try
+                {
+                    await RecalculateDebtSnapshotsAsync(true, khId);
+                }
+                catch (Exception exSnap)
+                {
+                    SafeLog.WriteError($"Khong tinh lai duoc snapshot cong no sau import cho KH {khId}", exSnap);
+                }
+            }
 
             return ketQua;
         }
@@ -14517,7 +14914,9 @@ public sealed partial class DatabaseService
         string maPhieu,
         uint chiNhanhId,
         SoQuyImportRow dong,
-        string? phuongThuc)
+        string? phuongThuc,
+        uint? khachHangId = null,
+        string? maKhachHang = null)
     {
         return new
         {
@@ -14534,7 +14933,9 @@ public sealed partial class DatabaseService
             GhiChu = string.IsNullOrWhiteSpace(dong.GhiChu) ? null : dong.GhiChu.Trim(),
             ThoiGian = dong.ThoiGian,
             NguoiTaoId = dong.NguoiTaoId,
-            TrangThai = dong.TrangThai
+            TrangThai = dong.TrangThai,
+            KhachHangId = khachHangId,
+            MaKhachHang = string.IsNullOrWhiteSpace(maKhachHang) ? null : maKhachHang.Trim()
         };
     }
 
@@ -14633,7 +15034,9 @@ public sealed partial class DatabaseService
         uint? nguoiTaoId,
         string? nguoiNopNhan,
         string? noiDung,
-        string? ghiChu)
+        string? ghiChu,
+        uint? khachHangId = null,
+        string? maKhachHang = null)
     {
         if (string.IsNullOrWhiteSpace(maPhieu))
             throw new InvalidOperationException("Thiếu mã phiếu khi lưu sổ quỹ.");
@@ -14642,6 +15045,7 @@ public sealed partial class DatabaseService
             throw new InvalidOperationException("Số tiền phải lớn hơn 0.");
 
         var coCotMoi = await EnsurePhieuQuyExtraColumnsAsync();
+        var coCotKhachHang = await EnsurePhieuQuyKhachHangColumnsAsync();
 
         await using var connection = await OpenAsync();
 
@@ -14658,6 +15062,26 @@ public sealed partial class DatabaseService
             laPhieuThu ? PermissionKeys.CashBookCreateReceipt : PermissionKeys.CashBookCreatePayment,
             laPhieuThu ? "Bạn không có quyền tạo phiếu thu." : "Bạn không có quyền tạo phiếu chi.");
 
+        uint? khachHangIdLuu = khachHangId is > 0 ? khachHangId : null;
+        string? maKhachHangLuu = string.IsNullOrWhiteSpace(maKhachHang) ? null : maKhachHang.Trim();
+
+        if (laPhieuThu && !khachHangIdLuu.HasValue)
+        {
+            var khachKhop = await TraCuuKhachHangChinhXacAsync(
+                connection, null, maKhachHangLuu, nguoiNopNhan);
+            if (khachKhop.HasValue)
+            {
+                khachHangIdLuu = khachKhop.Value.Id;
+                maKhachHangLuu = khachKhop.Value.Ma;
+            }
+        }
+        else if (khachHangIdLuu.HasValue && string.IsNullOrWhiteSpace(maKhachHangLuu))
+        {
+            maKhachHangLuu = await connection.ExecuteScalarAsync<string?>(
+                "SELECT NULLIF(TRIM(ma_khach_hang), '') FROM khach_hang WHERE id = @Id LIMIT 1;",
+                new { Id = khachHangIdLuu.Value });
+        }
+
         // Cột tùy chọn được ghép vào danh sách hàng/cột; mọi giá trị vẫn đi qua tham số
         // nên không có chuyện dán chuỗi của người dùng vào SQL.
         var danhSachCot = "(ma_phieu_chi, loai_phieu, chi_nhanh_id, nhom_chi_phi_id, so_tien, phuong_thuc, noi_dung";
@@ -14667,6 +15091,12 @@ public sealed partial class DatabaseService
         {
             danhSachCot += ", nguoi_nop_nhan, ghi_chu";
             danhSachGiaTri += ", @NguoiNopNhan, @GhiChu";
+        }
+
+        if (coCotKhachHang)
+        {
+            danhSachCot += ", khach_hang_id, ma_khach_hang";
+            danhSachGiaTri += ", @KhachHangId, @MaKhachHang";
         }
 
         danhSachCot += ", thoi_gian_chi, nguoi_thuc_hien_id, trang_thai)";
@@ -14686,11 +15116,18 @@ public sealed partial class DatabaseService
             NoiDung = string.IsNullOrWhiteSpace(noiDung) ? null : noiDung.Trim(),
             NguoiNopNhan = Truncate150(nguoiNopNhan),
             GhiChu = string.IsNullOrWhiteSpace(ghiChu) ? null : ghiChu.Trim(),
+            KhachHangId = khachHangIdLuu,
+            MaKhachHang = maKhachHangLuu,
             ThoiGian = thoiGian,
             NguoiTaoId = nguoiTaoId,
             TrangThai = TrangThaiPhieuHoanThanh
         });
         var phieuId = await connection.ExecuteScalarAsync<ulong?>("SELECT LAST_INSERT_ID();");
+
+        if (khachHangIdLuu is > 0)
+        {
+            await RecalculateDebtSnapshotsAsync(true, khachHangIdLuu.Value);
+        }
 
         var phuongThucNorm = string.IsNullOrWhiteSpace(phuongThuc) ? "TIEN_MAT" : phuongThuc.Trim().ToUpperInvariant();
         await LogSubAccountActivityAsync(
@@ -14740,12 +15177,18 @@ public sealed partial class DatabaseService
             throw new InvalidOperationException("Số tiền phải lớn hơn 0.");
 
         var coCotMoi = await EnsurePhieuQuyExtraColumnsAsync();
+        var coCotKhachHang = await EnsurePhieuQuyKhachHangColumnsAsync();
 
         await using var connection = await OpenAsync();
 
         // Phiếu nhập từ file có thể mang mã TT/CTM... nên phải đọc loại đã lưu,
         // không được suy loại chỉ từ tiền tố PT/PC.
         var maClean = maPhieu.Trim();
+        var khachHangCuId = coCotKhachHang
+            ? await connection.ExecuteScalarAsync<uint?>(
+                "SELECT khach_hang_id FROM phieu_chi WHERE ma_phieu_chi = @MaPhieu LIMIT 1;",
+                new { MaPhieu = maClean })
+            : null;
         var cuSql = coCotMoi
             ? """
               SELECT id AS Id,
@@ -14783,9 +15226,33 @@ public sealed partial class DatabaseService
         var loaiPhieu = cu?.LoaiPhieu;
         var laPhieuThu = LaPhieuThu(loaiPhieu, maClean);
 
+        uint? khachHangMoiId = khachHangCuId;
+        string? maKhachHangMoi = null;
+        if (coCotKhachHang && laPhieuThu)
+        {
+            var khKhop = await TraCuuKhachHangChinhXacAsync(connection, null, null, nguoiNopNhan);
+            if (khKhop.HasValue)
+            {
+                khachHangMoiId = khKhop.Value.Id;
+                maKhachHangMoi = khKhop.Value.Ma;
+            }
+            else if (!string.Equals(cu?.NguoiNopNhan?.Trim() ?? "", nguoiNopNhan?.Trim() ?? "", StringComparison.OrdinalIgnoreCase))
+            {
+                khachHangMoiId = null;
+                maKhachHangMoi = null;
+            }
+            else if (khachHangMoiId is > 0)
+            {
+                maKhachHangMoi = await connection.ExecuteScalarAsync<string?>(
+                    "SELECT NULLIF(TRIM(ma_khach_hang), '') FROM khach_hang WHERE id = @Id LIMIT 1;",
+                    new { Id = khachHangMoiId.Value });
+            }
+        }
+
         // Hai cột mới chỉ xuất hiện trong câu UPDATE khi migration đã chạy, tránh lỗi
         // "Unknown column" với database cũ. Giá trị vẫn đi qua tham số.
         var capNhatCotMoi = coCotMoi ? ", nguoi_nop_nhan = @NguoiNopNhan, ghi_chu = @GhiChu" : "";
+        var capNhatCotKhach = coCotKhachHang ? ", khach_hang_id = @KhachHangId, ma_khach_hang = @MaKhachHang" : "";
 
         var sql = $"""
         UPDATE phieu_chi
@@ -14793,7 +15260,7 @@ public sealed partial class DatabaseService
             thoi_gian_chi = @ThoiGian,
             nhom_chi_phi_id = @NhomChiPhiId,
             phuong_thuc = @PhuongThuc,
-            noi_dung = @NoiDung{capNhatCotMoi}
+            noi_dung = @NoiDung{capNhatCotMoi}{capNhatCotKhach}
         WHERE ma_phieu_chi = @MaPhieu
           AND trang_thai <> @TrangThaiHuy
         LIMIT 1;
@@ -14814,11 +15281,17 @@ public sealed partial class DatabaseService
             NoiDung = noiDungMoi,
             NguoiNopNhan = nguoiMoi,
             GhiChu = ghiChuMoi,
+            KhachHangId = khachHangMoiId,
+            MaKhachHang = maKhachHangMoi,
             TrangThaiHuy = TrangThaiPhieuHuy
         });
 
         if (affected > 0)
         {
+            if (khachHangCuId is > 0)
+                await RecalculateDebtSnapshotsAsync(true, khachHangCuId.Value);
+            if (khachHangMoiId is > 0 && khachHangMoiId != khachHangCuId)
+                await RecalculateDebtSnapshotsAsync(true, khachHangMoiId.Value);
             var truongList = new List<string>();
             var truocList = new List<string>();
             var sauList = new List<string>();

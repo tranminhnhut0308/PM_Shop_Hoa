@@ -48,6 +48,17 @@ public static class DebtSnapshotCalculator
                         ? "SO_DU_TRA_TRUOC"
                         : tienThanhToan > 0m ? NguonTienTheoLoai(giaoDich.Loai) : string.Empty;
                 }
+                else if (giaoDich.Loai is LoaiGiaoDichCongNo.DieuChinh or LoaiGiaoDichCongNo.HoanTien)
+                {
+                    congNo = congNoTruoc + giaoDich.SoTienDieuChinh;
+                    nguonTien = string.Empty;
+                }
+                else if (giaoDich.Loai == LoaiGiaoDichCongNo.TraHang)
+                {
+                    var bienDong = giaoDich.SoTienDieuChinh != 0m ? giaoDich.SoTienDieuChinh : -tienThanhToan;
+                    congNo = congNoTruoc + bienDong;
+                    nguonTien = string.Empty;
+                }
                 else
                 {
                     congNo = congNoTruoc - tienThanhToan;
@@ -74,6 +85,17 @@ public static class DebtSnapshotCalculator
                         ? "SO_DU_TRA_TRUOC"
                         : tienThanhToan > 0m ? NguonTienTheoLoai(giaoDich.Loai) : string.Empty;
                 }
+                else if (giaoDich.Loai is LoaiGiaoDichCongNo.DieuChinh or LoaiGiaoDichCongNo.HoanTien)
+                {
+                    congNo = congNoTruoc + giaoDich.SoTienDieuChinh;
+                    nguonTien = string.Empty;
+                }
+                else if (giaoDich.Loai == LoaiGiaoDichCongNo.TraHang)
+                {
+                    var bienDong = giaoDich.SoTienDieuChinh != 0m ? giaoDich.SoTienDieuChinh : -tienThanhToan;
+                    congNo = congNoTruoc + bienDong;
+                    nguonTien = string.Empty;
+                }
                 else
                 {
                     congNo = congNoTruoc - tienThanhToan;
@@ -82,10 +104,15 @@ public static class DebtSnapshotCalculator
 
                 if (congNo < 0m)
                 {
-                    traTruoc += -congNo;
+                    if (giaoDich.Loai is not (LoaiGiaoDichCongNo.DieuChinh or LoaiGiaoDichCongNo.HoanTien))
+                        traTruoc += -congNo;
                     congNo = 0m;
                 }
             }
+
+            var nguonGiaoDich = string.IsNullOrWhiteSpace(giaoDich.NguonGiaoDich)
+                ? NguonGiaoDichMacDinh(giaoDich.Loai)
+                : giaoDich.NguonGiaoDich.Trim().ToUpperInvariant();
 
             var snapshot = new SnapshotCongNo
             {
@@ -95,9 +122,11 @@ public static class DebtSnapshotCalculator
                 TongTienHoaDon = giaoDich.LaHoaDon ? Math.Max(0m, giaoDich.TongTienHoaDon) : 0m,
                 SoTienThanhToan = tienThanhToan,
                 NguonTienThanhToan = nguonTien,
+                NguonGiaoDich = nguonGiaoDich,
                 CongNoTruoc = congNoTruoc,
                 CongNoSau = congNo,
-                SoDuTraTruocSau = traTruoc
+                SoDuTraTruocSau = traTruoc,
+                GhiChu = giaoDich.GhiChu ?? string.Empty
             };
 
             tatCa.Add(snapshot);
@@ -160,17 +189,20 @@ public static class DebtSnapshotCalculator
 
     public static TongHopSnapshotCongNo TongHop(IEnumerable<SnapshotCongNo> snapshots)
     {
-        var danhSach = (snapshots ?? Enumerable.Empty<SnapshotCongNo>()).ToList();
-        var cuoi = danhSach
+        var danhSach = (snapshots ?? Enumerable.Empty<SnapshotCongNo>())
             .OrderBy(x => x.ThoiGian)
+            .ThenBy(x => XepLoai(x.Loai))
             .ThenBy(x => x.MaChungTu, StringComparer.Ordinal)
-            .LastOrDefault();
+            .ToList();
+        var cuoi = danhSach.LastOrDefault();
 
         return new TongHopSnapshotCongNo
         {
             TongSoGiaoDich = danhSach.Count,
             TongTienDaMua = danhSach.Where(x => x.LaHoaDon).Sum(x => x.TongTienHoaDon),
             TongTienDaThanhToan = danhSach.Sum(x => x.SoTienThanhToan),
+            TongPhatSinhTang = danhSach.Where(x => x.PhatSinhCongNo > 0m).Sum(x => x.PhatSinhCongNo),
+            TongPhatSinhGiam = danhSach.Where(x => x.PhatSinhCongNo < 0m).Sum(x => -x.PhatSinhCongNo),
             CongNoHienTai = cuoi?.CongNoSau ?? 0m,
             SoDuTraTruoc = cuoi?.SoDuTraTruocSau ?? 0m
         };
@@ -182,7 +214,22 @@ public static class DebtSnapshotCalculator
         LoaiGiaoDichCongNo.NhapHang => 0,
         LoaiGiaoDichCongNo.ThuNo => 1,
         LoaiGiaoDichCongNo.ThanhToan => 1,
-        _ => 2
+        LoaiGiaoDichCongNo.TraHang => 2,
+        LoaiGiaoDichCongNo.HoanTien => 3,
+        LoaiGiaoDichCongNo.DieuChinh => 4,
+        _ => 5
+    };
+
+    private static string NguonGiaoDichMacDinh(LoaiGiaoDichCongNo loai) => loai switch
+    {
+        LoaiGiaoDichCongNo.BanHang => "HOA_DON",
+        LoaiGiaoDichCongNo.NhapHang => "PHIEU_NHAP",
+        LoaiGiaoDichCongNo.ThuNo => "SO_QUY",
+        LoaiGiaoDichCongNo.ThanhToan => "SO_QUY",
+        LoaiGiaoDichCongNo.TraHang => "TRA_HANG",
+        LoaiGiaoDichCongNo.HoanTien => "HOAN_TIEN",
+        LoaiGiaoDichCongNo.DieuChinh => "DIEU_CHINH",
+        _ => string.Empty
     };
 
     private static string NguonTienTheoLoai(LoaiGiaoDichCongNo loai) => loai switch
