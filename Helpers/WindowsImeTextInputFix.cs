@@ -339,7 +339,10 @@ public class WindowsImeTextInputFix
             string? directResult = (rawFlags & GcsResultStr) != 0
                 ? ReadImmCompositionString(hWnd, (uint)GcsResultStr)
                 : null;
-            if (!string.IsNullOrEmpty(directResult) && focusedTb.IsEnabled && !focusedTb.IsReadOnly)
+            if (!string.IsNullOrEmpty(directResult)
+                && focusedTb.IsEnabled
+                && !focusedTb.IsReadOnly
+                && !NumericTextEdit.IsNumericKeyboardAttached(focusedTb))
             {
                 RecordPendingDuplicates(state, directResult);
                 InsertTextAtCaret(focusedTb, directResult);

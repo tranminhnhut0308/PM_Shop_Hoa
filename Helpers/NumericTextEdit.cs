@@ -80,6 +80,9 @@ public static class NumericTextEdit
     public static bool IsSelectAllAttached(TextBox textBox)
         => States.TryGetValue(textBox, out var state) && state.SelectAllAttached;
 
+    public static bool IsNumericKeyboardAttached(TextBox textBox)
+        => States.TryGetValue(textBox, out var state) && state.KeyboardConfigured;
+
     /// <summary>
     /// Kích hoạt SelectAll cho một lần nhận focus (dùng bởi handler GotFocus nội bộ
     /// hoặc khi gắn trễ ở tầng Bubble của Window cho lần focus đầu tiên).
@@ -229,6 +232,9 @@ public static class NumericTextEdit
             state.LastUnshiftedDigit = digit;
             state.LastUnshiftedDigitTick = Environment.TickCount64;
             state.UserInteractedSinceFocus = true;
+
+            e.Handled = true;
+            ReplaceSelection(textBox, state, digit.ToString());
             return;
         }
 

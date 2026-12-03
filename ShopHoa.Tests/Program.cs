@@ -315,6 +315,8 @@ internal class Program
 
         if (args.Contains("--verify-issue-138-gia-nhap", StringComparer.OrdinalIgnoreCase))
             return Issue138Verifier.Run();
+        if (args.Contains("--verify-tt-cn-ncc-input", StringComparer.OrdinalIgnoreCase))
+            return ThanhToanCongNoNccInputVerifier.Run() ? 0 : 1;
 
         if (args.Contains("--verify-issue-136", StringComparer.OrdinalIgnoreCase))
             return KiemTraIssue136_DonViTinhVaQuyDoi();
