@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using ClosedXML.Excel;
 using ShopHoa.Helpers;
 using ShopHoa.Models;
@@ -14,6 +15,185 @@ namespace ShopHoa.Services;
 /// </summary>
 public static class BaoCaoKhachHangExcel
 {
+    public static XLWorkbook TaoWorkbookCongNoChiTiet(
+        IReadOnlyList<BaoCaoCongNoKhachHang> reports,
+        ThongTinTiem thongTinTiem,
+        string chiNhanh,
+        string? nguoiLap = null)
+    {
+        var workbook = new XLWorkbook();
+        var summary = workbook.Worksheets.Add("Tổng hợp công nợ");
+        GhiSheetTongHopCongNo(summary, reports, thongTinTiem, chiNhanh, nguoiLap);
+
+        foreach (var report in reports)
+        {
+            var tenSheet = TaoTenSheet(report.MaKhachHang, report.TenKhachHang, workbook);
+            var sheet = workbook.Worksheets.Add(tenSheet);
+            GhiSheetCongNoKhachHang(sheet, report, thongTinTiem, chiNhanh, nguoiLap);
+        }
+
+        return workbook;
+    }
+
+    private static void GhiSheetTongHopCongNo(
+        IXLWorksheet ws,
+        IReadOnlyList<BaoCaoCongNoKhachHang> reports,
+        ThongTinTiem info,
+        string chiNhanh,
+        string? nguoiLap)
+    {
+        ws.Cell(1, 1).Value = (info.TenTiem ?? "").ToUpperInvariant();
+        ws.Cell(2, 1).Value = $"Chi nhánh: {chiNhanh}";
+        ws.Cell(3, 1).Value = $"Địa chỉ: {info.DiaChi}    Điện thoại: {info.SoDienThoai}";
+        ws.Cell(4, 1).Value = string.IsNullOrWhiteSpace(nguoiLap) ? "" : $"Người lập: {nguoiLap}";
+        ws.Cell(5, 1).Value = "TỔNG HỢP CÔNG NỢ CHI TIẾT KHÁCH HÀNG";
+        ws.Cell(6, 1).Value = reports.Count == 0
+            ? "Không có khách hàng trong phạm vi đã chọn"
+            : $"Từ ngày {reports[0].TuNgay:dd/MM/yyyy} đến ngày {reports[0].DenNgay:dd/MM/yyyy}";
+        ws.Range(5, 1, 5, 6).Merge();
+        ws.Range(5, 1, 5, 6).Style.Font.Bold = true;
+        ws.Range(5, 1, 5, 6).Style.Font.FontSize = 16;
+        ws.Range(5, 1, 5, 6).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+
+        var header = 8;
+        ExcelHelper.GhiTieuDeCot(ws, header,
+            "STT", "Mã khách hàng", "Khách hàng", "Điện thoại",
+            "Nợ đầu kỳ", "Phát sinh nợ", "Phát sinh có", "Nợ cuối kỳ");
+
+        var row = header + 1;
+        foreach (var report in reports)
+        {
+            ExcelHelper.GhiO_Chu(ws.Cell(row, 1), row - header, XLAlignmentHorizontalValues.Center);
+            ExcelHelper.GhiO_Chu(ws.Cell(row, 2), report.MaKhachHang);
+            ExcelHelper.GhiO_Chu(ws.Cell(row, 3), report.TenKhachHang);
+            ExcelHelper.GhiO_Chu(ws.Cell(row, 4), report.SoDienThoai);
+            ExcelHelper.GhiO_Tien(ws.Cell(row, 5), report.NoDauKy, true);
+            ExcelHelper.GhiO_Tien(ws.Cell(row, 6), report.PhatSinhNo, true);
+            ExcelHelper.GhiO_Tien(ws.Cell(row, 7), report.PhatSinhCo, true);
+            ExcelHelper.GhiO_Tien(ws.Cell(row, 8), report.NoCuoiKy, true);
+            row++;
+        }
+
+        if (reports.Count > 0)
+        {
+            ws.Cell(row, 3).Value = "TỔNG CỘNG";
+            ExcelHelper.GhiO_Tien(ws.Cell(row, 5), reports.Sum(x => x.NoDauKy), true);
+            ExcelHelper.GhiO_Tien(ws.Cell(row, 6), reports.Sum(x => x.PhatSinhNo), true);
+            ExcelHelper.GhiO_Tien(ws.Cell(row, 7), reports.Sum(x => x.PhatSinhCo), true);
+            ExcelHelper.GhiO_Tien(ws.Cell(row, 8), reports.Sum(x => x.NoCuoiKy), true);
+            ExcelHelper.DinhDangDongTongCong(ws, row, 1, 8);
+        }
+
+        ExcelHelper.HoanThienTrang(ws, header, Math.Max(row, header), 8, false, 12, 36);
+        ExcelHelper.ThietLapTrangIn(ws, XLPageOrientation.Landscape);
+    }
+
+    private static void GhiSheetCongNoKhachHang(
+        IXLWorksheet ws,
+        BaoCaoCongNoKhachHang report,
+        ThongTinTiem info,
+        string chiNhanh,
+        string? nguoiLap)
+    {
+        ws.Cell(1, 1).Value = (info.TenTiem ?? "").ToUpperInvariant();
+        ws.Cell(2, 1).Value = $"Chi nhánh: {chiNhanh}";
+        ws.Cell(3, 1).Value = $"Địa chỉ: {info.DiaChi}    Điện thoại: {info.SoDienThoai}";
+        ws.Cell(4, 1).Value = string.IsNullOrWhiteSpace(nguoiLap) ? "" : $"Người lập: {nguoiLap}";
+        ws.Cell(5, 1).Value = "CÔNG NỢ CHI TIẾT KHÁCH HÀNG";
+        ws.Cell(6, 1).Value = $"Từ ngày {report.TuNgay:dd/MM/yyyy} đến ngày {report.DenNgay:dd/MM/yyyy}";
+        ws.Range(5, 1, 5, 12).Merge();
+        ws.Range(5, 1, 5, 12).Style.Font.Bold = true;
+        ws.Range(5, 1, 5, 12).Style.Font.FontSize = 16;
+        ws.Range(5, 1, 5, 12).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+
+        ws.Cell(8, 1).Value = "Khách hàng";
+        ws.Cell(8, 2).Value = report.TenKhachHang;
+        ws.Cell(8, 5).Value = "Mã khách hàng";
+        ws.Cell(8, 6).Value = report.MaKhachHang;
+        ws.Cell(9, 1).Value = "Điện thoại";
+        ws.Cell(9, 2).Value = report.SoDienThoai;
+        ws.Cell(9, 5).Value = "Chi nhánh";
+        ws.Cell(9, 6).Value = string.IsNullOrWhiteSpace(report.ChiNhanh) ? chiNhanh : report.ChiNhanh;
+        ws.Range(8, 1, 9, 12).Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+        ws.Range(8, 1, 9, 12).Style.Border.InsideBorder = XLBorderStyleValues.Thin;
+        ws.Range(8, 1, 9, 12).Style.Border.OutsideBorderColor = XLColor.FromHtml(ExcelHelper.MauVien);
+        ws.Range(8, 1, 9, 12).Style.Border.InsideBorderColor = XLColor.FromHtml(ExcelHelper.MauVien);
+
+        ws.Cell(11, 1).Value = "Nợ đầu kỳ";
+        ws.Cell(11, 4).Value = "Phát sinh trong kỳ";
+        ws.Cell(11, 7).Value = "Nợ cuối kỳ";
+        ExcelHelper.GhiO_Tien(ws.Cell(12, 1), report.NoDauKy, true);
+        ExcelHelper.GhiO_Tien(ws.Cell(12, 4), report.PhatSinhNo - report.PhatSinhCo, true);
+        ExcelHelper.GhiO_Tien(ws.Cell(12, 7), report.NoCuoiKy, true);
+        ws.Range(11, 1, 12, 9).Style.Font.Bold = true;
+        ws.Range(11, 1, 12, 9).Style.Fill.BackgroundColor = XLColor.FromHtml(ExcelHelper.MauNenNhe);
+
+        var header = 15;
+        ExcelHelper.GhiTieuDeCot(ws, header,
+            "Thời gian", "Mã", "Diễn giải", "ĐVT", "SL", "Đơn giá",
+            "Giảm giá", "VAT", "Giá bán/trả", "Thành tiền", "Ghi nợ", "Ghi có");
+
+        var row = header + 1;
+        foreach (var item in report.GiaoDich)
+        {
+            if (item.LaDongChungTu && row % 2 == 0)
+                ws.Range(row, 1, row, 12).Style.Fill.BackgroundColor = XLColor.FromHtml(ExcelHelper.MauNenThe);
+
+            if (item.ThoiGian.HasValue)
+            {
+                ws.Cell(row, 1).Value = item.ThoiGian.Value;
+                ws.Cell(row, 1).Style.NumberFormat.Format = ExcelHelper.DinhDangNgayGio;
+            }
+            ws.Cell(row, 2).Value = item.MaChungTu;
+            ws.Cell(row, 3).Value = item.DienGiai;
+            ws.Cell(row, 4).Value = item.DonViTinh;
+            ExcelHelper.GhiO_SoLuong(ws.Cell(row, 5), item.SoLuong);
+            ExcelHelper.GhiO_Tien(ws.Cell(row, 6), item.DonGia);
+            ExcelHelper.GhiO_Tien(ws.Cell(row, 7), item.GiamGia);
+            if (item.Vat.HasValue)
+                ExcelHelper.GhiO_Tien(ws.Cell(row, 8), item.Vat.Value);
+            ExcelHelper.GhiO_Tien(ws.Cell(row, 9), item.GiaBanTra);
+            ExcelHelper.GhiO_Tien(ws.Cell(row, 10), item.ThanhTien);
+            ExcelHelper.GhiO_Tien(ws.Cell(row, 11), item.GhiNo, true);
+            ExcelHelper.GhiO_Tien(ws.Cell(row, 12), item.GhiCo, true);
+            row++;
+        }
+
+        ws.Cell(row, 3).Value = "TỔNG CỘNG";
+        ExcelHelper.GhiO_Tien(ws.Cell(row, 11), report.PhatSinhNo, true);
+        ExcelHelper.GhiO_Tien(ws.Cell(row, 12), report.PhatSinhCo, true);
+        ExcelHelper.DinhDangDongTongCong(ws, row, 1, 12);
+        row += 3;
+        ws.Cell(row, 1).Value = $"Ngày {DateTime.Now:dd} tháng {DateTime.Now:MM} năm {DateTime.Now:yyyy}";
+        row += 2;
+        ws.Cell(row, 1).Value = "Khách hàng (Ký, họ tên)";
+        ws.Cell(row, 5).Value = "Người lập biểu (Ký, họ tên)";
+        ws.Cell(row, 9).Value = "TM Công ty (Ký, họ tên)";
+        ws.Range(row, 1, row, 12).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+
+        ExcelHelper.HoanThienTrang(ws, header, row, 12, false, 10, 28);
+        ws.PageSetup.SetRowsToRepeatAtTop(1, header);
+        ws.PageSetup.PrintAreas.Add($"A1:L{row}");
+        ExcelHelper.ThietLapTrangIn(ws, XLPageOrientation.Landscape);
+    }
+
+    private static string TaoTenSheet(string ma, string ten, XLWorkbook workbook)
+    {
+        var raw = string.IsNullOrWhiteSpace(ma) ? ten : ma;
+        var invalid = new[] { ':', '\\', '/', '?', '*', '[', ']' };
+        var name = new string(raw.Where(c => !invalid.Contains(c)).ToArray()).Trim();
+        if (name.Length == 0) name = "Khach hang";
+        name = name[..Math.Min(31, name.Length)];
+        var baseName = name;
+        var i = 2;
+        while (workbook.Worksheets.Any(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase)))
+        {
+            var suffix = $"-{i++}";
+            name = baseName[..Math.Min(31 - suffix.Length, baseName.Length)] + suffix;
+        }
+        return name;
+    }
+
     public static XLWorkbook TaoWorkbook(
         BaoCaoKhachHangDuLieu duLieu,
         string? tenCuaHang = null,

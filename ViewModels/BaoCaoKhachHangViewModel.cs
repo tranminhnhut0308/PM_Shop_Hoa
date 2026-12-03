@@ -34,6 +34,8 @@ public partial class BaoCaoKhachHangViewModel : ObservableObject
     private const string NhanTuyChinh = "Tùy chỉnh";
 
     private readonly BaoCaoKhachHangService _service;
+    private readonly BaoCaoCongNoKhachHangService _congNoChiTietService;
+    private readonly StoreInfoService _storeInfoService;
 
     /// <summary>Đã gán xong giá trị mặc định trong constructor → mới bắt đầu tự tải.</summary>
     private bool _khoiTaoXong;
@@ -52,6 +54,8 @@ public partial class BaoCaoKhachHangViewModel : ObservableObject
     public BaoCaoKhachHangViewModel(DatabaseService db)
     {
         _service = new BaoCaoKhachHangService(db.TaoKetNoiAsync);
+        _congNoChiTietService = new BaoCaoCongNoKhachHangService(db.TaoKetNoiAsync);
+        _storeInfoService = new StoreInfoService(db.TaoKetNoiAsync);
 
         KieuHienThi = BaoCaoKhachHangKieuHienThi.BieuDo;
         MocQuanTamChon = MocQuanTamOptions[0];
@@ -812,7 +816,26 @@ public partial class BaoCaoKhachHangViewModel : ObservableObject
                 soDong,
                 default);
 
-            var tenBaoCao = "Báo cáo khách hàng";
+            // Export theo phạm vi khách hàng đang lọc, không chỉ những người có
+            // hóa đơn trong kỳ; nhờ đó khách hàng không phát sinh vẫn có báo cáo
+            // với nợ đầu kỳ/nợ cuối kỳ bằng dữ liệu sổ cái thực tế.
+            var khachHangIds = await _congNoChiTietService.TaiKhachHangIdsAsync(
+                LocTimKiem(),
+                default);
+            var congNoChiTiet = await _congNoChiTietService.TaiBaoCaoAsync(
+                khachHangIds,
+                TuNgay,
+                DenNgay,
+                default);
+            var thongTinTiem = await _storeInfoService.LayThongTinAsync();
+            var chiNhanh = string.Join(", ", congNoChiTiet
+                .Select(x => x.ChiNhanh)
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .Distinct(StringComparer.OrdinalIgnoreCase));
+            if (string.IsNullOrWhiteSpace(chiNhanh))
+                chiNhanh = Session.CurrentUser?.TenChiNhanh ?? "Chi nhánh hiện tại";
+
+            var tenBaoCao = "Công nợ chi tiết khách hàng";
             var khoangThoiGian = $"{TuNgay:dd/MM/yyyy} - {DenNgay:dd/MM/yyyy}";
             var tenFile = ReportExportService.TaoTenFile("BaoCaoKhachHang");
 
@@ -820,8 +843,12 @@ public partial class BaoCaoKhachHangViewModel : ObservableObject
                 ownerWindow: ReportExportService.LayCuaSoChinh(),
                 reportTitle: tenBaoCao,
                 suggestedFileName: tenFile,
-                generateWorkbook: () => BaoCaoKhachHangExcel.TaoWorkbook(duLieu),
-                recordCount: duLieu.DongTrang.Count,
+                generateWorkbook: () => BaoCaoKhachHangExcel.TaoWorkbookCongNoChiTiet(
+                    congNoChiTiet,
+                    thongTinTiem,
+                    chiNhanh,
+                    Session.CurrentUser?.HoTen ?? Session.CurrentUser?.TenDangNhap),
+                recordCount: congNoChiTiet.Count,
                 statusCallback: msg => ThongBaoLoi = msg,
                 reportPeriod: khoangThoiGian);
         }

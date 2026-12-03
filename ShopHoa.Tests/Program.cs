@@ -317,6 +317,8 @@ internal class Program
             return Issue138Verifier.Run();
         if (args.Contains("--verify-tt-cn-ncc-input", StringComparer.OrdinalIgnoreCase))
             return ThanhToanCongNoNccInputVerifier.Run() ? 0 : 1;
+        if (args.Contains("--verify-customer-debt-report", StringComparer.OrdinalIgnoreCase))
+            return BaoCaoCongNoKhachHangVerifier.Run();
         if (args.Contains("--verify-supplier-debt-layout", StringComparer.OrdinalIgnoreCase))
             return SupplierDebtLayoutVerifier.Run() ? 0 : 1;
         if (args.Contains("--verify-export-dialog-layout", StringComparer.OrdinalIgnoreCase))
