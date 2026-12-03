@@ -6,6 +6,7 @@
         x:DataType="vm:XuatBaoCaoDoiTuongViewModel"
         Title="{Binding TieuDe}"
         Width="660"
+        Height="620"
         MinHeight="480"
         MaxHeight="760"
         SizeToContent="Manual"
@@ -162,8 +163,8 @@
       <Border Grid.Row="1" BorderBrush="#E5E7EB" BorderThickness="0,1,0,0"
               Padding="22,12">
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="12">
-          <Button Classes="secondary" Content="Bỏ qua" Width="110" Command="{Binding HuyCommand}" />
-          <Button Classes="primary" Content="Đồng ý" Width="130" Command="{Binding XacNhanCommand}" />
+          <Button Classes="secondary" Content="Hủy" Width="110" Command="{Binding HuyCommand}" />
+          <Button Classes="primary" Content="Xác nhận xuất file" Width="170" Command="{Binding XacNhanCommand}" />
         </StackPanel>
       </Border>
     </Grid>

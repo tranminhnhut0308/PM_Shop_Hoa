@@ -6,7 +6,10 @@
         x:DataType="vm:XuatExcelDialogViewModel"
         Title="{Binding TieuDe}"
         Width="640"
-        SizeToContent="Height"
+        Height="620"
+        MinHeight="480"
+        MaxHeight="760"
+        SizeToContent="Manual"
         CanResize="False"
         WindowStartupLocation="CenterOwner"
         RequestedThemeVariant="Light"
@@ -72,7 +75,9 @@
           BorderThickness="1"
           CornerRadius="14"
           BoxShadow="0 4 16 0 #12000000">
-    <StackPanel Margin="24" Spacing="16">
+    <Grid RowDefinitions="*,Auto">
+      <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="24" Spacing="16">
       <!-- HEADER DIALOG -->
       <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
         <Border Width="40" Height="40" CornerRadius="20" Background="#EAF9F5"
@@ -202,20 +207,15 @@
         </StackPanel>
       </Border>
 
-      <!-- CÁC NÚT HÀNH ĐỘNG -->
-      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12" Margin="0,8,0,0">
-        <Button Grid.Column="1"
-                Classes="secondary"
-                Content="Hủy bỏ"
-                Width="120"
-                Command="{Binding HuyCommand}" />
+        </StackPanel>
+      </ScrollViewer>
 
-        <Button Grid.Column="2"
-                Classes="primary"
-                Content="Xuất File"
-                Width="140"
-                Command="{Binding XacNhanCommand}" />
-      </Grid>
-    </StackPanel>
+      <Border Grid.Row="1" BorderBrush="#E5E7EB" BorderThickness="0,1,0,0" Padding="24,12">
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="12">
+          <Button Classes="secondary" Content="Hủy" Width="120" Command="{Binding HuyCommand}" />
+          <Button Classes="primary" Content="Xác nhận xuất file" Width="170" Command="{Binding XacNhanCommand}" />
+        </StackPanel>
+      </Border>
+    </Grid>
   </Border>
 </Window>

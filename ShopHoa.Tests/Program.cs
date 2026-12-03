@@ -319,6 +319,8 @@ internal class Program
             return ThanhToanCongNoNccInputVerifier.Run() ? 0 : 1;
         if (args.Contains("--verify-supplier-debt-layout", StringComparer.OrdinalIgnoreCase))
             return SupplierDebtLayoutVerifier.Run() ? 0 : 1;
+        if (args.Contains("--verify-export-dialog-layout", StringComparer.OrdinalIgnoreCase))
+            return ExportDialogLayoutVerifier.Run() ? 0 : 1;
 
         if (args.Contains("--verify-issue-136", StringComparer.OrdinalIgnoreCase))
             return KiemTraIssue136_DonViTinhVaQuyDoi();

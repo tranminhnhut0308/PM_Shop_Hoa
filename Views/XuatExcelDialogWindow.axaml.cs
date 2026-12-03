@@ -1,3 +1,4 @@
+using System;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using ShopHoa.Models;
@@ -12,6 +13,19 @@ public partial class XuatExcelDialogWindow : Window
     public XuatExcelDialogWindow()
     {
         InitializeComponent();
+        ApDungChieuCaoManHinh();
+    }
+
+    private void ApDungChieuCaoManHinh()
+    {
+        var screen = Screens.Primary;
+        if (screen is null)
+            return;
+
+        var maxCao = Math.Max(420, screen.WorkingArea.Height / screen.Scaling - 60);
+        MaxHeight = Math.Min(MaxHeight, maxCao);
+        MinHeight = Math.Min(MinHeight, maxCao);
+        Height = Math.Min(620, maxCao);
     }
 
     public static async Task<XuatExcelYeuCau?> ShowDialogAsync(
