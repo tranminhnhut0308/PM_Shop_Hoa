@@ -25,6 +25,8 @@ internal static class BaoCaoCongNoKhachHangVerifier
             {
                 new() { ThoiGian = new DateTime(2026, 12, 2, 10, 0, 0), MaChungTu = "HD001", DienGiai = "Bán hàng", GhiNo = 250m, LaDongChungTu = true },
                 new() { MaSanPham = "SP001", DienGiai = "Hoa kiểm thử", DonViTinh = "bó", SoLuong = 1m, DonGia = 250m, ThanhTien = 250m },
+                new() { MaSanPham = "SP002", DienGiai = "Lá kiểm thử", DonViTinh = "cành", SoLuong = 2m, DonGia = 30m, GiamGia = 5m, ThanhTien = 55m },
+                new() { MaSanPham = "SP003", DienGiai = "Nơ kiểm thử", DonViTinh = "cái", SoLuong = 3m, DonGia = 15m, ThanhTien = 45m },
                 new() { ThoiGian = new DateTime(2026, 12, 3, 11, 0, 0), MaChungTu = "PT001", DienGiai = "Thanh toán công nợ", GhiCo = 50m, LaDongChungTu = true }
             }
         };
@@ -67,9 +69,19 @@ internal static class BaoCaoCongNoKhachHangVerifier
         if (detail.Cell(16, 11).GetValue<decimal>() != 250m
             || detail.Cell(17, 11).GetValue<decimal>() != 0m
             || detail.Cell(17, 2).Value.ToString() != "SP001"
-            || detail.Cell(18, 12).GetValue<decimal>() != 50m)
+            || detail.Cell(18, 2).Value.ToString() != "SP002"
+            || detail.Cell(19, 2).Value.ToString() != "SP003"
+            || detail.Cell(20, 12).GetValue<decimal>() != 50m)
         {
-            return Fail("Tiền ghi nợ/ghi có bị cộng trùng giữa dòng hóa đơn và dòng sản phẩm.");
+            return Fail("Thiếu chi tiết sản phẩm hoặc tiền ghi nợ/ghi có bị cộng trùng.");
+        }
+
+        if (detail.Cell(17, 10).GetValue<decimal>() != 250m
+            || detail.Cell(18, 10).GetValue<decimal>() != 55m
+            || detail.Cell(19, 10).GetValue<decimal>() != 45m
+            || detail.Cell(20, 3).Value.ToString() != "Thanh toán công nợ")
+        {
+            return Fail("Sai dữ liệu thành tiền hoặc dòng thanh toán công nợ.");
         }
 
         Console.WriteLine("Báo cáo công nợ chi tiết khách hàng: công thức, bố cục, nhóm hóa đơn và không cộng trùng đạt.");

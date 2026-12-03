@@ -194,6 +194,15 @@ public sealed class BaoCaoCongNoKhachHangService
 
     private static bool LaBanHang(LedgerRow row)
     {
+        // Một số dữ liệu cũ lưu khoản thu liên quan hóa đơn với
+        // loai_chung_tu = 'HOA_DON'. Phải ưu tiên nhận diện giao dịch thu,
+        // nếu không dòng thanh toán sẽ bị biến thành một nhóm bán hàng.
+        if (row.LoaiGiaoDich.Contains("THU", StringComparison.OrdinalIgnoreCase)
+            || row.LoaiGiaoDich.Contains("THANH_TOAN", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
         // Sửa/hủy hóa đơn cũng có thể mang loai_chung_tu = HOA_DON nhưng chỉ
         // là bút toán điều chỉnh, không được nhân bản thành một nhóm sản phẩm.
         if (row.LoaiGiaoDich.Contains("DIEU_CHINH", StringComparison.OrdinalIgnoreCase)
