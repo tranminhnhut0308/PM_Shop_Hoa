@@ -14,7 +14,7 @@ public partial class XuatBaoCaoDoiTuongViewModel : ObservableObject
     [ObservableProperty] private string tenDoiTuong = "";
     [ObservableProperty] private string tieuDeTongQuan = "Danh sách chứng từ đơn giản";
     [ObservableProperty] private string tieuDeChiTiet = "Chi tiết từng chứng từ";
-    [ObservableProperty] private string tieuDeDayDu = "Đầy đủ (tổng quan + chi tiết)";
+    [ObservableProperty] private string tieuDeDayDu = "Đầy đủ tất cả thông tin";
     [ObservableProperty] private bool isTongQuan;
     [ObservableProperty] private bool isChiTiet;
     [ObservableProperty] private bool isDayDu = true;
@@ -34,13 +34,8 @@ public partial class XuatBaoCaoDoiTuongViewModel : ObservableObject
 
     public LoaiXuatDoiTuong Loai { get; private set; } = LoaiXuatDoiTuong.HoaDon;
 
-    /// <summary>
-    /// Công nợ luôn xuất theo mẫu đầy đủ; chỉ các báo cáo hóa đơn/phiếu nhập
-    /// mới cần cho người dùng chọn kiểu nội dung.
-    /// </summary>
-    public bool HienThiTuyChonNoiDung =>
-        Loai != LoaiXuatDoiTuong.CongNoKhachHang
-        && Loai != LoaiXuatDoiTuong.CongNoNhaCungCap;
+    /// <summary>Giữ lại cho tương thích với các caller cũ; cửa sổ không còn hiển thị lựa chọn nội dung.</summary>
+    public bool HienThiTuyChonNoiDung => false;
 
     public Action<YeuCauXuatDoiTuong?>? CloseAction { get; set; }
 
@@ -55,25 +50,7 @@ public partial class XuatBaoCaoDoiTuongViewModel : ObservableObject
         TenDoiTuong = string.IsNullOrWhiteSpace(tenDoiTuong) ? "" : tenDoiTuong;
         OnPropertyChanged(nameof(HienThiTuyChonNoiDung));
 
-        switch (loai)
-        {
-            case LoaiXuatDoiTuong.PhieuNhap:
-                TieuDeTongQuan = "Danh sách phiếu nhập (thông tin cơ bản)";
-                TieuDeChiTiet = "Chi tiết hàng nhập theo từng phiếu";
-                TieuDeDayDu = "Đầy đủ (danh sách + chi tiết hàng nhập)";
-                break;
-            case LoaiXuatDoiTuong.CongNoKhachHang:
-            case LoaiXuatDoiTuong.CongNoNhaCungCap:
-                TieuDeTongQuan = "Công nợ tóm tắt (mỗi giao dịch một dòng)";
-                TieuDeChiTiet = "Công nợ chi tiết (theo mẫu báo cáo)";
-                TieuDeDayDu = "Đầy đủ (chi tiết + tóm tắt)";
-                break;
-            default:
-                TieuDeTongQuan = "Danh sách hóa đơn (thông tin cơ bản)";
-                TieuDeChiTiet = "Chi tiết sản phẩm theo từng hóa đơn";
-                TieuDeDayDu = "Đầy đủ (danh sách + chi tiết sản phẩm)";
-                break;
-        }
+        TieuDeDayDu = "Đầy đủ tất cả thông tin";
 
         ChonThangNay();
     }
@@ -153,17 +130,14 @@ public partial class XuatBaoCaoDoiTuongViewModel : ObservableObject
 
     private void CapNhatTomTat()
     {
-        var loai = IsTongQuan ? TieuDeTongQuan : (IsChiTiet ? TieuDeChiTiet : TieuDeDayDu);
         var tu = TuNgay?.DateTime ?? DateTime.Today;
         var den = DenNgay?.DateTime ?? DateTime.Today;
         var tg = BaoCaoDoiTuongExportHelper.MoTaKhoangThoiGian(tu, den);
-        var ghiChu = BaoGomGhiChu ? "có ghi chú" : "không ghi chú";
 
         ThongTinTomTat =
             $"• Đối tượng: {(string.IsNullOrWhiteSpace(TenDoiTuong) ? "đang chọn" : TenDoiTuong)}\n" +
-            $"• Nội dung: {loai}\n" +
-            $"• Thời gian: {tg}\n" +
-            $"• Ghi chú: {ghiChu}";
+            $"• Nội dung: Đầy đủ tất cả thông tin\n" +
+            $"• Thời gian: {tg}";
     }
 
     [RelayCommand]
@@ -174,27 +148,21 @@ public partial class XuatBaoCaoDoiTuongViewModel : ObservableObject
         if (tu > den)
             (tu, den) = (den, tu);
 
-        var loaiBaoCao = HienThiTuyChonNoiDung
-            ? (IsTongQuan
-                ? LoaiBaoCaoXuat.TongQuan
-                : (IsChiTiet ? LoaiBaoCaoXuat.ChiTiet : LoaiBaoCaoXuat.DayDu))
-            : LoaiBaoCaoXuat.DayDu;
-
         CloseAction?.Invoke(new YeuCauXuatDoiTuong
         {
             Loai = Loai,
-            LoaiBaoCao = loaiBaoCao,
+            LoaiBaoCao = LoaiBaoCaoXuat.DayDu,
             TuNgay = tu,
             DenNgay = den,
-            BaoGomGhiChu = BaoGomGhiChu,
-            HienThiDienGiai = HienThiDienGiai,
-            HienThiDonViTinh = HienThiDonViTinh,
-            HienThiSoLuong = HienThiSoLuong,
-            HienThiDonGia = HienThiDonGia,
-            HienThiGiamGia = HienThiGiamGia,
-            HienThiVat = HienThiVat,
-            HienThiGiaBanTra = HienThiGiaBanTra,
-            HienThiThanhTien = HienThiThanhTien,
+            BaoGomGhiChu = true,
+            HienThiDienGiai = true,
+            HienThiDonViTinh = true,
+            HienThiSoLuong = true,
+            HienThiDonGia = true,
+            HienThiGiamGia = true,
+            HienThiVat = true,
+            HienThiGiaBanTra = true,
+            HienThiThanhTien = true,
             MoTaKhoangThoiGian = BaoCaoDoiTuongExportHelper.MoTaKhoangThoiGian(tu, den)
         });
     }

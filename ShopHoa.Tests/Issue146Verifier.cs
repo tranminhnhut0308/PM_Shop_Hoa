@@ -113,11 +113,10 @@ internal static class Issue146Verifier
         vm.CloseAction = r => ketQua = r;
         vm.TuNgay = new DateTimeOffset(today);
         vm.DenNgay = new DateTimeOffset(today.AddDays(-3));
-        vm.BaoGomGhiChu = false;
         vm.XacNhan();
         KiemTra(ketQua is not null && ketQua.TuNgay == today.AddDays(-3) && ketQua.DenNgay == today,
             "Xác nhận phải hoán đổi ngày nếu chọn ngược.");
-        KiemTra(!ketQua!.BaoGomGhiChu, "Checkbox ghi chú phải được giữ lại.");
+        KiemTra(ketQua!.BaoGomGhiChu, "Báo cáo đầy đủ phải luôn bao gồm ghi chú.");
         Console.WriteLine("PASSED");
     }
 

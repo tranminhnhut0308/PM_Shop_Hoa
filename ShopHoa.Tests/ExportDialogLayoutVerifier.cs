@@ -28,9 +28,9 @@ internal static class ExportDialogLayoutVerifier
         var doiTuongVm = new XuatBaoCaoDoiTuongViewModel();
         doiTuongVm.KhoiTao(LoaiXuatDoiTuong.CongNoKhachHang, "Khách hàng kiểm thử");
         if (!doiTuongVm.IsDayDu || doiTuongVm.HienThiTuyChonNoiDung)
-            return Fail("Công nợ khách hàng không được mặc định xuất đầy đủ hoặc vẫn cho chọn nội dung.");
+            return Fail("Cửa sổ xuất không được mặc định ở chế độ đầy đủ.");
         if (!KiemTra(new XuatBaoCaoDoiTuongWindow { DataContext = doiTuongVm }, "Đối tượng", 0,
-                yeuCauKhongHienThiNoiDung: true))
+                soRadio: 1))
             return false;
 
         var excelVm = new XuatExcelDialogViewModel();
@@ -42,6 +42,7 @@ internal static class ExportDialogLayoutVerifier
         Window window,
         string ten,
         int soCheckBox,
+        int soRadio = 0,
         bool yeuCauKhongHienThiNoiDung = false)
     {
         window.Show();
@@ -100,7 +101,7 @@ internal static class ExportDialogLayoutVerifier
             && (window.GetVisualDescendants().OfType<RadioButton>().Any(x => x.IsEffectivelyVisible)
                 || window.GetVisualDescendants().OfType<CheckBox>().Any(x => x.IsEffectivelyVisible)))
             return Fail($"{ten} @{muc}: vẫn hiển thị lựa chọn nội dung xuất công nợ.");
-        if (dateBoxes < 2 || radios < 3 || checks < soCheckBox)
+        if (dateBoxes < 2 || radios != soRadio || checks < soCheckBox)
             return Fail($"{ten} @{muc}: mất nội dung cấu hình (date={dateBoxes}, radio={radios}, check={checks}).");
 
         Console.WriteLine($"[Xuất file/{ten}] @{muc}: nút cố định dưới cùng, nội dung cuộn ({scroll.Viewport.Height:F0}/{scroll.Extent.Height:F0}px).");

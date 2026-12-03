@@ -84,8 +84,7 @@
             </StackPanel>
           </Grid>
 
-          <Border IsVisible="{Binding HienThiTuyChonNoiDung}"
-                  Background="#F9FAFB" BorderBrush="#E5E7EB" BorderThickness="1"
+          <Border Background="#F9FAFB" BorderBrush="#E5E7EB" BorderThickness="1"
                   CornerRadius="10" Padding="14,12">
             <StackPanel Spacing="10">
               <TextBlock Text="1. KHOẢNG THỜI GIAN" FontSize="12" FontWeight="Bold"
@@ -128,24 +127,9 @@
               <TextBlock Text="2. NỘI DUNG XUẤT FILE" FontSize="12" FontWeight="Bold"
                          Foreground="#087F6E" />
               <RadioButton GroupName="NoiDungXuat" IsChecked="{Binding IsDayDu}"
-                           Content="{Binding TieuDeDayDu}" FontWeight="SemiBold" />
-              <RadioButton GroupName="NoiDungXuat" IsChecked="{Binding IsTongQuan}"
-                           Content="{Binding TieuDeTongQuan}" />
-              <RadioButton GroupName="NoiDungXuat" IsChecked="{Binding IsChiTiet}"
-                           Content="{Binding TieuDeChiTiet}" />
-              <CheckBox IsChecked="{Binding BaoGomGhiChu}" Content="Ghi chú" />
-              <TextBlock Text="Cột chi tiết (áp dụng cho bảng chi tiết):" FontSize="11"
-                         Foreground="#6B7280" Margin="0,4,0,0" />
-              <WrapPanel Orientation="Horizontal" Margin="14,0,0,0">
-                <CheckBox IsChecked="{Binding HienThiDienGiai}" Content="Diễn giải sản phẩm/dịch vụ" Margin="0,0,12,4" />
-                <CheckBox IsChecked="{Binding HienThiDonViTinh}" Content="ĐVT" Margin="0,0,12,4" />
-                <CheckBox IsChecked="{Binding HienThiSoLuong}" Content="Số lượng" Margin="0,0,12,4" />
-                <CheckBox IsChecked="{Binding HienThiDonGia}" Content="Đơn giá" Margin="0,0,12,4" />
-                <CheckBox IsChecked="{Binding HienThiGiamGia}" Content="Giảm giá" Margin="0,0,12,4" />
-                <CheckBox IsChecked="{Binding HienThiVat}" Content="VAT" Margin="0,0,12,4" />
-                <CheckBox IsChecked="{Binding HienThiGiaBanTra}" Content="Giá bán/trả" Margin="0,0,12,4" />
-                <CheckBox IsChecked="{Binding HienThiThanhTien}" Content="Thành tiền" Margin="0,0,12,4" />
-              </WrapPanel>
+                           Content="Đầy đủ tất cả thông tin" FontWeight="SemiBold" />
+              <TextBlock Text="Tự động xuất toàn bộ thông tin cửa hàng, khách hàng, công nợ, hóa đơn, chi tiết sản phẩm, thanh toán, điều chỉnh và khu vực ký xác nhận."
+                         FontSize="11.5" Foreground="#6B7280" TextWrapping="Wrap" />
             </StackPanel>
           </Border>
 
