@@ -1108,6 +1108,20 @@ public sealed partial class DatabaseService
 
                 await transaction.CommitAsync();
 
+                try
+                {
+                    await RecalculateDebtSnapshotTheoPhieuQuyAsync(
+                        LaPhieuThu(phieu.LoaiPhieu, phieu.MaPhieuChi),
+                        phieu.NguoiNopNhan,
+                        null,
+                        phieu.ThoiGianChi,
+                        null);
+                }
+                catch (Exception syncEx)
+                {
+                    SafeLog.WriteError($"Không thể tính lại snapshot công nợ sau khi hủy phiếu quỹ {phieu.MaPhieuChi}", syncEx);
+                }
+
                 return affected;
             }
             catch (Exception ex)

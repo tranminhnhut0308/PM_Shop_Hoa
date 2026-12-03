@@ -1,4 +1,4 @@
-﻿<Window xmlns="https://github.com/avaloniaui"
+<Window xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:vm="using:ShopHoa.ViewModels"
   xmlns:models="using:ShopHoa.Models"
@@ -3631,11 +3631,11 @@
                                       <DataGrid.Columns>
                                         <DataGridTextColumn Header="Mã hóa đơn / phiếu thu" Binding="{Binding MaChungTu}" Width="170" />
                                         <DataGridTextColumn Header="Thời gian" Binding="{Binding ThoiGianHienThi}" Width="140" />
-                                        <DataGridTextColumn Header="Loại giao dịch" Binding="{Binding LoaiGiaoDichHienThi}" Width="110" />
+                                        <DataGridTextColumn Header="Loại" Binding="{Binding LoaiGiaoDichHienThi}" Width="100" />
                                         <DataGridTextColumn Header="Tổng tiền hóa đơn" Binding="{Binding TongTienHoaDonText}" Width="140" />
                                         <DataGridTextColumn Header="Số tiền thanh toán" Binding="{Binding SoTienThanhToanText}" Width="140" />
-                                        <DataGridTextColumn Header="Nguồn tiền TT" Binding="{Binding NguonTienHienThi}" Width="130" />
-                                        <DataGridTextColumn Header="Còn nợ tại thời điểm" Binding="{Binding CongNoSauText}" Width="150" />
+                                        <DataGridTextColumn Header="Nguồn tiền TT" Binding="{Binding NguonTienHienThi}" Width="135" />
+                                        <DataGridTextColumn Header="Số tiền còn nợ tại thời điểm tạo hóa đơn/thu nợ" Binding="{Binding CongNoSauText}" Width="210" />
                                         <DataGridTextColumn Header="Số dư trả trước" Binding="{Binding SoDuTraTruocSauText}" Width="130" />
                                         <DataGridTemplateColumn Header="Thao tác" Width="110">
                                           <DataGridTemplateColumn.CellTemplate>
@@ -4848,6 +4848,7 @@
                               </StackPanel>
 
                               <!-- TAB: THÔNG TIN / LỊCH SỬ NHẬP HÀNG / CÔNG NỢ -->
+<<<<<<< HEAD
                               <!--
                                 Cột 0 giữ nguyên độ rộng nhóm tab, cột 1 là khoảng co giãn,
                                 cột 2 giữ nguyên toàn bộ nhóm thao tác công nợ ở bên phải.
@@ -4856,78 +4857,74 @@
                               -->
                               <Grid ColumnDefinitions="Auto,*,Auto">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+=======
+                              <Grid ColumnDefinitions="Auto,*,Auto">
+                                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+>>>>>>> origin/main
 
-                                <!-- TAB 1: THÔNG TIN -->
-                                <Button Command="{Binding Detail.ChonTabCommand}"
-                                        CommandParameter="thongtin"
-                                        Classes.active="{Binding Detail.IsTabThongTin}"
-                                        Margin="0,0,6,0" Padding="16,8" CornerRadius="8" Cursor="Hand" BorderThickness="0">
-                                  <Button.Styles>
-                                    <Style Selector="Button">
-                                      <Setter Property="Background" Value="#E2ECE8" />
-                                    </Style>
-                                    <Style Selector="Button.active">
-                                      <Setter Property="Background" Value="#087F6E" />
-                                    </Style>
-                                  </Button.Styles>
-                                  <TextBlock Text="Thông tin" FontSize="13" FontWeight="SemiBold">
-                                    <TextBlock.Styles>
-                                      <Style Selector="TextBlock">
-                                        <Setter Property="Foreground" Value="#163F38" />
+                                  <!-- TAB 1: THÔNG TIN -->
+                                  <Button Command="{Binding Detail.ChonTabCommand}"
+                                          CommandParameter="thongtin"
+                                          Classes.active="{Binding Detail.IsTabThongTin}"
+                                          Margin="0,0,6,0" Padding="16,8" CornerRadius="8" Cursor="Hand" BorderThickness="0">
+                                    <Button.Styles>
+                                      <Style Selector="Button">
+                                        <Setter Property="Background" Value="#E2ECE8" />
                                       </Style>
-                                      <Style Selector="Button.active TextBlock">
-                                        <Setter Property="Foreground" Value="White" />
+                                      <Style Selector="Button.active">
+                                        <Setter Property="Background" Value="#087F6E" />
                                       </Style>
-                                    </TextBlock.Styles>
-                                  </TextBlock>
-                                </Button>
+                                    </Button.Styles>
+                                    <TextBlock Text="Thông tin" FontSize="13" FontWeight="SemiBold">
+                                      <TextBlock.Styles>
+                                        <Style Selector="TextBlock">
+                                          <Setter Property="Foreground" Value="#163F38" />
+                                        </Style>
+                                        <Style Selector="Button.active TextBlock">
+                                          <Setter Property="Foreground" Value="White" />
+                                        </Style>
+                                      </TextBlock.Styles>
+                                    </TextBlock>
+                                  </Button>
 
-                                <!-- TAB 2: LỊCH SỬ NHẬP HÀNG -->
-                                <Button Command="{Binding Detail.ChonTabCommand}"
-                                        CommandParameter="lichsu"
-                                        Classes.active="{Binding Detail.IsTabLichSuNhapHang}"
-                                        Margin="0,0,6,0" Padding="16,8" CornerRadius="8" Cursor="Hand" BorderThickness="0">
-                                  <Button.Styles>
-                                    <Style Selector="Button">
-                                      <Setter Property="Background" Value="#E2ECE8" />
-                                    </Style>
-                                    <Style Selector="Button.active">
-                                      <Setter Property="Background" Value="#087F6E" />
-                                    </Style>
-                                  </Button.Styles>
-                                  <TextBlock Text="Lịch sử nhập hàng" FontSize="13" FontWeight="SemiBold">
-                                    <TextBlock.Styles>
-                                      <Style Selector="TextBlock">
-                                        <Setter Property="Foreground" Value="#163F38" />
+                                  <!-- TAB 2: LỊCH SỬ NHẬP HÀNG -->
+                                  <Button Command="{Binding Detail.ChonTabCommand}"
+                                          CommandParameter="lichsu"
+                                          Classes.active="{Binding Detail.IsTabLichSuNhapHang}"
+                                          Margin="0,0,6,0" Padding="16,8" CornerRadius="8" Cursor="Hand" BorderThickness="0">
+                                    <Button.Styles>
+                                      <Style Selector="Button">
+                                        <Setter Property="Background" Value="#E2ECE8" />
                                       </Style>
-                                      <Style Selector="Button.active TextBlock">
-                                        <Setter Property="Foreground" Value="White" />
+                                      <Style Selector="Button.active">
+                                        <Setter Property="Background" Value="#087F6E" />
                                       </Style>
-                                    </TextBlock.Styles>
-                                  </TextBlock>
-                                </Button>
+                                    </Button.Styles>
+                                    <TextBlock Text="Lịch sử nhập hàng" FontSize="13" FontWeight="SemiBold">
+                                      <TextBlock.Styles>
+                                        <Style Selector="TextBlock">
+                                          <Setter Property="Foreground" Value="#163F38" />
+                                        </Style>
+                                        <Style Selector="Button.active TextBlock">
+                                          <Setter Property="Foreground" Value="White" />
+                                        </Style>
+                                      </TextBlock.Styles>
+                                    </TextBlock>
+                                  </Button>
 
-                                <!-- TAB 3: CÔNG NỢ -->
-                                <Button Command="{Binding Detail.ChonTabCommand}"
-                                        CommandParameter="congno"
-                                        Classes.active="{Binding Detail.IsTabCongNo}"
-                                        Margin="0,0,6,0" Padding="16,8" CornerRadius="8" Cursor="Hand" BorderThickness="0">
-                                  <Button.Styles>
-                                    <Style Selector="Button">
-                                      <Setter Property="Background" Value="#E2ECE8" />
-                                    </Style>
-                                    <Style Selector="Button.active">
-                                      <Setter Property="Background" Value="#087F6E" />
-                                    </Style>
-                                  </Button.Styles>
-                                  <TextBlock Text="Công nợ" FontSize="13" FontWeight="SemiBold">
-                                    <TextBlock.Styles>
-                                      <Style Selector="TextBlock">
-                                        <Setter Property="Foreground" Value="#163F38" />
+                                  <!-- TAB 3: CÔNG NỢ -->
+                                  <Button Command="{Binding Detail.ChonTabCommand}"
+                                          CommandParameter="congno"
+                                          Classes.active="{Binding Detail.IsTabCongNo}"
+                                          Margin="0,0,6,0" Padding="16,8" CornerRadius="8" Cursor="Hand" BorderThickness="0">
+                                    <Button.Styles>
+                                      <Style Selector="Button">
+                                        <Setter Property="Background" Value="#E2ECE8" />
                                       </Style>
-                                      <Style Selector="Button.active TextBlock">
-                                        <Setter Property="Foreground" Value="White" />
+                                      <Style Selector="Button.active">
+                                        <Setter Property="Background" Value="#087F6E" />
                                       </Style>
+<<<<<<< HEAD
                                     </TextBlock.Styles>
                                   </TextBlock>
                                 </Button>
@@ -4957,6 +4954,43 @@
                                       CommandParameter="{Binding}" />
                                   </StackPanel>
                                 </ScrollViewer>
+=======
+                                    </Button.Styles>
+                                    <TextBlock Text="Công nợ" FontSize="13" FontWeight="SemiBold">
+                                      <TextBlock.Styles>
+                                        <Style Selector="TextBlock">
+                                          <Setter Property="Foreground" Value="#163F38" />
+                                        </Style>
+                                        <Style Selector="Button.active TextBlock">
+                                          <Setter Property="Foreground" Value="White" />
+                                        </Style>
+                                      </TextBlock.Styles>
+                                    </TextBlock>
+                                  </Button>
+
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8"
+                                  VerticalAlignment="Center" HorizontalAlignment="Right"
+                                  IsVisible="{Binding Detail.IsTabCongNo}">
+                                  <Button Classes="debt-primary"
+                                    Content="Thanh toán công nợ"
+                                    IsEnabled="{Binding ElementName=RootWindow, Path=DataContext.CanPaySupplierDebt}"
+                                    ToolTip.Tip="Nhập số tiền trả nhà cung cấp, hệ thống tự trừ vào các phiếu nhập còn nợ"
+                                    Command="{Binding ElementName=RootWindow, Path=DataContext.ThanhToanCongNoNhaCungCapCommand}"
+                                    CommandParameter="{Binding}" />
+                                  <Button Classes="debt-secondary"
+                                    Content="Lịch sử thanh toán"
+                                    ToolTip.Tip="Xem toàn bộ lịch sử thanh toán công nợ của nhà cung cấp"
+                                    Command="{Binding ElementName=RootWindow, Path=DataContext.XemLichSuThanhToanNhaCungCapCommand}"
+                                    CommandParameter="{Binding}" />
+                                  <Button Classes="debt-secondary"
+                                    Content="⇩ Xuất file công nợ"
+                                    ToolTip.Tip="Chỉ xuất công nợ của nhà cung cấp đang chọn"
+                                    Command="{Binding ElementName=RootWindow, Path=DataContext.XuatCongNoNhaCungCapCommand}"
+                                    CommandParameter="{Binding}" />
+                                </StackPanel>
+>>>>>>> origin/main
                               </Grid>
                             
 
@@ -5161,11 +5195,11 @@
                                     <DataGrid.Columns>
                                       <DataGridTextColumn Header="Mã hóa đơn / phiếu thanh toán" Binding="{Binding MaChungTu}" Width="180" />
                                       <DataGridTextColumn Header="Thời gian" Binding="{Binding ThoiGianHienThi}" Width="140" />
-                                      <DataGridTextColumn Header="Loại giao dịch" Binding="{Binding LoaiGiaoDichHienThi}" Width="110" />
+                                      <DataGridTextColumn Header="Loại" Binding="{Binding LoaiGiaoDichHienThi}" Width="105" />
                                       <DataGridTextColumn Header="Tổng tiền hóa đơn" Binding="{Binding TongTienHoaDonText}" Width="140" />
                                       <DataGridTextColumn Header="Số tiền thanh toán" Binding="{Binding SoTienThanhToanText}" Width="140" />
-                                      <DataGridTextColumn Header="Nguồn tiền TT" Binding="{Binding NguonTienHienThi}" Width="130" />
-                                      <DataGridTextColumn Header="Còn nợ tại thời điểm" Binding="{Binding CongNoSauText}" Width="150" />
+                                      <DataGridTextColumn Header="Nguồn tiền TT" Binding="{Binding NguonTienHienThi}" Width="135" />
+                                      <DataGridTextColumn Header="Số tiền còn nợ tại thời điểm tạo phiếu/thanh toán" Binding="{Binding CongNoSauText}" Width="210" />
                                       <DataGridTextColumn Header="Số dư trả trước" Binding="{Binding SoDuTraTruocSauText}" Width="130" />
                                       <DataGridTemplateColumn Header="Thao tác" Width="110">
                                         <DataGridTemplateColumn.CellTemplate>

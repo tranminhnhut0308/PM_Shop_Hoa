@@ -16,6 +16,18 @@ internal class Program
     static async Task<int> Main(string[] args)
     {
         Console.OutputEncoding = System.Text.Encoding.UTF8;
+        if (args.Contains("--verify-debt-refactor", StringComparer.OrdinalIgnoreCase))
+            return DebtRefactorVerifier.Run();
+        if (args.Contains("--recalculate-debt-snapshots", StringComparer.OrdinalIgnoreCase))
+        {
+            var dryRun = args.Contains("--dry-run", StringComparer.OrdinalIgnoreCase);
+            var dbService = new DatabaseService();
+            var kq = await dbService.RecalculateAllDebtSnapshotsAsync(dryRun: dryRun);
+            Console.WriteLine($"[Migration Công Nợ] dryRun={kq.LaChayThu} | KH={kq.SoKhachHangDaXuLy} | NCC={kq.SoNhaCungCapDaXuLy} | Chênh lệch={kq.SoDoiTacCoChenhLech}");
+            foreach (var line in kq.ChiTietChenhLech.Take(20))
+                Console.WriteLine("  - " + line);
+            return 0;
+        }
         if (args.Contains("--verify-issue-140", StringComparer.OrdinalIgnoreCase))
             return Issue140FullVerifier.Run();
         if (args.Contains("--verify-money-input", StringComparer.OrdinalIgnoreCase))

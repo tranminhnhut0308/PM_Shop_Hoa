@@ -1,7 +1,14 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 
 namespace ShopHoa.Models;
+
+public enum LoaiDoiTacCongNo
+{
+    KhachHang,
+    NhaCungCap
+}
 
 public enum LoaiGiaoDichCongNo
 {
@@ -14,13 +21,25 @@ public enum LoaiGiaoDichCongNo
 public sealed class GiaoDichCongNo
 {
     public ulong Id { get; set; }
+    public string NguonGiaoDich { get; set; } = string.Empty;
     public string MaChungTu { get; set; } = string.Empty;
     public LoaiGiaoDichCongNo Loai { get; set; }
     public DateTime ThoiGian { get; set; }
     public decimal TongTienHoaDon { get; set; }
+
+    /// <summary>
+    /// Số tiền thanh toán thực tế bằng tiền mặt/chuyển khoản của đối tác gắn với chứng từ này
+    /// (KHÔNG bao gồm phần tự động phân bổ từ số dư trả trước).
+    /// </summary>
     public decimal SoTienThanhToan { get; set; }
 
+    /// <summary>
+    /// Tùy chọn: số dư trả trước xác định sẵn từ sự kiện hoàn trả/điều chỉnh đặc biệt (nếu có).
+    /// Mặc định null để bộ tính timeline tự tính liên tục công nợ và số dư trả trước theo thời gian.
+    /// </summary>
     public decimal? SoDuTraTruocTaiThoiDiem { get; set; }
+
+    public string GhiChu { get; set; } = string.Empty;
 
     public bool LaHoaDon => Loai is LoaiGiaoDichCongNo.BanHang or LoaiGiaoDichCongNo.NhapHang;
 }
@@ -44,16 +63,50 @@ public sealed class SuKienTraTruoc
     public decimal ThayDoi => SoDuSau - SoDuTruoc;
 }
 
+/// <summary>
+/// Bản ghi truy vết khoản phân bổ số dư trả trước vào từng hóa đơn / phiếu nhập cụ thể.
+/// Không phát sinh phiếu thu/chi tiền mặt trong Sổ quỹ.
+/// </summary>
+public sealed class PhanBoTraTruocCongNo
+{
+    public LoaiDoiTacCongNo LoaiDoiTac { get; set; }
+    public uint DoiTacId { get; set; }
+    public string MaChungTuHoaDon { get; set; } = string.Empty;
+    public ulong GiaoDichId { get; set; }
+    public DateTime ThoiGian { get; set; }
+    public decimal SoTienPhanBo { get; set; }
+    public decimal SoDuTruoc { get; set; }
+    public decimal SoDuSau { get; set; }
+}
+
 public sealed class SnapshotCongNo
 {
+    private static readonly CultureInfo VietnameseCulture = CultureInfo.GetCultureInfo("vi-VN");
+
+    public int ThuTuTinh { get; set; }
+    public ulong GiaoDichId { get; set; }
+    public string NguonGiaoDich { get; set; } = string.Empty;
     public string MaChungTu { get; set; } = string.Empty;
     public LoaiGiaoDichCongNo Loai { get; set; }
     public DateTime ThoiGian { get; set; }
     public decimal TongTienHoaDon { get; set; }
+
+    /// <summary>
+    /// Tổng số tiền thanh toán hiển thị trên dòng (= Tiền thanh toán thực tế + Tiền sử dụng số dư trả trước).
+    /// Ví dụ: HD005 trị giá 300.000 được cấn trừ 300.000 từ số dư trả trước → hiển thị 300.000 đ.
+    /// </summary>
     public decimal SoTienThanhToan { get; set; }
+
+    /// <summary>Tiền thanh toán thực tế bằng tiền mặt/ngân hàng của KH hoặc NCC (không gồm trả trước).</summary>
+    public decimal TienThanhToanThucTe { get; set; }
+
+    /// <summary>Số tiền được tự động phân bổ từ số dư trả trước cho hóa đơn/phiếu nhập này.</summary>
+    public decimal TienTraTruocSuDung { get; set; }
+
     public string NguonTienThanhToan { get; set; } = string.Empty;
     public decimal CongNoTruoc { get; set; }
     public decimal CongNoSau { get; set; }
+    public decimal SoDuTraTruocTruoc { get; set; }
     public decimal SoDuTraTruocSau { get; set; }
     public string GhiChu { get; set; } = string.Empty;
 
@@ -62,7 +115,7 @@ public sealed class SnapshotCongNo
     public string LoaiGiaoDichHienThi => Loai switch
     {
         LoaiGiaoDichCongNo.BanHang => "Bán hàng",
-        LoaiGiaoDichCongNo.ThuNo => "Phiếu Thu",
+        LoaiGiaoDichCongNo.ThuNo => "Phiếu thu",
         LoaiGiaoDichCongNo.NhapHang => "Phiếu nhập",
         LoaiGiaoDichCongNo.ThanhToan => "Thanh toán",
         _ => string.Empty
@@ -71,35 +124,71 @@ public sealed class SnapshotCongNo
     public string NguonTienHienThi => NguonTienThanhToan switch
     {
         "SO_DU_TRA_TRUOC" => "Số dư trả trước",
-        "KHACH_HANG" => "Khách hàng",
-        "NHA_CUNG_CAP" => "Nhà cung cấp",
+        "KHACH_HANG" => "KH",
+        "NHA_CUNG_CAP" => "NCC",
+        "KET_HOP" => Loai is LoaiGiaoDichCongNo.NhapHang or LoaiGiaoDichCongNo.ThanhToan
+            ? "NCC + Số dư trả trước"
+            : "KH + Số dư trả trước",
         _ => "—"
     };
 
     public string ThoiGianHienThi => ThoiGian.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
-    public string TongTienHoaDonText => LaHoaDon ? $"{TongTienHoaDon:N0} đ" : "—";
-    public string SoTienThanhToanText => $"{SoTienThanhToan:N0} đ";
-    public string CongNoSauText => $"{CongNoSau:N0} đ";
-    public string SoDuTraTruocSauText => $"{SoDuTraTruocSau:N0} đ";
+    public string TongTienHoaDonText => LaHoaDon ? FormatTien(TongTienHoaDon) : "—";
+    public string SoTienThanhToanText => FormatTien(SoTienThanhToan);
+    public string CongNoSauText => FormatTien(CongNoSau);
+    public string SoDuTraTruocSauText => FormatTien(SoDuTraTruocSau);
+
+    private static string FormatTien(decimal value)
+    {
+        return value == decimal.Truncate(value)
+            ? $"{value.ToString("N0", VietnameseCulture)} đ"
+            : $"{value.ToString("N2", VietnameseCulture)} đ";
+    }
 }
 
 public sealed class KetQuaTinhSnapshotCongNo
 {
-    public System.Collections.Generic.IReadOnlyList<SnapshotCongNo> TatCaSnapshot { get; set; } =
+    public decimal SoDuNoDauKy { get; set; }
+    public decimal SoDuTraTruocDauKy { get; set; }
+
+    public IReadOnlyList<SnapshotCongNo> TatCaSnapshot { get; set; } =
         Array.Empty<SnapshotCongNo>();
 
-    public System.Collections.Generic.IReadOnlyList<SnapshotCongNo> SnapshotCanCapNhat { get; set; } =
+    public IReadOnlyList<SnapshotCongNo> SnapshotCanCapNhat { get; set; } =
         Array.Empty<SnapshotCongNo>();
+
+    public IReadOnlyList<PhanBoTraTruocCongNo> PhanBoTraTruocs { get; set; } =
+        Array.Empty<PhanBoTraTruocCongNo>();
 
     public decimal CongNoCuoi { get; set; }
     public decimal SoDuTraTruocCuoi { get; set; }
+    public decimal TongTienDaMua { get; set; }
+    public decimal TongTienDaThanhToanThucTe { get; set; }
+    public decimal TongTienSuDungTraTruoc { get; set; }
 }
 
 public sealed class TongHopSnapshotCongNo
 {
     public int TongSoGiaoDich { get; set; }
+    public decimal SoDuNoDauKy { get; set; }
+    public decimal SoDuTraTruocDauKy { get; set; }
     public decimal TongTienDaMua { get; set; }
+
+    /// <summary>Tổng tiền đã thanh toán thực tế (KHÔNG cộng trùng khoản phân bổ từ số dư trả trước).</summary>
     public decimal TongTienDaThanhToan { get; set; }
+
+    /// <summary>Tổng tiền đã sử dụng từ số dư trả trước để thanh toán các hóa đơn/phiếu nhập.</summary>
+    public decimal TongTienSuDungTraTruoc { get; set; }
+
     public decimal CongNoHienTai { get; set; }
     public decimal SoDuTraTruoc { get; set; }
+}
+
+public sealed class KetQuaDoiChieuMigrationCongNo
+{
+    public int SoKhachHangDaXuLy { get; set; }
+    public int SoNhaCungCapDaXuLy { get; set; }
+    public int SoDoiTacCoChenhLech { get; set; }
+    public bool LaChayThu { get; set; }
+    public List<string> ChiTietChenhLech { get; } = new();
 }

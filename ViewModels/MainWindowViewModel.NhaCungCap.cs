@@ -587,8 +587,9 @@ public sealed partial class MainWindowViewModel
             var itemsTask = _db.GetDebtSnapshotsAsync(
                 false, row.SupplierId, null, null, null, page, detail.SnapshotPageSize);
             var countTask = _db.CountDebtSnapshotsAsync(false, row.SupplierId, null, null, null);
-            await Task.WhenAll(itemsTask, countTask);
-            detail.NapSnapshotCongNo(await itemsTask, await countTask, page, detail.SnapshotPageSize);
+            var summaryTask = _db.GetDebtSnapshotSummaryAsync(false, row.SupplierId);
+            await Task.WhenAll(itemsTask, countTask, summaryTask);
+            detail.NapSnapshotCongNo(await itemsTask, await countTask, page, detail.SnapshotPageSize, await summaryTask);
         }
         catch (Exception ex)
         {
