@@ -35,7 +35,17 @@ public static class NumericTextEdit
 
         var state = States.GetValue(textBox, static _ => new InputState());
         state.Maximum = maximum;
-        textBox.TextChanged += (_, _) => FormatEditingText(textBox, state);
+        if (!state.TextFormattingAttached)
+        {
+            state.TextFormattingAttached = true;
+            textBox.AddHandler(
+                TextBox.TextChangedEvent,
+                (_, _) => FormatEditingText(textBox, state),
+                RoutingStrategies.Bubble,
+                // Native Windows text input and bindings may mark the routed
+                // event handled. Formatting must still observe the final Text.
+                handledEventsToo: true);
+        }
 
         textBox.KeyDown += (_, e) =>
         {
@@ -184,7 +194,11 @@ public static class NumericTextEdit
 
     private static void FormatEditingText(TextBox textBox, InputState state)
     {
-        if (state.Formatting || !textBox.IsFocused || textBox.IsReadOnly || !textBox.IsEnabled)
+        // TextChanged can be raised by Avalonia's native Windows text-input
+        // pipeline before IsFocused is observed as true. Formatting must not
+        // depend on that timing; otherwise the user sees the raw value until
+        // another event (Enter/LostFocus) happens.
+        if (state.Formatting || textBox.IsReadOnly || !textBox.IsEnabled)
             return;
 
         var current = textBox.Text ?? string.Empty;
@@ -374,6 +388,7 @@ public static class NumericTextEdit
         public bool UserInteractedSinceFocus;
         public decimal Maximum = MoneyInput.GiaTienToiDa;
         public bool Formatting;
+        public bool TextFormattingAttached;
         public int? PendingCaretOverride;
     }
 }

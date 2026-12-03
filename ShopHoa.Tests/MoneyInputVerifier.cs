@@ -58,7 +58,11 @@ internal static class MoneyInputVerifier
     private static bool VerifyRealtimeTyping()
     {
         var raw = string.Empty;
-        var expected = new[] { "1", "10", "100", "1.000", "10.000", "100.000", "1.000.000" };
+        var expected = new[]
+        {
+            "1", "12", "123", "1.234", "12.345", "123.456", "1.234.567",
+            "12.345.678", "123.456.789"
+        };
         foreach (var expectedText in expected)
         {
             raw += expectedText[^1];

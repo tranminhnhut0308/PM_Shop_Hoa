@@ -277,8 +277,9 @@ internal static class Issue140Verifier
         {
             typed += digit;
             DatText(amount, typed);
-            if (amount.Text != typed)
-                return Fail($"Ô tiền thu mất chữ số khi gõ '{typed}': '{amount.Text}'.");
+            var expected = DinhDangKhiGo(typed);
+            if (amount.Text != expected)
+                return Fail($"Ô tiền thu phải định dạng real-time '{expected}', thực tế '{amount.Text}'.");
         }
 
         NumericTextEdit.Commit(amount, ShopHoa.Helpers.MoneyInput.GiaTienToiDa, false, "Số tiền thu");

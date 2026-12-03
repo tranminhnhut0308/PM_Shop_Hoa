@@ -4848,19 +4848,8 @@
                               </StackPanel>
 
                               <!-- TAB: THÔNG TIN / LỊCH SỬ NHẬP HÀNG / CÔNG NỢ -->
-<<<<<<< HEAD
-                              <!--
-                                Cột 0 giữ nguyên độ rộng nhóm tab, cột 1 là khoảng co giãn,
-                                cột 2 giữ nguyên toàn bộ nhóm thao tác công nợ ở bên phải.
-                                Không đặt ScrollViewer vào cột * vì Windows có font metrics/DPI
-                                khác Linux, dễ khiến StackPanel bị đo lại và rơi xuống dưới.
-                              -->
-                              <Grid ColumnDefinitions="Auto,*,Auto">
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-=======
                               <Grid ColumnDefinitions="Auto,*,Auto">
                                 <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
->>>>>>> origin/main
 
                                   <!-- TAB 1: THÔNG TIN -->
                                   <Button Command="{Binding Detail.ChonTabCommand}"
@@ -4924,37 +4913,6 @@
                                       <Style Selector="Button.active">
                                         <Setter Property="Background" Value="#087F6E" />
                                       </Style>
-<<<<<<< HEAD
-                                    </TextBlock.Styles>
-                                  </TextBlock>
-                                </Button>
-                                </StackPanel>
-
-                                <ScrollViewer Grid.Column="2" HorizontalAlignment="Right"
-                                  HorizontalScrollBarVisibility="Auto"
-                                  VerticalScrollBarVisibility="Disabled">
-                                  <StackPanel Orientation="Horizontal" Spacing="8"
-                                    VerticalAlignment="Center"
-                                    IsVisible="{Binding Detail.IsTabCongNo}">
-                                    <Button Classes="debt-primary"
-                                      Content="Thanh toán công nợ" Margin="0"
-                                      IsEnabled="{Binding ElementName=RootWindow, Path=DataContext.CanPaySupplierDebt}"
-                                      ToolTip.Tip="Nhập số tiền trả nhà cung cấp, hệ thống tự trừ vào các phiếu nhập còn nợ"
-                                      Command="{Binding ElementName=RootWindow, Path=DataContext.ThanhToanCongNoNhaCungCapCommand}"
-                                      CommandParameter="{Binding}" />
-                                    <Button Classes="debt-secondary"
-                                      Content="Lịch sử thanh toán" Margin="0"
-                                      ToolTip.Tip="Xem toàn bộ lịch sử thanh toán công nợ của nhà cung cấp"
-                                      Command="{Binding ElementName=RootWindow, Path=DataContext.XemLichSuThanhToanNhaCungCapCommand}"
-                                      CommandParameter="{Binding}" />
-                                    <Button Classes="debt-secondary"
-                                      Content="⇩ Xuất file công nợ" Margin="0"
-                                      ToolTip.Tip="Chỉ xuất công nợ của nhà cung cấp đang chọn"
-                                      Command="{Binding ElementName=RootWindow, Path=DataContext.XuatCongNoNhaCungCapCommand}"
-                                      CommandParameter="{Binding}" />
-                                  </StackPanel>
-                                </ScrollViewer>
-=======
                                     </Button.Styles>
                                     <TextBlock Text="Công nợ" FontSize="13" FontWeight="SemiBold">
                                       <TextBlock.Styles>
@@ -4990,7 +4948,6 @@
                                     Command="{Binding ElementName=RootWindow, Path=DataContext.XuatCongNoNhaCungCapCommand}"
                                     CommandParameter="{Binding}" />
                                 </StackPanel>
->>>>>>> origin/main
                               </Grid>
                             
 
