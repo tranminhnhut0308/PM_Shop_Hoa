@@ -54,6 +54,16 @@ internal static class BaoCaoCongNoKhachHangVerifier
             return Fail("Thiếu hoặc sai tiêu đề bảng chi tiết công nợ.");
         }
 
+        if (detail.Cell(11, 4).Value.ToString() != "Phát sinh tăng"
+            || detail.Cell(11, 7).Value.ToString() != "Phát sinh giảm"
+            || detail.Cell(11, 10).Value.ToString() != "Nợ cuối kỳ"
+            || detail.Cell(12, 4).GetValue<decimal>() != 250m
+            || detail.Cell(12, 7).GetValue<decimal>() != 50m
+            || detail.Cell(12, 10).GetValue<decimal>() != 300m)
+        {
+            return Fail("Bảng tổng hợp tăng/giảm/cuối kỳ không đúng.");
+        }
+
         if (detail.Cell(16, 11).GetValue<decimal>() != 250m
             || detail.Cell(17, 11).GetValue<decimal>() != 0m
             || detail.Cell(17, 2).Value.ToString() != "SP001"

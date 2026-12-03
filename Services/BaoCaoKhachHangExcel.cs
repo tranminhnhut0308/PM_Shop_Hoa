@@ -137,13 +137,15 @@ public static class BaoCaoKhachHangExcel
         ws.Range(8, 1, 9, 12).Style.Border.InsideBorderColor = XLColor.FromHtml(ExcelHelper.MauVien);
 
         ws.Cell(11, 1).Value = "Nợ đầu kỳ";
-        ws.Cell(11, 4).Value = "Phát sinh trong kỳ";
-        ws.Cell(11, 7).Value = "Nợ cuối kỳ";
+        ws.Cell(11, 4).Value = "Phát sinh tăng";
+        ws.Cell(11, 7).Value = "Phát sinh giảm";
+        ws.Cell(11, 10).Value = "Nợ cuối kỳ";
         ExcelHelper.GhiO_Tien(ws.Cell(12, 1), report.NoDauKy, true);
-        ExcelHelper.GhiO_Tien(ws.Cell(12, 4), report.PhatSinhNo - report.PhatSinhCo, true);
-        ExcelHelper.GhiO_Tien(ws.Cell(12, 7), report.NoCuoiKy, true);
-        ws.Range(11, 1, 12, 9).Style.Font.Bold = true;
-        ws.Range(11, 1, 12, 9).Style.Fill.BackgroundColor = XLColor.FromHtml(ExcelHelper.MauNenNhe);
+        ExcelHelper.GhiO_Tien(ws.Cell(12, 4), report.PhatSinhNo, true);
+        ExcelHelper.GhiO_Tien(ws.Cell(12, 7), report.PhatSinhCo, true);
+        ExcelHelper.GhiO_Tien(ws.Cell(12, 10), report.NoCuoiKy, true);
+        ws.Range(11, 1, 12, 12).Style.Font.Bold = true;
+        ws.Range(11, 1, 12, 12).Style.Fill.BackgroundColor = XLColor.FromHtml(ExcelHelper.MauNenNhe);
 
         var header = 15;
         ExcelHelper.GhiTieuDeCot(ws, header,

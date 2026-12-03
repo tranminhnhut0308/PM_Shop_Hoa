@@ -34,6 +34,14 @@ public partial class XuatBaoCaoDoiTuongViewModel : ObservableObject
 
     public LoaiXuatDoiTuong Loai { get; private set; } = LoaiXuatDoiTuong.HoaDon;
 
+    /// <summary>
+    /// Công nợ luôn xuất theo mẫu đầy đủ; chỉ các báo cáo hóa đơn/phiếu nhập
+    /// mới cần cho người dùng chọn kiểu nội dung.
+    /// </summary>
+    public bool HienThiTuyChonNoiDung =>
+        Loai != LoaiXuatDoiTuong.CongNoKhachHang
+        && Loai != LoaiXuatDoiTuong.CongNoNhaCungCap;
+
     public Action<YeuCauXuatDoiTuong?>? CloseAction { get; set; }
 
     public XuatBaoCaoDoiTuongViewModel()
@@ -45,6 +53,7 @@ public partial class XuatBaoCaoDoiTuongViewModel : ObservableObject
     {
         Loai = loai;
         TenDoiTuong = string.IsNullOrWhiteSpace(tenDoiTuong) ? "" : tenDoiTuong;
+        OnPropertyChanged(nameof(HienThiTuyChonNoiDung));
 
         switch (loai)
         {
@@ -165,9 +174,11 @@ public partial class XuatBaoCaoDoiTuongViewModel : ObservableObject
         if (tu > den)
             (tu, den) = (den, tu);
 
-        var loaiBaoCao = IsTongQuan
-            ? LoaiBaoCaoXuat.TongQuan
-            : (IsChiTiet ? LoaiBaoCaoXuat.ChiTiet : LoaiBaoCaoXuat.DayDu);
+        var loaiBaoCao = HienThiTuyChonNoiDung
+            ? (IsTongQuan
+                ? LoaiBaoCaoXuat.TongQuan
+                : (IsChiTiet ? LoaiBaoCaoXuat.ChiTiet : LoaiBaoCaoXuat.DayDu))
+            : LoaiBaoCaoXuat.DayDu;
 
         CloseAction?.Invoke(new YeuCauXuatDoiTuong
         {

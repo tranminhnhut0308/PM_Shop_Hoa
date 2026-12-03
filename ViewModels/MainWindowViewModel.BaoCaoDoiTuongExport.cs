@@ -113,43 +113,31 @@ public partial class MainWindowViewModel
         try
         {
             StatusMessage = "Đang tải lịch sử công nợ của khách hàng...";
+            var service = new BaoCaoCongNoKhachHangService(_db.TaoKetNoiAsync);
+            var baoCao = (await service.TaiBaoCaoAsync(
+                new[] { khachHang.Id },
+                yeuCau.TuNgay,
+                yeuCau.DenNgay)).FirstOrDefault();
 
-            await _db.RecalculateDebtSnapshotsAsync(true, khachHang.Id, null);
-            var snapshots = await _db.GetDebtSnapshotsAsync(
-                laKhachHang: true,
-                doiTacId: khachHang.Id,
-                tuNgay: yeuCau.TuNgay,
-                denNgay: yeuCau.DenNgay,
-                keyword: null,
-                page: 1,
-                pageSize: int.MaxValue);
-
-            if (snapshots.Count == 0)
+            if (baoCao is null)
             {
-                await ShowMessageAsync("Xuất file",
-                    $"Khách hàng \"{khachHang.TenKhachHang}\" không có giao dịch công nợ nào trong khoảng thời gian đã chọn.");
-                StatusMessage = "Không có dữ liệu công nợ để xuất cho khách hàng này.";
+                await ShowMessageAsync("Xuất file", $"Không tìm thấy khách hàng \"{khachHang.TenKhachHang}\".");
+                StatusMessage = "Không tìm thấy dữ liệu khách hàng để xuất.";
                 return;
             }
 
-            var tongHop = TongHopCongNoKy.TuSnapshot(snapshots);
-            var tenLoai = yeuCau.LoaiBaoCao switch
-            {
-                LoaiBaoCaoXuat.TongQuan => "TomTat",
-                LoaiBaoCaoXuat.ChiTiet => "ChiTiet",
-                _ => "DayDu"
-            };
+            var chiNhanh = string.IsNullOrWhiteSpace(baoCao.ChiNhanh)
+                ? Session.CurrentUser?.TenChiNhanh ?? "Chi nhánh hiện tại"
+                : baoCao.ChiNhanh;
 
             await ReportExportService.ExportReportAsync(
                 cuaSo,
                 $"Công nợ khách hàng - {khachHang.TenKhachHang}",
                 BaoCaoDoiTuongExportHelper.TaoTenFile(
-                    $"CongNoKH_{tenLoai}", khachHang.TenKhachHang, yeuCau.TuNgay, yeuCau.DenNgay),
-                () => BaoCaoDoiTuongExcel.TaoCongNoExcel(
-                    snapshots, yeuCau, TaoThongTinKhachHang(khachHang),
-                    LayTenCuaHang(), Session.CurrentUser?.TenChiNhanh,
-                    ThongTinTiem.DiaChi, ThongTinTiem.SoDienThoai, LayNguoiXuat()),
-                recordCount: tongHop.SoGiaoDich,
+                    "CongNoKH", khachHang.TenKhachHang, yeuCau.TuNgay, yeuCau.DenNgay),
+                () => BaoCaoKhachHangExcel.TaoWorkbookCongNoChiTiet(
+                    baoCao, ThongTinTiem, chiNhanh, LayNguoiXuat()),
+                recordCount: baoCao.GiaoDich.Count,
                 statusCallback: msg => StatusMessage = msg,
                 reportPeriod: yeuCau.MoTaKhoangThoiGian);
         }
