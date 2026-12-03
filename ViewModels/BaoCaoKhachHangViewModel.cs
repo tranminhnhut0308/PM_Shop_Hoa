@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Collections.ObjectModel;
+using System.IO;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -152,6 +154,16 @@ public partial class BaoCaoKhachHangViewModel : ObservableObject
 
     /// <summary>Tìm theo mã, tên hoặc số điện thoại (chờ nút "Áp dụng" / Enter).</summary>
     [ObservableProperty] private string timKiem = string.Empty;
+
+    /// <summary>Khách hàng được chọn trong bảng để xuất một file công nợ riêng.</summary>
+    [ObservableProperty] private BaoCaoKhachHangDong? khachHangDangChon;
+
+    public string ThongTinKhachHangDangChon => KhachHangDangChon is null
+        ? "Chưa chọn khách hàng"
+        : $"Đang chọn: {KhachHangDangChon.TenKhachHang} ({KhachHangDangChon.MaKhachHang})";
+
+    partial void OnKhachHangDangChonChanged(BaoCaoKhachHangDong? value)
+        => OnPropertyChanged(nameof(ThongTinKhachHangDangChon));
 
     public ObservableCollection<string> MocQuanTamOptions { get; } = new()
     {
@@ -506,6 +518,7 @@ public partial class BaoCaoKhachHangViewModel : ObservableObject
 
             DoDanhSachMoi(TopItems, DuLieu.Top);
             DoDanhSachMoi(DongTrangItems, DuLieu.DongTrang);
+            KhachHangDangChon = null;
             ThongBaoCoGiaTri();
         }
         catch (Exception ex)
@@ -792,8 +805,7 @@ public partial class BaoCaoKhachHangViewModel : ObservableObject
     private void ChonBaoCao() => KieuHienThi = BaoCaoKhachHangKieuHienThi.BaoCao;
 
     /// <summary>
-    /// Xuất Excel toàn bộ khách hàng khớp bộ lọc hiện tại (không phụ thuộc trang
-    /// đang xem): truy vấn lại với cỡ trang bằng tổng số khách hàng.
+    /// Xuất một file Excel cho đúng khách hàng đang được chọn trong bảng.
     /// </summary>
     [RelayCommand]
     private async Task XuatExcelAsync()
@@ -803,52 +815,43 @@ public partial class BaoCaoKhachHangViewModel : ObservableObject
             DangTai = true;
             ThongBaoLoi = string.Empty;
 
-            var soDong = Math.Max(1, TongHop.TongKhachHang);
+            if (KhachHangDangChon is null || KhachHangDangChon.Id == 0)
+            {
+                ThongBaoLoi = "Vui lòng chọn một khách hàng trong bảng trước khi xuất Excel.";
+                return;
+            }
 
-            var duLieu = await _service.TaiDuLieuAsync(
-                TuNgay,
-                DenNgay,
-                LocTimKiem(),
-                SapXepKho,
-                SapXepTang,
-                KhoaCuaMocQuanTam(MocQuanTam),
-                1,
-                soDong,
-                default);
-
-            // Export theo phạm vi khách hàng đang lọc, không chỉ những người có
-            // hóa đơn trong kỳ; nhờ đó khách hàng không phát sinh vẫn có báo cáo
-            // với nợ đầu kỳ/nợ cuối kỳ bằng dữ liệu sổ cái thực tế.
-            var khachHangIds = await _congNoChiTietService.TaiKhachHangIdsAsync(
-                LocTimKiem(),
-                default);
             var congNoChiTiet = await _congNoChiTietService.TaiBaoCaoAsync(
-                khachHangIds,
+                new[] { KhachHangDangChon.Id },
                 TuNgay,
                 DenNgay,
                 default);
+            var report = congNoChiTiet.FirstOrDefault();
+            if (report is null)
+            {
+                ThongBaoLoi = "Không tìm thấy dữ liệu khách hàng đã chọn để xuất báo cáo.";
+                return;
+            }
+
             var thongTinTiem = await _storeInfoService.LayThongTinAsync();
-            var chiNhanh = string.Join(", ", congNoChiTiet
-                .Select(x => x.ChiNhanh)
-                .Where(x => !string.IsNullOrWhiteSpace(x))
-                .Distinct(StringComparer.OrdinalIgnoreCase));
-            if (string.IsNullOrWhiteSpace(chiNhanh))
-                chiNhanh = Session.CurrentUser?.TenChiNhanh ?? "Chi nhánh hiện tại";
+            var chiNhanh = string.IsNullOrWhiteSpace(report.ChiNhanh)
+                ? Session.CurrentUser?.TenChiNhanh ?? "Chi nhánh hiện tại"
+                : report.ChiNhanh;
 
             var tenBaoCao = "Công nợ chi tiết khách hàng";
             var khoangThoiGian = $"{TuNgay:dd/MM/yyyy} - {DenNgay:dd/MM/yyyy}";
-            var tenFile = ReportExportService.TaoTenFile("BaoCaoKhachHang");
+            var tenFile = TaoTenFileCongNo(report.TenKhachHang);
 
             await ReportExportService.ExportReportAsync(
                 ownerWindow: ReportExportService.LayCuaSoChinh(),
                 reportTitle: tenBaoCao,
                 suggestedFileName: tenFile,
                 generateWorkbook: () => BaoCaoKhachHangExcel.TaoWorkbookCongNoChiTiet(
-                    congNoChiTiet,
+                    report,
                     thongTinTiem,
                     chiNhanh,
                     Session.CurrentUser?.HoTen ?? Session.CurrentUser?.TenDangNhap),
-                recordCount: congNoChiTiet.Count,
+                recordCount: 1,
                 statusCallback: msg => ThongBaoLoi = msg,
                 reportPeriod: khoangThoiGian);
         }
@@ -861,6 +864,45 @@ public partial class BaoCaoKhachHangViewModel : ObservableObject
         {
             DangTai = false;
         }
+    }
+
+    [RelayCommand]
+    private void ChonKhachHang(BaoCaoKhachHangDong? khachHang)
+    {
+        KhachHangDangChon = khachHang;
+        ThongBaoLoi = string.Empty;
+    }
+
+    private static string TaoTenFileCongNo(string tenKhachHang)
+    {
+        var invalid = Path.GetInvalidFileNameChars();
+        var builder = new StringBuilder("CongNo_");
+        var underscorePending = false;
+
+        foreach (var character in tenKhachHang.Trim())
+        {
+            if (char.IsWhiteSpace(character) || invalid.Contains(character))
+            {
+                underscorePending = builder.Length > "CongNo_".Length;
+                continue;
+            }
+
+            if (underscorePending)
+            {
+                builder.Append('_');
+                underscorePending = false;
+            }
+
+            builder.Append(character);
+        }
+
+        if (builder.Length == "CongNo_".Length)
+            builder.Append("KhachHang");
+
+        return builder.Append('_')
+            .Append(DateTime.Now.ToString("yyyyMMdd_HHmmss"))
+            .Append(".xlsx")
+            .ToString();
     }
 
     [RelayCommand]

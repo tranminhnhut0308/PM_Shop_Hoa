@@ -33,13 +33,13 @@ internal static class BaoCaoCongNoKhachHangVerifier
             return Fail("Công thức nợ cuối kỳ không đúng.");
 
         using var workbook = BaoCaoKhachHangExcel.TaoWorkbookCongNoChiTiet(
-            new[] { report },
+            report,
             ThongTinTiem.TaoMacDinh(),
             "Chi nhánh trung tâm",
             "Người lập");
 
-        if (workbook.Worksheets.Count != 2)
-            return Fail($"Workbook phải có 2 sheet, thực tế {workbook.Worksheets.Count}.");
+        if (workbook.Worksheets.Count != 1)
+            return Fail($"Workbook của một khách hàng phải có 1 sheet, thực tế {workbook.Worksheets.Count}.");
 
         var detail = workbook.Worksheets.Worksheet("KH001");
         if (detail.Cell(15, 1).Value.ToString() != "Thời gian"

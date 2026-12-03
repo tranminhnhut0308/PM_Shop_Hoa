@@ -1,4 +1,7 @@
 using Avalonia.Controls;
+using Avalonia.Input;
+using ShopHoa.Models;
+using ShopHoa.ViewModels;
 
 namespace ShopHoa.Views;
 
@@ -11,5 +14,15 @@ public partial class BaoCaoKhachHangView : UserControl
     public BaoCaoKhachHangView()
     {
         InitializeComponent();
+    }
+
+    private void OnCustomerRowPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (sender is Border { DataContext: BaoCaoKhachHangDong customer }
+            && DataContext is BaoCaoKhachHangViewModel viewModel)
+        {
+            viewModel.ChonKhachHangCommand.Execute(customer);
+            e.Handled = true;
+        }
     }
 }

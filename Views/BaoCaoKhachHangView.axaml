@@ -394,9 +394,12 @@
 
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6"
                 VerticalAlignment="Center">
+                <TextBlock Classes="bcMuted" Text="{Binding ThongTinKhachHangDangChon}"
+                  VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                 <Button Classes="bcBtn" Content="Làm mới"
                   Command="{Binding TaiLaiCommand}" />
                 <Button Classes="bcPrimary" Content="⇩  Xuất file"
+                  ToolTip.Tip="Chọn một dòng khách hàng trước khi xuất"
                   Command="{Binding XuatExcelCommand}" />
               </StackPanel>
             </Grid>
@@ -636,7 +639,8 @@
                   <ItemsControl ItemsSource="{Binding DongTrangItems}">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="models:BaoCaoKhachHangDong">
-                        <Border Classes="bcRow">
+                        <Border Classes="bcRow" Cursor="Hand"
+                                PointerPressed="OnCustomerRowPressed">
                           <Grid ColumnDefinitions="44,100,*,110,72,120,104,110,110,124">
                             <TextBlock Classes="bcTableCell" Text="{Binding Stt}"
                               VerticalAlignment="Center" />

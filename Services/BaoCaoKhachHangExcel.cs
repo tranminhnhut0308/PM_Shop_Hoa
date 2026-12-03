@@ -15,6 +15,23 @@ namespace ShopHoa.Services;
 /// </summary>
 public static class BaoCaoKhachHangExcel
 {
+    /// <summary>
+    /// Tạo đúng một workbook cho đúng một khách hàng đang được chọn.
+    /// Không tạo sheet tổng hợp để tránh gộp nhiều khách hàng vào cùng file.
+    /// </summary>
+    public static XLWorkbook TaoWorkbookCongNoChiTiet(
+        BaoCaoCongNoKhachHang report,
+        ThongTinTiem thongTinTiem,
+        string chiNhanh,
+        string? nguoiLap = null)
+    {
+        var workbook = new XLWorkbook();
+        var sheetName = TaoTenSheet(report.MaKhachHang, report.TenKhachHang, workbook);
+        var sheet = workbook.Worksheets.Add(sheetName);
+        GhiSheetCongNoKhachHang(sheet, report, thongTinTiem, chiNhanh, nguoiLap);
+        return workbook;
+    }
+
     public static XLWorkbook TaoWorkbookCongNoChiTiet(
         IReadOnlyList<BaoCaoCongNoKhachHang> reports,
         ThongTinTiem thongTinTiem,
