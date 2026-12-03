@@ -61,8 +61,8 @@ public static class BaoCaoKhachHangExcel
     {
         ws.Cell(1, 1).Value = (info.TenTiem ?? "").ToUpperInvariant();
         ws.Cell(2, 1).Value = $"Chi nhánh: {chiNhanh}";
-        ws.Cell(3, 1).Value = $"Địa chỉ: {info.DiaChi}    Điện thoại: {info.SoDienThoai}";
-        ws.Cell(4, 1).Value = string.IsNullOrWhiteSpace(nguoiLap) ? "" : $"Người lập: {nguoiLap}";
+        ws.Cell(3, 1).Value = $"Địa chỉ: {info.DiaChi}";
+        ws.Cell(4, 1).Value = $"Điện thoại: {info.SoDienThoai}";
         ws.Cell(5, 1).Value = "TỔNG HỢP CÔNG NỢ CHI TIẾT KHÁCH HÀNG";
         ws.Cell(6, 1).Value = reports.Count == 0
             ? "Không có khách hàng trong phạm vi đã chọn"
@@ -114,8 +114,8 @@ public static class BaoCaoKhachHangExcel
     {
         ws.Cell(1, 1).Value = (info.TenTiem ?? "").ToUpperInvariant();
         ws.Cell(2, 1).Value = $"Chi nhánh: {chiNhanh}";
-        ws.Cell(3, 1).Value = $"Địa chỉ: {info.DiaChi}    Điện thoại: {info.SoDienThoai}";
-        ws.Cell(4, 1).Value = string.IsNullOrWhiteSpace(nguoiLap) ? "" : $"Người lập: {nguoiLap}";
+        ws.Cell(3, 1).Value = $"Địa chỉ: {info.DiaChi}";
+        ws.Cell(4, 1).Value = $"Điện thoại: {info.SoDienThoai}";
         ws.Cell(5, 1).Value = "CÔNG NỢ CHI TIẾT KHÁCH HÀNG";
         ws.Cell(6, 1).Value = $"Từ ngày {report.TuNgay:dd/MM/yyyy} đến ngày {report.DenNgay:dd/MM/yyyy}";
         ws.Range(5, 1, 5, 12).Merge();
@@ -161,7 +161,7 @@ public static class BaoCaoKhachHangExcel
                 ws.Cell(row, 1).Value = item.ThoiGian.Value;
                 ws.Cell(row, 1).Style.NumberFormat.Format = ExcelHelper.DinhDangNgayGio;
             }
-            ws.Cell(row, 2).Value = item.MaChungTu;
+            ws.Cell(row, 2).Value = item.LaDongChungTu ? item.MaChungTu : item.MaSanPham;
             ws.Cell(row, 3).Value = item.DienGiai;
             ws.Cell(row, 4).Value = item.DonViTinh;
             ExcelHelper.GhiO_SoLuong(ws.Cell(row, 5), item.SoLuong);

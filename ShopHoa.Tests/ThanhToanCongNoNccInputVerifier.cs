@@ -70,8 +70,8 @@ internal static class ThanhToanCongNoNccInputVerifier
             for (var i = 0; i < 5; i++)
                 Go(box, keyCuoi, textCuoi);
 
-            if (box.Text != "200000")
-                return Fail($"[{ten}] Gõ 200000 kỳ vọng '200000', thực tế '{box.Text}'.");
+            if (box.Text != "200.000")
+                return Fail($"[{ten}] Gõ 200000 kỳ vọng '200.000', thực tế '{box.Text}'.");
 
             Go(box, Key.Enter, null);
             if (box.Text != "200.000")
@@ -130,8 +130,8 @@ internal static class ThanhToanCongNoNccInputVerifier
             for (var i = 0; i < 5; i++)
                 Go(box, Key.D0, "0");
 
-            if (box.Text != "200000")
-                return Fail($"Xóa và nhập lại kỳ vọng '200000', thực tế '{box.Text}'.");
+            if (box.Text != "200.000")
+                return Fail($"Xóa và nhập lại kỳ vọng '200.000', thực tế '{box.Text}'.");
 
             Go(box, Key.Enter, null);
             if (!MoneyInput.TryParse(box.Text, false, out var value, out _) || value != 200000m)
@@ -163,8 +163,8 @@ internal static class ThanhToanCongNoNccInputVerifier
                 });
             }
 
-            if (box.Text != "2500000")
-                return Fail($"TextInput fallback kỳ vọng '2500000', thực tế '{box.Text}'.");
+            if (box.Text != "2.500.000")
+                return Fail($"TextInput fallback kỳ vọng '2.500.000', thực tế '{box.Text}'.");
 
             box.RaiseEvent(new RoutedEventArgs(InputElement.LostFocusEvent, box));
             if (box.Text != "2.500.000")
@@ -193,8 +193,9 @@ internal static class ThanhToanCongNoNccInputVerifier
                 foreach (var digit in expected)
                     Go(box, Key.D0 + (digit - '0'), digit.ToString());
 
-                if (box.Text != expected)
-                    return Fail($"Nhập {expected} kỳ vọng chuỗi thô tương ứng, thực tế '{box.Text}'.");
+                var expectedDisplay = MoneyInput.Format(decimal.Parse(expected, CultureInfo.InvariantCulture));
+                if (box.Text != expectedDisplay)
+                    return Fail($"Nhập {expected} kỳ vọng '{expectedDisplay}', thực tế '{box.Text}'.");
 
                 Go(box, Key.Enter, null);
                 if (!MoneyInput.TryParse(box.Text, false, out var value, out _)
@@ -222,8 +223,8 @@ internal static class ThanhToanCongNoNccInputVerifier
             foreach (var digit in "1500000")
                 Go(box, Key.D0 + (digit - '0'), digit.ToString());
 
-            if (box.Text != "1500000")
-                return Fail($"Số lớn khi gõ kỳ vọng '1500000', thực tế '{box.Text}'.");
+            if (box.Text != "1.500.000")
+                return Fail($"Số lớn khi gõ kỳ vọng '1.500.000', thực tế '{box.Text}'.");
 
             Go(box, Key.Enter, null);
             if (box.Text != "1.500.000")

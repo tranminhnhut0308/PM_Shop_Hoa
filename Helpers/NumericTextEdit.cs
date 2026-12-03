@@ -9,16 +9,16 @@ namespace ShopHoa.Helpers;
 
 /// <summary>
 /// Cơ chế nhập số dùng chung cho các TextBox số (số lượng, giá nhập, tồn kho, tiền...):
-/// - Giữ IME native của hệ điều hành, chuẩn hóa phím số hàng trên (D0..D9, kể cả layout
-///   tiếng Việt) và Numpad, cho phép Ctrl+A/C/V/X/Z, Backspace, Delete và dán Clipboard.
+/// - Giữ IME native của hệ điều hành; TextBox tự nhận ký tự từ Windows/Linux, còn lớp này
+///   chỉ định dạng lại chuỗi đã nhận và hỗ trợ Ctrl+A/C/V/X/Z, Backspace, Delete, dán.
 /// - Khi focus lần đầu (chuột, Tab, Enter hoặc từ code): tự bôi đen toàn bộ giá trị cũ đúng
 ///   một lần để gõ thay thế nhanh; không bôi đen lại trong lúc đang gõ và không chặn đặt
 ///   con trỏ sửa một phần khi click lần sau.
-/// - Khi rời ô hoặc nhấn Enter: parse sang decimal, định dạng và báo lỗi nếu sai.
+/// - Sau mỗi TextChanged hợp lệ: định dạng theo chuẩn Việt Nam và giữ caret; khi rời ô
+///   hoặc nhấn Enter: parse sang decimal, xác nhận giới hạn và báo lỗi nếu sai.
 /// </summary>
 public static class NumericTextEdit
 {
-    private const long DigitKeyWindowMs = 80;
     private static readonly ConditionalWeakTable<TextBox, InputState> States = new();
 
     public static void ApDung(
@@ -32,6 +32,10 @@ public static class NumericTextEdit
 
         ConfigureNumericKeyboard(textBox, allowDecimal, dotIsDecimal: allowDecimal);
         AttachSelectAllOnFocus(textBox);
+
+        var state = States.GetValue(textBox, static _ => new InputState());
+        state.Maximum = maximum;
+        textBox.TextChanged += (_, _) => FormatEditingText(textBox, state);
 
         textBox.KeyDown += (_, e) =>
         {
@@ -49,8 +53,8 @@ public static class NumericTextEdit
     }
 
     /// <summary>
-    /// Cấu hình bàn phím số thống nhất cho một TextBox: giữ IME native, chuẩn hóa hàng
-    /// phím số D0..D9 (kể cả layout Vietnamese) lẫn Numpad và hỗ trợ xóa mượt qua dấu chấm.
+    /// Cấu hình bàn phím số thống nhất cho một TextBox: giữ IME native của hệ điều hành.
+    /// Không chèn ký tự trong KeyDown/TextInput; ApDung định dạng sau TextChanged.
     /// </summary>
     public static void ConfigureNumericKeyboard(TextBox textBox, bool allowDecimal = true, bool dotIsDecimal = false)
     {
@@ -70,12 +74,6 @@ public static class NumericTextEdit
             // Vẫn phải nhận event ở đây để bàn phím hàng số và Numpad không bị nuốt.
             handledEventsToo: true);
 
-        textBox.AddHandler(
-            InputElement.TextInputEvent,
-            (_, e) => HandleNumericTextInput(textBox, state, e),
-            RoutingStrategies.Tunnel,
-            // Tương tự với TextInput: Windows có thể đã xử lý event ở lớp native.
-            handledEventsToo: true);
     }
 
     public static bool IsSelectAllAttached(TextBox textBox)
@@ -184,6 +182,72 @@ public static class NumericTextEdit
         return caret;
     }
 
+    private static void FormatEditingText(TextBox textBox, InputState state)
+    {
+        if (state.Formatting || !textBox.IsFocused || textBox.IsReadOnly || !textBox.IsEnabled)
+            return;
+
+        var current = textBox.Text ?? string.Empty;
+        var caret = Math.Clamp(textBox.CaretIndex, 0, current.Length);
+
+        // IME composition được Avalonia giữ ở lớp native; nếu một platform đã
+        // commit tạm ký tự chữ vào TextBox số thì lọc nó sau TextChanged, không
+        // can thiệp TextInput và không làm mất các chữ số hợp lệ.
+        var cleaned = new System.Text.StringBuilder(current.Length);
+        var cleanedCaret = 0;
+        for (var index = 0; index < current.Length; index++)
+        {
+            var character = current[index];
+            var allowed = character is >= '0' and <= '9'
+                || character == ','
+                || character == '.';
+            if (!allowed)
+                continue;
+
+            cleaned.Append(character);
+            if (index < caret)
+                cleanedCaret++;
+        }
+
+        if (cleaned.Length != current.Length)
+        {
+            current = cleaned.ToString();
+            caret = cleanedCaret;
+        }
+
+        // Ô số lượng cho phép dấu chấm thập phân; MoneyInput dùng dấu phẩy
+        // theo chuẩn vi-VN nên chuẩn hóa dấu trước khi tính lại caret.
+        if (state.DotIsDecimal && current.Contains('.') && !current.Contains(','))
+            current = current.Replace('.', ',');
+
+        if (!MoneyInput.TryFormatEditingText(
+                current,
+                caret,
+                state.Maximum,
+                out var formatted,
+                out var nextCaret,
+                state.AllowDecimal))
+        {
+            return;
+        }
+
+        if (formatted == textBox.Text)
+            return;
+
+        state.Formatting = true;
+        try
+        {
+            textBox.SetCurrentValue(TextBox.TextProperty, formatted);
+            textBox.CaretIndex = Math.Clamp(nextCaret, 0, formatted.Length);
+            textBox.SelectionStart = textBox.CaretIndex;
+            textBox.SelectionEnd = textBox.CaretIndex;
+        }
+        finally
+        {
+            state.Formatting = false;
+        }
+    }
+
     public static bool Commit(
         TextBox textBox,
         decimal maximum = 999999999m,
@@ -228,17 +292,6 @@ public static class NumericTextEdit
         if (textBox.IsReadOnly || !textBox.IsEnabled)
             return;
 
-        if (e.KeyModifiers == KeyModifiers.None && TryMapDigitKey(e.Key, out var digit))
-        {
-            state.LastUnshiftedDigit = digit;
-            state.LastUnshiftedDigitTick = Environment.TickCount64;
-            state.UserInteractedSinceFocus = true;
-
-            e.Handled = true;
-            ReplaceSelection(textBox, state, digit.ToString());
-            return;
-        }
-
         if (e.Key is Key.Back or Key.Delete or Key.Left or Key.Right or Key.Home or Key.End
             or Key.Decimal or Key.OemComma or Key.OemPeriod)
         {
@@ -272,133 +325,6 @@ public static class NumericTextEdit
             }
         }
 
-        // Phím dấu thập phân trên Numpad: đồng nhất với quy tắc thập phân của ô.
-        if (e.Key == Key.Decimal && e.KeyModifiers == KeyModifiers.None)
-        {
-            e.Handled = true;
-            if (!state.AllowDecimal)
-                return;
-
-            var separator = state.DotIsDecimal ? "." : ",";
-            if (RemainingTextContainsDecimalSeparator(textBox, state.DotIsDecimal))
-                return;
-
-            ReplaceSelection(textBox, state, separator);
-        }
-    }
-
-    private static void HandleNumericTextInput(TextBox textBox, InputState state, TextInputEventArgs e)
-    {
-        if (textBox.IsReadOnly || !textBox.IsEnabled)
-            return;
-
-        var incoming = e.Text;
-        if (string.IsNullOrEmpty(incoming))
-            return;
-
-        state.UserInteractedSinceFocus = true;
-
-        // KeyDown đã chèn số để hỗ trợ cả bàn phím số hàng trên/Numpad khi Windows
-        // không phát TextInput. Nếu Windows/IME vẫn phát TextInput cho cùng phím,
-        // phải nuốt sự kiện thứ hai; nếu không ENG sẽ thành "11" khi người dùng gõ 1.
-        // Với layout Vietnamese, incoming có thể là ký tự tạm của IME, nhưng số từ
-        // KeyDown vẫn là dữ liệu đúng và không được để IME ghi đè hoặc nhân đôi.
-        if (state.TryConsumeUnshiftedDigit(out _))
-        {
-            e.Handled = true;
-            return;
-        }
-
-        if (incoming is "." or ",")
-        {
-            if (!state.AllowDecimal)
-            {
-                e.Handled = true;
-                return;
-            }
-
-            if (!state.DotIsDecimal && incoming == ".")
-            {
-                // Ở ô tiền tệ, dấu chấm là dấu phân cách hàng nghìn tự động; tránh gõ tay làm trùng dấu.
-                e.Handled = true;
-                return;
-            }
-
-            if (RemainingTextContainsDecimalSeparator(textBox, state.DotIsDecimal))
-            {
-                e.Handled = true;
-                return;
-            }
-
-            // Tự chèn dấu thay vì phụ thuộc TextBox xử lý TextInput. Trên Win32,
-            // event có thể đã bị native IME đánh dấu trước khi tới TextBox.
-            e.Handled = true;
-            ReplaceSelection(textBox, state, incoming);
-            return;
-        }
-
-        if (!ContainsOnlyAllowedNumericInput(incoming, state.AllowDecimal, state.DotIsDecimal))
-        {
-            e.Handled = true;
-            return;
-        }
-
-        // Sở hữu luôn đường TextInput giúp hành vi giống nhau trên Win32 và Linux,
-        // kể cả khi TextInput đã bị đánh dấu Handled bởi IME/native platform.
-        e.Handled = true;
-        ReplaceSelection(textBox, state, incoming);
-    }
-
-    private static bool TryMapDigitKey(Key key, out char digit)
-    {
-        if (key is >= Key.D0 and <= Key.D9)
-        {
-            digit = (char)('0' + (key - Key.D0));
-            return true;
-        }
-
-        if (key is >= Key.NumPad0 and <= Key.NumPad9)
-        {
-            digit = (char)('0' + (key - Key.NumPad0));
-            return true;
-        }
-
-        digit = '\0';
-        return false;
-    }
-
-    private static bool ContainsAsciiDigit(string text)
-    {
-        foreach (var ch in text)
-        {
-            if (ch is >= '0' and <= '9')
-                return true;
-        }
-
-        return false;
-    }
-
-    private static bool ContainsOnlyAllowedNumericInput(string text, bool allowDecimal, bool dotIsDecimal)
-    {
-        foreach (var ch in text)
-        {
-            if (ch is >= '0' and <= '9')
-                continue;
-            if (allowDecimal && (ch == ',' || (dotIsDecimal && ch == '.')))
-                continue;
-            return false;
-        }
-
-        return text.Length > 0;
-    }
-
-    private static bool RemainingTextContainsDecimalSeparator(TextBox textBox, bool dotIsDecimal)
-    {
-        var current = textBox.Text ?? string.Empty;
-        var start = Math.Clamp(Math.Min(textBox.SelectionStart, textBox.SelectionEnd), 0, current.Length);
-        var end = Math.Clamp(Math.Max(textBox.SelectionStart, textBox.SelectionEnd), start, current.Length);
-        var remaining = current.Remove(start, end - start);
-        return remaining.Contains(',') || (dotIsDecimal && remaining.Contains('.'));
     }
 
     private static void ReplaceSelection(TextBox textBox, InputState state, string insertText)
@@ -440,23 +366,8 @@ public static class NumericTextEdit
         public bool MouseDownAcquiringFocus;
         public bool SelectOnMouseUp;
         public bool UserInteractedSinceFocus;
-        public char LastUnshiftedDigit;
-        public long LastUnshiftedDigitTick;
+        public decimal Maximum = MoneyInput.GiaTienToiDa;
+        public bool Formatting;
         public int? PendingCaretOverride;
-
-        public bool TryConsumeUnshiftedDigit(out char digit)
-        {
-            if (LastUnshiftedDigit != '\0'
-                && Environment.TickCount64 - LastUnshiftedDigitTick <= DigitKeyWindowMs)
-            {
-                digit = LastUnshiftedDigit;
-                LastUnshiftedDigit = '\0';
-                return true;
-            }
-
-            LastUnshiftedDigit = '\0';
-            digit = '\0';
-            return false;
-        }
     }
 }

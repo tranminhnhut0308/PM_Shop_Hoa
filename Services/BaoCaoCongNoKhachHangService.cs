@@ -97,6 +97,7 @@ public sealed class BaoCaoCongNoKhachHangService
             : (await connection.QueryAsync<InvoiceItemRow>(new CommandDefinition(
                 """
                 SELECT hd.ma_hoa_don AS MaHoaDon,
+                       COALESCE(ct.ma_san_pham, '') AS MaSanPham,
                        ct.ten_san_pham AS TenSanPham,
                        COALESCE(ct.don_vi_tinh, '') AS DonViTinh,
                        ct.so_luong AS SoLuong,
@@ -165,6 +166,7 @@ public sealed class BaoCaoCongNoKhachHangService
                 {
                     rows.Add(new BaoCaoCongNoKhachHangDong
                     {
+                        MaSanPham = item.MaSanPham,
                         DienGiai = item.TenSanPham,
                         DonViTinh = item.DonViTinh,
                         SoLuong = item.SoLuong,
@@ -240,6 +242,7 @@ public sealed class BaoCaoCongNoKhachHangService
     private sealed class InvoiceItemRow
     {
         public string MaHoaDon { get; set; } = "";
+        public string MaSanPham { get; set; } = "";
         public string TenSanPham { get; set; } = "";
         public string DonViTinh { get; set; } = "";
         public decimal SoLuong { get; set; }

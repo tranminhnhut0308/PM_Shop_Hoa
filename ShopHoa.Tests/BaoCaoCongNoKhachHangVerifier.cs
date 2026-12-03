@@ -24,7 +24,7 @@ internal static class BaoCaoCongNoKhachHangVerifier
             GiaoDich = new List<BaoCaoCongNoKhachHangDong>
             {
                 new() { ThoiGian = new DateTime(2026, 12, 2, 10, 0, 0), MaChungTu = "HD001", DienGiai = "Bán hàng", GhiNo = 250m, LaDongChungTu = true },
-                new() { DienGiai = "Hoa kiểm thử", DonViTinh = "bó", SoLuong = 1m, DonGia = 250m, ThanhTien = 250m },
+                new() { MaSanPham = "SP001", DienGiai = "Hoa kiểm thử", DonViTinh = "bó", SoLuong = 1m, DonGia = 250m, ThanhTien = 250m },
                 new() { ThoiGian = new DateTime(2026, 12, 3, 11, 0, 0), MaChungTu = "PT001", DienGiai = "Thanh toán công nợ", GhiCo = 50m, LaDongChungTu = true }
             }
         };
@@ -42,6 +42,11 @@ internal static class BaoCaoCongNoKhachHangVerifier
             return Fail($"Workbook của một khách hàng phải có 1 sheet, thực tế {workbook.Worksheets.Count}.");
 
         var detail = workbook.Worksheets.Worksheet("KH001");
+        if (detail.Cell(3, 1).Value.ToString() != "Địa chỉ: 101 đường Trần Bình Trọng, NK, TPCT"
+            || detail.Cell(4, 1).Value.ToString() != "Điện thoại: 0357 886 765")
+        {
+            return Fail("Thông tin cửa hàng chưa được đặt đúng tại A1-A4.");
+        }
         if (detail.Cell(15, 1).Value.ToString() != "Thời gian"
             || detail.Cell(15, 11).Value.ToString() != "Ghi nợ"
             || detail.Cell(15, 12).Value.ToString() != "Ghi có")
@@ -51,6 +56,7 @@ internal static class BaoCaoCongNoKhachHangVerifier
 
         if (detail.Cell(16, 11).GetValue<decimal>() != 250m
             || detail.Cell(17, 11).GetValue<decimal>() != 0m
+            || detail.Cell(17, 2).Value.ToString() != "SP001"
             || detail.Cell(18, 12).GetValue<decimal>() != 50m)
         {
             return Fail("Tiền ghi nợ/ghi có bị cộng trùng giữa dòng hóa đơn và dòng sản phẩm.");

@@ -23,6 +23,8 @@ public sealed class BaoCaoCongNoKhachHangDong
 {
     public DateTime? ThoiGian { get; set; }
     public string MaChungTu { get; set; } = "";
+    /// <summary>Mã sản phẩm trên dòng chi tiết hóa đơn; để trống với dòng chứng từ.</summary>
+    public string MaSanPham { get; set; } = "";
     public string DienGiai { get; set; } = "";
     public string DonViTinh { get; set; } = "";
     public decimal SoLuong { get; set; }
