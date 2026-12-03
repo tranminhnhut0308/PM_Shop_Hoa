@@ -12,7 +12,6 @@
   </UserControl.Styles>
 
   <TextBox x:Name="Input"
-    InputMethod.IsInputMethodEnabled="False"
     TextAlignment="Right"
     Watermark="{Binding Watermark, ElementName=Root}"
     Foreground="{Binding Foreground, ElementName=Root}"

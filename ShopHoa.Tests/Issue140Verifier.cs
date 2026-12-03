@@ -28,6 +28,7 @@ internal static class Issue140Verifier
             || !VerifyFocusCycleAndPartialEdit()
             || !VerifyDecimalQuantity()
             || !VerifyProductEditorNumbers()
+            || !VerifyWindowsKeyDownAndTextInputAreNotDuplicated()
             || !VerifyPaymentAmount())
         {
             return false;
@@ -150,6 +151,38 @@ internal static class Issue140Verifier
             return Fail($"Rời ô phải lưu 1.500.000, thực tế Value={box.Value}, Text='{input.Text}'.");
 
         return true;
+    }
+
+    private static bool VerifyWindowsKeyDownAndTextInputAreNotDuplicated()
+    {
+        var box = new MoneyTextBox();
+        var window = TaoCuaSoChua(box);
+        var input = box.FindControl<TextBox>("Input")!;
+        input.Focus();
+
+        foreach (var (key, text) in new[]
+        {
+            (Key.D1, "1"), (Key.D0, "0"), (Key.D0, "0"),
+            (Key.D0, "0"), (Key.D0, "0"), (Key.D0, "0")
+        })
+        {
+            input.RaiseEvent(new KeyEventArgs
+            {
+                RoutedEvent = InputElement.KeyDownEvent,
+                Key = key,
+                KeyModifiers = KeyModifiers.None
+            });
+            input.RaiseEvent(new TextInputEventArgs
+            {
+                RoutedEvent = InputElement.TextInputEvent,
+                Text = text
+            });
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        }
+
+        return input.Text == "100.000" && box.Value == 100000m
+            ? true
+            : Fail($"Chuỗi KeyDown + TextInput bị nhân đôi: Text='{input.Text}', Value={box.Value}.");
     }
 
     private static bool VerifyBindingDoesNotOverwrite()

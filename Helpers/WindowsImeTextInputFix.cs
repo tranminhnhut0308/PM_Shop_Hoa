@@ -176,8 +176,8 @@ public class WindowsImeTextInputFix
         else
             EnsureAttached(topLevel);
 
-        // Các ô nhập số tắt IME (IsInputMethodEnabled = false): dọn sạch mọi phiên
-        // composition cũ (nếu có) để bộ gõ tiếng Việt không giữ chữ số trong preedit.
+        // Với TextBox nào được cấu hình explicit tắt IME, dọn sạch mọi phiên
+        // composition cũ (nếu có). Các ô nhập số dùng đường IME native mặc định.
         if (!InputMethod.GetIsInputMethodEnabled(textBox))
         {
             if (s_states.TryGetValue(topLevel, out var state))

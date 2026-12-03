@@ -149,8 +149,8 @@ internal static class Issue138Verifier
             .FirstOrDefault(tb => tb.Classes.Contains("importQuantityBox"));
         KiemTra(oSoLuong is not null, "Không tìm thấy ô số lượng importQuantityBox trong GridPhieuNhapItems.");
 
-        KiemTra(!InputMethod.GetIsInputMethodEnabled(oSoLuong!),
-            "Ô số lượng phải tắt IME composition để không nuốt số vào preedit.");
+        KiemTra(InputMethod.GetIsInputMethodEnabled(oSoLuong!),
+            "Ô số lượng phải giữ IME native để Windows/UniKey không bị can thiệp.");
 
         oSoLuong!.Focus();
         ChayJobs();

@@ -9,8 +9,8 @@ namespace ShopHoa.Helpers;
 
 /// <summary>
 /// Cơ chế nhập số dùng chung cho các TextBox số (số lượng, giá nhập, tồn kho, tiền...):
-/// - Tắt IME composition, chuẩn hóa phím số hàng trên (D0..D9, kể cả layout tiếng Việt)
-///   và Numpad, cho phép Ctrl+A/C/V/X/Z, Backspace, Delete và dán Clipboard.
+/// - Giữ IME native của hệ điều hành, chuẩn hóa phím số hàng trên (D0..D9, kể cả layout
+///   tiếng Việt) và Numpad, cho phép Ctrl+A/C/V/X/Z, Backspace, Delete và dán Clipboard.
 /// - Khi focus lần đầu (chuột, Tab, Enter hoặc từ code): tự bôi đen toàn bộ giá trị cũ đúng
 ///   một lần để gõ thay thế nhanh; không bôi đen lại trong lúc đang gõ và không chặn đặt
 ///   con trỏ sửa một phần khi click lần sau.
@@ -49,16 +49,14 @@ public static class NumericTextEdit
     }
 
     /// <summary>
-    /// Cấu hình bàn phím số thống nhất cho một TextBox: tắt IME composition, chuẩn hóa
-    /// hàng phím số D0..D9 (kể cả layout Vietnamese) lẫn Numpad và hỗ trợ xóa mượt qua dấu chấm.
+    /// Cấu hình bàn phím số thống nhất cho một TextBox: giữ IME native, chuẩn hóa hàng
+    /// phím số D0..D9 (kể cả layout Vietnamese) lẫn Numpad và hỗ trợ xóa mượt qua dấu chấm.
     /// </summary>
     public static void ConfigureNumericKeyboard(TextBox textBox, bool allowDecimal = true, bool dotIsDecimal = false)
     {
         var state = States.GetValue(textBox, static _ => new InputState());
         state.AllowDecimal = allowDecimal;
         state.DotIsDecimal = dotIsDecimal;
-        InputMethod.SetIsInputMethodEnabled(textBox, false);
-
         if (state.KeyboardConfigured)
             return;
 
@@ -300,12 +298,14 @@ public static class NumericTextEdit
 
         state.UserInteractedSinceFocus = true;
 
-        // Chuẩn hóa phím số hàng trên khi Windows đang bật bàn phím Vietnamese (0000042a)
-        // khiến D1..D0 phát ra ký tự có dấu (ă, â, ê, ô...) thay vì chữ số ASCII.
-        if (state.TryConsumeUnshiftedDigit(out var mappedDigit) && !ContainsAsciiDigit(incoming))
+        // KeyDown đã chèn số để hỗ trợ cả bàn phím số hàng trên/Numpad khi Windows
+        // không phát TextInput. Nếu Windows/IME vẫn phát TextInput cho cùng phím,
+        // phải nuốt sự kiện thứ hai; nếu không ENG sẽ thành "11" khi người dùng gõ 1.
+        // Với layout Vietnamese, incoming có thể là ký tự tạm của IME, nhưng số từ
+        // KeyDown vẫn là dữ liệu đúng và không được để IME ghi đè hoặc nhân đôi.
+        if (state.TryConsumeUnshiftedDigit(out _))
         {
             e.Handled = true;
-            ReplaceSelection(textBox, state, mappedDigit.ToString());
             return;
         }
 

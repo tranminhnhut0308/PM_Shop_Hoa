@@ -5866,7 +5866,6 @@
 
                                 <TextBox Grid.Column="1"
                                          Classes="importQuantityBox"
-                                         InputMethod.IsInputMethodEnabled="False"
                                          MinWidth="52"
                                          Height="28"
                                          Margin="0"

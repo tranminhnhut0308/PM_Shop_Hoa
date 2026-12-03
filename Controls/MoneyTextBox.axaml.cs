@@ -13,7 +13,7 @@ namespace ShopHoa.Controls;
 /// <summary>
 /// Ô nhập số tiền dùng chung:
 /// - Dùng chung cấu hình bàn phím số và SelectAll khi focus tại <see cref="NumericTextEdit"/>,
-///   tắt IME composition để bàn phím tiếng Việt/tiếng Anh/Numpad nhập ổn định ngay từng ký tự.
+///   giữ đường nhập IME native của hệ điều hành và chỉ lọc dữ liệu số ở lớp nhập liệu.
 /// - Khi đang focus: tự chèn dấu phân cách hàng nghìn ngay lập tức, giữ đúng vị trí con trỏ
 ///   và đồng bộ Value về ViewModel theo thời gian thực.
 /// - Khi rời ô / nhấn Enter: parse một lần, cập nhật Value và định dạng lại để hiển thị.

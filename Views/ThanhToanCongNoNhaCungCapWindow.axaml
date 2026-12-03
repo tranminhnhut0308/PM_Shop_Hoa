@@ -115,7 +115,6 @@
                                  Text=""
                                  Focusable="True"
                                  IsTabStop="True"
-                                 InputMethod.IsInputMethodEnabled="False"
                                  Watermark="Nhập số tiền cần thanh toán"
                                  VerticalContentAlignment="Center"/>
                         <TextBlock Text="Vui lòng tự nhập số tiền cần thanh toán"
