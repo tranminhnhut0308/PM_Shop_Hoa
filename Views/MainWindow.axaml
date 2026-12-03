@@ -4848,7 +4848,13 @@
                               </StackPanel>
 
                               <!-- TAB: THÔNG TIN / LỊCH SỬ NHẬP HÀNG / CÔNG NỢ -->
-                              <Grid ColumnDefinitions="Auto,*">
+                              <!--
+                                Cột 0 giữ nguyên độ rộng nhóm tab, cột 1 là khoảng co giãn,
+                                cột 2 giữ nguyên toàn bộ nhóm thao tác công nợ ở bên phải.
+                                Không đặt ScrollViewer vào cột * vì Windows có font metrics/DPI
+                                khác Linux, dễ khiến StackPanel bị đo lại và rơi xuống dưới.
+                              -->
+                              <Grid ColumnDefinitions="Auto,*,Auto">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
 
                                 <!-- TAB 1: THÔNG TIN -->
@@ -4927,7 +4933,7 @@
                                 </Button>
                                 </StackPanel>
 
-                                <ScrollViewer Grid.Column="1" HorizontalAlignment="Right"
+                                <ScrollViewer Grid.Column="2" HorizontalAlignment="Right"
                                   HorizontalScrollBarVisibility="Auto"
                                   VerticalScrollBarVisibility="Disabled">
                                   <StackPanel Orientation="Horizontal" Spacing="8"
