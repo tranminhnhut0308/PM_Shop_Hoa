@@ -4739,8 +4739,8 @@
 
                             <StackPanel Spacing="14">
 
-                              <!-- TÊN + NÚT SỬA / XÓA / XUẤT FILE / CÔNG NỢ -->
-                              <Grid ColumnDefinitions="Auto,*,5*" ColumnSpacing="10">
+                              <!-- TÊN + NÚT SỬA / XÓA / XUẤT FILE -->
+                              <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="10">
                                 <Border Width="42" Height="42" CornerRadius="21"
                                   Background="#087F6E">
                                   <TextBlock Text="{Binding Detail.ChuCaiDau}"
@@ -4748,11 +4748,9 @@
                                     HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 </Border>
 
-                                <StackPanel Grid.Column="1" VerticalAlignment="Center"
-                                  ClipToBounds="True">
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                   <TextBlock Text="{Binding Detail.TenNhaCungCap}" FontSize="18"
-                                    FontWeight="Bold" Foreground="#163F38"
-                                    TextTrimming="CharacterEllipsis" />
+                                    FontWeight="Bold" Foreground="#163F38" />
                                   <StackPanel Orientation="Horizontal" Spacing="8"
                                     Margin="0,4,0,0">
                                     <TextBlock Text="{Binding MaNhaCungCap}" FontSize="12"
@@ -4766,44 +4764,25 @@
                                   </StackPanel>
                                 </StackPanel>
 
-                                <ScrollViewer Grid.Column="2" HorizontalAlignment="Right"
-                                  HorizontalScrollBarVisibility="Auto"
-                                  VerticalScrollBarVisibility="Disabled">
-                                  <StackPanel Orientation="Horizontal" Spacing="6"
-                                    VerticalAlignment="Center">
-                                    <Button Classes="toolbar-action" Content="✏ Sửa" Margin="0"
-                                      Command="{Binding SuaCommand}"
-                                      IsVisible="{Binding $parent[Window].DataContext.CanEditSupplier}" />
-                                    <Button Classes="toolbar-action" Content="🗑 Xóa" Margin="0"
-                                      Command="{Binding XoaCommand}"
-                                      IsVisible="{Binding CoTheXoa}" />
-                                    <Button Classes="toolbar-action" Content="🔄 Kích hoạt lại" Margin="0"
-                                      Command="{Binding KichHoatLaiCommand}"
-                                      IsVisible="{Binding CoTheKichHoatLai}"
-                                      ToolTip.Tip="Kích hoạt lại nhà cung cấp này để tiếp tục hoạt động" />
-                                    <Button Classes="toolbar-action" Content="⇩ Xuất file" Margin="0"
-                                      ToolTip.Tip="Xuất phiếu nhập của riêng nhà cung cấp này"
-                                      Command="{Binding ElementName=RootWindow, Path=DataContext.XuatBaoCaoNhaCungCapCommand}"
-                                      CommandParameter="{Binding}"
-                                      IsVisible="{Binding $parent[Window].DataContext.CanExportSupplier}" />
-                                    <Button Classes="debt-primary" Content="Thanh toán công nợ" Margin="0"
-                                      IsVisible="{Binding Detail.IsTabCongNo}"
-                                      IsEnabled="{Binding ElementName=RootWindow, Path=DataContext.CanPaySupplierDebt}"
-                                      ToolTip.Tip="Nhập số tiền trả nhà cung cấp, hệ thống tự trừ vào các phiếu nhập còn nợ"
-                                      Command="{Binding ElementName=RootWindow, Path=DataContext.ThanhToanCongNoNhaCungCapCommand}"
-                                      CommandParameter="{Binding}" />
-                                    <Button Classes="debt-secondary" Content="Lịch sử thanh toán" Margin="0"
-                                      IsVisible="{Binding Detail.IsTabCongNo}"
-                                      ToolTip.Tip="Xem toàn bộ lịch sử thanh toán công nợ của nhà cung cấp"
-                                      Command="{Binding ElementName=RootWindow, Path=DataContext.XemLichSuThanhToanNhaCungCapCommand}"
-                                      CommandParameter="{Binding}" />
-                                    <Button Classes="debt-secondary" Content="⇩ Xuất file công nợ" Margin="0"
-                                      ToolTip.Tip="Chỉ xuất công nợ của nhà cung cấp đang chọn"
-                                      Command="{Binding ElementName=RootWindow, Path=DataContext.XuatCongNoNhaCungCapCommand}"
-                                      CommandParameter="{Binding}"
-                                      IsVisible="{Binding $parent[Window].DataContext.CanExportSupplier}" />
-                                  </StackPanel>
-                                </ScrollViewer>
+                                <Button Grid.Column="2" Classes="toolbar-action"
+                                  Content="✏ Sửa" Margin="0,0,8,0"
+                                  Command="{Binding SuaCommand}"
+                                  IsVisible="{Binding $parent[Window].DataContext.CanEditSupplier}" />
+                                 <Button Grid.Column="3" Classes="toolbar-action"
+                                   Content="🗑 Xóa" Margin="0"
+                                   Command="{Binding XoaCommand}"
+                                   IsVisible="{Binding CoTheXoa}" />
+                                  <Button Grid.Column="4" Classes="toolbar-action"
+                                    Content="🔄 Kích hoạt lại" Margin="0"
+                                    Command="{Binding KichHoatLaiCommand}"
+                                    IsVisible="{Binding CoTheKichHoatLai}"
+                                    ToolTip.Tip="Kích hoạt lại nhà cung cấp này để tiếp tục hoạt động" />
+                                  <Button Grid.Column="5" Classes="toolbar-action"
+                                    Content="⇩ Xuất file" Margin="0"
+                                    ToolTip.Tip="Xuất phiếu nhập của riêng nhà cung cấp này"
+                                    Command="{Binding ElementName=RootWindow, Path=DataContext.XuatBaoCaoNhaCungCapCommand}"
+                                    CommandParameter="{Binding}"
+                                    IsVisible="{Binding $parent[Window].DataContext.CanExportSupplier}" />
                                </Grid>
 
 
@@ -4869,7 +4848,8 @@
                               </StackPanel>
 
                               <!-- TAB: THÔNG TIN / LỊCH SỬ NHẬP HÀNG / CÔNG NỢ -->
-                              <StackPanel Orientation="Horizontal">
+                              <Grid ColumnDefinitions="Auto,*">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
 
                                 <!-- TAB 1: THÔNG TIN -->
                                 <Button Command="{Binding Detail.ChonTabCommand}"
@@ -4945,8 +4925,33 @@
                                     </TextBlock.Styles>
                                   </TextBlock>
                                 </Button>
+                                </StackPanel>
 
-                              </StackPanel>
+                                <ScrollViewer Grid.Column="1" HorizontalAlignment="Right"
+                                  HorizontalScrollBarVisibility="Auto"
+                                  VerticalScrollBarVisibility="Disabled">
+                                  <StackPanel Orientation="Horizontal" Spacing="8"
+                                    VerticalAlignment="Center"
+                                    IsVisible="{Binding Detail.IsTabCongNo}">
+                                    <Button Classes="debt-primary"
+                                      Content="Thanh toán công nợ" Margin="0"
+                                      IsEnabled="{Binding ElementName=RootWindow, Path=DataContext.CanPaySupplierDebt}"
+                                      ToolTip.Tip="Nhập số tiền trả nhà cung cấp, hệ thống tự trừ vào các phiếu nhập còn nợ"
+                                      Command="{Binding ElementName=RootWindow, Path=DataContext.ThanhToanCongNoNhaCungCapCommand}"
+                                      CommandParameter="{Binding}" />
+                                    <Button Classes="debt-secondary"
+                                      Content="Lịch sử thanh toán" Margin="0"
+                                      ToolTip.Tip="Xem toàn bộ lịch sử thanh toán công nợ của nhà cung cấp"
+                                      Command="{Binding ElementName=RootWindow, Path=DataContext.XemLichSuThanhToanNhaCungCapCommand}"
+                                      CommandParameter="{Binding}" />
+                                    <Button Classes="debt-secondary"
+                                      Content="⇩ Xuất file công nợ" Margin="0"
+                                      ToolTip.Tip="Chỉ xuất công nợ của nhà cung cấp đang chọn"
+                                      Command="{Binding ElementName=RootWindow, Path=DataContext.XuatCongNoNhaCungCapCommand}"
+                                      CommandParameter="{Binding}" />
+                                  </StackPanel>
+                                </ScrollViewer>
+                              </Grid>
                             
 
                               <!-- TAB 1: THÔNG TIN -->

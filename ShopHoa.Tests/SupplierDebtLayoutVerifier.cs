@@ -18,6 +18,9 @@ internal static class SupplierDebtLayoutVerifier
     private const string ThanhToan = "Thanh toán công nợ";
     private const string LichSu = "Lịch sử thanh toán";
     private const string XuatFile = "⇩ Xuất file công nợ";
+    private const string TabThongTin = "Thông tin";
+    private const string TabLichSuNhap = "Lịch sử nhập hàng";
+    private const string TabCongNo = "Công nợ";
 
     public static bool Run()
     {
@@ -114,9 +117,28 @@ internal static class SupplierDebtLayoutVerifier
         if (nhom is null)
             return Fail($"@{width:F0}: ba nút không nằm trong nhóm ngang.");
 
-        if (!nhom.Children.OfType<Button>().Any(b => (b.Content as string) == "✏ Sửa")
-            || !nhom.Children.OfType<Button>().Any(b => (b.Content as string) == "⇩ Xuất file"))
-            return Fail($"@{width:F0}: ba nút không cùng hàng với nhóm thao tác nhà cung cấp.");
+        var tabThongTin = MotTab(buttons, TabThongTin);
+        var tabLichSuNhap = MotTab(buttons, TabLichSuNhap);
+        var tabCongNo = MotTab(buttons, TabCongNo);
+        if (tabThongTin is null || tabLichSuNhap is null || tabCongNo is null)
+            return Fail($"@{width:F0}: thiếu nhóm tab ({TabThongTin}/{TabLichSuNhap}/{TabCongNo}).");
+
+        var gridNgang = tabThongTin.FindAncestorOfType<Grid>();
+        var gridNut = nutThanhToan.FindAncestorOfType<ScrollViewer>()?.Parent as Grid;
+        if (gridNgang is null || gridNut is null || !ReferenceEquals(gridNgang, gridNut))
+            return Fail($"@{width:F0}: nhóm tab và 3 nút không chung một hàng ngang.");
+
+        var tamTab = tabThongTin.TranslatePoint(
+            new Point(tabThongTin.Bounds.Width / 2, tabThongTin.Bounds.Height / 2), window);
+        var tamNut = nutThanhToan.TranslatePoint(
+            new Point(nutThanhToan.Bounds.Width / 2, nutThanhToan.Bounds.Height / 2), window);
+        if (tamTab is null || tamNut is null || Math.Abs(tamTab.Value.Y - tamNut.Value.Y) > 2)
+            return Fail($"@{width:F0}: nhóm tab và 3 nút chưa căn giữa theo chiều dọc.");
+
+        var phaiTab = tabCongNo.TranslatePoint(new Point(tabCongNo.Bounds.Width, 0), window);
+        var traiNut = nutThanhToan.TranslatePoint(new Point(0, 0), window);
+        if (phaiTab is null || traiNut is null || traiNut.Value.X <= phaiTab.Value.X)
+            return Fail($"@{width:F0}: 3 nút chưa nằm bên phải nhóm tab.");
 
         for (var i = 0; i < baNut.Length - 1; i++)
         {
@@ -148,17 +170,20 @@ internal static class SupplierDebtLayoutVerifier
 
         detail.SelectedTab = "thongtin";
         ChayJobs();
-        if (nutThanhToan.IsVisible || nutLichSu.IsVisible)
+        if (nutThanhToan.IsEffectivelyVisible || nutLichSu.IsEffectivelyVisible
+            || nutXuatFile.IsEffectivelyVisible)
             return Fail($"@{width:F0}: nút công nợ vẫn hiện ở tab Thông tin.");
 
         detail.SelectedTab = "lichsu";
         ChayJobs();
-        if (nutThanhToan.IsVisible || nutLichSu.IsVisible)
+        if (nutThanhToan.IsEffectivelyVisible || nutLichSu.IsEffectivelyVisible
+            || nutXuatFile.IsEffectivelyVisible)
             return Fail($"@{width:F0}: nút công nợ vẫn hiện ở tab Lịch sử nhập hàng.");
 
         detail.SelectedTab = "congno";
         ChayJobs();
-        if (!nutThanhToan.IsVisible || !nutLichSu.IsVisible || !nutXuatFile.IsVisible)
+        if (!nutThanhToan.IsEffectivelyVisible || !nutLichSu.IsEffectivelyVisible
+            || !nutXuatFile.IsEffectivelyVisible)
             return Fail($"@{width:F0}: nút công nợ không hiện lại ở tab Công nợ.");
 
         window.Close();
@@ -166,6 +191,12 @@ internal static class SupplierDebtLayoutVerifier
             $"[Nhà cung cấp/Công nợ] @{width:F0}x{height:F0}: 3 nút cùng hàng bên phải, không chồng lấn, đúng tab "
             + $"(vùng nút {scroll.Viewport.Width:F0}/{scroll.Extent.Width:F0}px).");
         return true;
+    }
+
+    private static Button? MotTab(List<Button> buttons, string noiDung)
+    {
+        var tim = buttons.Where(b => (b.Content as TextBlock)?.Text == noiDung).ToList();
+        return tim.Count == 1 ? tim[0] : null;
     }
 
     private static Button? Mot(List<Button> buttons, string noiDung)
