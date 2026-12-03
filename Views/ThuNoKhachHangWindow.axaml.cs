@@ -1,9 +1,9 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using Avalonia.Controls;
-using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Threading;
-using ShopHoa.Helpers;
+using ShopHoa.Controls;
 using ShopHoa.Models;
 
 namespace ShopHoa.Views;
@@ -21,8 +21,6 @@ public partial class ThuNoKhachHangWindow : Window
     private readonly decimal _conNo;
     private readonly decimal _soDuTraTruoc;
     private readonly uint? _nguoiThucHienIdMacDinh;
-    private bool _dangDinhDangSoTien;
-    private string _soTienHopLeCuoi = string.Empty;
 
     public ThuNoKhachHangWindow()
         : this("", "Khách hàng", 0m, 0m, Array.Empty<SoQuyLuaChonItem>(), null)
@@ -49,8 +47,7 @@ public partial class ThuNoKhachHangWindow : Window
     {
         InitializeComponent();
 
-        // Thêm 2 dòng này
-        TxtSoTienThu = this.FindControl<TextBox>("TxtSoTienThu")
+        TxtSoTienThu = this.FindControl<MoneyTextBox>("TxtSoTienThu")
             ?? throw new InvalidOperationException("Không tìm thấy TxtSoTienThu");
 
         CboPhuongThuc.ItemsSource = DanhSachPhuongThuc;
@@ -70,14 +67,9 @@ public partial class ThuNoKhachHangWindow : Window
         TxtConNo.Text = $"{conNo:N0} đ";
         TxtSoDuTraTruocHienTai.Text = $"{soDuTraTruoc:N0} đ";
 
-        // Không điền sẵn số tiền
-        TxtSoTienThu.Text = "";
-        NumericTextEdit.ApDung(
-            TxtSoTienThu,
-            MoneyInput.GiaTienToiDa,
-            allowDecimal: false,
-            tenTruong: "Số tiền thu",
-            onCommit: CapNhatConNoSauThu);
+        // Không điền sẵn số tiền; format realtime qua MoneyTextBox
+        TxtSoTienThu.Value = 0m;
+        TxtSoTienThu.ValueChanged += (_, _) => CapNhatConNoSauThu();
 
         var bayGio = DateTime.Now;
         NgayThanhToanPicker.Value = new DateTime(
@@ -89,7 +81,9 @@ public partial class ThuNoKhachHangWindow : Window
 
     private void OnConfirmClick(object? sender, RoutedEventArgs e)
     {
-        if (!TryDocSoTien(TxtSoTienThu.Text, out var soTien) || soTien <= 0m)
+        TxtSoTienThu.CommitInput();
+        var soTien = TxtSoTienThu.Value;
+        if (soTien <= 0m)
         {
             HienLoi("Vui lòng nhập số tiền thu hợp lệ và lớn hơn 0.");
             return;
@@ -127,8 +121,7 @@ public partial class ThuNoKhachHangWindow : Window
 
     private void CapNhatConNoSauThu()
     {
-        // Chỉ đọc, không ghi ngược → an toàn với IME tiếng Việt
-        var soTien = TryDocSoTien(TxtSoTienThu.Text, out var value) ? value : 0m;
+        var soTien = TxtSoTienThu.Value;
 
         var congNoDuocThanhToan = Math.Min(soTien, _conNo);
         var tienDu = Math.Max(0m, soTien - _conNo);
@@ -144,15 +137,7 @@ public partial class ThuNoKhachHangWindow : Window
         TxtSoDuTraTruocSau.Text = $"{soDuTraTruocSau:N0} đ";
     }
 
-    private static bool TryDocSoTien(string? text, out decimal amount)
-    {
-        amount = 0m;
-        if (string.IsNullOrWhiteSpace(text) || text.Contains(','))
-            return false;
 
-        return text.Any(char.IsDigit)
-               && MoneyInput.TryParse(text, false, out amount, out _);
-    }
 
     private void HienLoi(string thongDiep)
     {

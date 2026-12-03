@@ -119,11 +119,10 @@
                     <StackPanel Spacing="4">
                         <TextBlock Text="Số tiền thanh toán" FontWeight="SemiBold"
                                 Foreground="#163F38" FontSize="13"/>
-                        <TextBox x:Name="TxtSoTienThu"
-                                Height="42"
-                                Text=""
-                                Watermark="Nhập số tiền cần thu"
-                                VerticalContentAlignment="Center"/>
+                        <controls:MoneyTextBox x:Name="TxtSoTienThu"
+                                               Height="42"
+                                               Maximum="9999999999999.99"
+                                               Watermark="Nhập số tiền cần thu"/>
                     </StackPanel>
 
                     <!-- PHƯƠNG THỨC -->

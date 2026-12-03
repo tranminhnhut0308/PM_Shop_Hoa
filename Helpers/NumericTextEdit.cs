@@ -26,7 +26,8 @@ public static class NumericTextEdit
         decimal maximum = 999999999m,
         bool allowDecimal = true,
         string? tenTruong = null,
-        Action? onCommit = null)
+        Action? onCommit = null,
+        Action? onChanged = null)
     {
         var ten = string.IsNullOrWhiteSpace(tenTruong) ? "Số liệu" : tenTruong;
 
@@ -35,6 +36,7 @@ public static class NumericTextEdit
 
         var state = States.GetValue(textBox, static _ => new InputState());
         state.Maximum = maximum;
+        state.OnChanged = onChanged;
         if (!state.TextFormattingAttached)
         {
             state.TextFormattingAttached = true;
@@ -251,21 +253,24 @@ public static class NumericTextEdit
             return;
         }
 
-        if (formatted == textBox.Text)
-            return;
+        var changed = formatted != textBox.Text;
+        if (changed)
+        {
+            state.Formatting = true;
+            try
+            {
+                textBox.SetCurrentValue(TextBox.TextProperty, formatted);
+                textBox.CaretIndex = Math.Clamp(nextCaret, 0, formatted.Length);
+                textBox.SelectionStart = textBox.CaretIndex;
+                textBox.SelectionEnd = textBox.CaretIndex;
+            }
+            finally
+            {
+                state.Formatting = false;
+            }
+        }
 
-        state.Formatting = true;
-        try
-        {
-            textBox.SetCurrentValue(TextBox.TextProperty, formatted);
-            textBox.CaretIndex = Math.Clamp(nextCaret, 0, formatted.Length);
-            textBox.SelectionStart = textBox.CaretIndex;
-            textBox.SelectionEnd = textBox.CaretIndex;
-        }
-        finally
-        {
-            state.Formatting = false;
-        }
+        state.OnChanged?.Invoke();
     }
 
     public static bool Commit(
@@ -390,5 +395,6 @@ public static class NumericTextEdit
         public bool Formatting;
         public bool TextFormattingAttached;
         public int? PendingCaretOverride;
+        public Action? OnChanged;
     }
 }

@@ -110,13 +110,10 @@
                     <!-- SỐ TIỀN THANH TOÁN -->
                     <StackPanel Spacing="5">
                         <TextBlock Text="Số tiền thanh toán" FontWeight="SemiBold" Foreground="#163F38" FontSize="13"/>
-                        <TextBox x:Name="TxtSoTienThanhToan"
-                                 Height="42"
-                                 Text=""
-                                 Focusable="True"
-                                 IsTabStop="True"
-                                 Watermark="Nhập số tiền cần thanh toán"
-                                 VerticalContentAlignment="Center"/>
+                        <controls:MoneyTextBox x:Name="TxtSoTienThanhToan"
+                                               Height="42"
+                                               Maximum="9999999999999.99"
+                                               Watermark="Nhập số tiền cần thanh toán"/>
                         <TextBlock Text="Vui lòng tự nhập số tiền cần thanh toán"
                                    FontSize="11" Foreground="#81918B"/>
                     </StackPanel>

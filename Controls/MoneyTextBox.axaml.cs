@@ -161,6 +161,23 @@ public partial class MoneyTextBox : UserControl
             var caretOverride = NumericTextEdit.ConsumePendingCaretOverride(Input);
             var effectiveCaret = caretOverride ?? Input.CaretIndex;
 
+            var cleaned = new System.Text.StringBuilder(currentText.Length);
+            var cleanedCaret = 0;
+            for (var i = 0; i < currentText.Length; i++)
+            {
+                var ch = currentText[i];
+                if (ch is >= '0' and <= '9' or '.' or ',')
+                {
+                    cleaned.Append(ch);
+                    if (i < effectiveCaret) cleanedCaret++;
+                }
+            }
+            if (cleaned.Length != currentText.Length)
+            {
+                currentText = cleaned.ToString();
+                effectiveCaret = cleanedCaret;
+            }
+
             if (MoneyInput.TryFormatEditingText(
                     currentText,
                     effectiveCaret,
@@ -169,7 +186,7 @@ public partial class MoneyTextBox : UserControl
                     out var nextCaret,
                     allowDecimal: true))
             {
-                if (formatted != currentText)
+                if (formatted != (Input.Text ?? string.Empty))
                 {
                     _updatingText = true;
                     try
@@ -187,6 +204,21 @@ public partial class MoneyTextBox : UserControl
                     Input.CaretIndex = nextCaret;
                     Input.SelectionStart = nextCaret;
                     Input.SelectionEnd = nextCaret;
+                }
+            }
+            else if (currentText != (Input.Text ?? string.Empty))
+            {
+                _updatingText = true;
+                try
+                {
+                    Input.SetCurrentValue(TextBox.TextProperty, currentText);
+                    Input.CaretIndex = Math.Clamp(effectiveCaret, 0, currentText.Length);
+                    Input.SelectionStart = Input.CaretIndex;
+                    Input.SelectionEnd = Input.CaretIndex;
+                }
+                finally
+                {
+                    _updatingText = false;
                 }
             }
 

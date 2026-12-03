@@ -1,8 +1,8 @@
+using System;
+using System.Collections.Generic;
 using Avalonia.Controls;
-using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Threading;
-using ShopHoa.Helpers;
+using ShopHoa.Controls;
 using ShopHoa.Models;
 
 namespace ShopHoa.Views;
@@ -19,8 +19,6 @@ public partial class ThanhToanCongNoNhaCungCapWindow : Window
 
     private readonly decimal _conNo;
     private readonly decimal _soDuTraTruoc;
-    private bool _dangDinhDangSoTien;
-    private string _soTienHopLeCuoi = string.Empty;
 
     public ThanhToanCongNoNhaCungCapWindow()
         : this("", "Nhà cung cấp", 0m, 0m, "")
@@ -57,13 +55,8 @@ public partial class ThanhToanCongNoNhaCungCapWindow : Window
         CboPhuongThuc.ItemsSource = PhuongThucOptions;
         CboPhuongThuc.SelectedIndex = 0;
 
-        TxtSoTienThanhToan.Text = "";
-        NumericTextEdit.ApDung(
-            TxtSoTienThanhToan,
-            MoneyInput.GiaTienToiDa,
-            allowDecimal: false,
-            tenTruong: "Số tiền thanh toán",
-            onCommit: CapNhatCongNoSau);
+        TxtSoTienThanhToan.Value = 0m;
+        TxtSoTienThanhToan.ValueChanged += (_, _) => CapNhatCongNoSau();
 
         var bayGio = DateTime.Now;
         NgayThanhToanPicker.Value = new DateTime(
@@ -77,7 +70,9 @@ public partial class ThanhToanCongNoNhaCungCapWindow : Window
     {
         var btn = sender as Button;
 
-        if (!TryDocSoTien(TxtSoTienThanhToan.Text, out var amount) || amount <= 0m)
+        TxtSoTienThanhToan.CommitInput();
+        var amount = TxtSoTienThanhToan.Value;
+        if (amount <= 0m)
         {
             HienLoi("Vui lòng nhập số tiền thanh toán hợp lệ và lớn hơn 0.");
             return;
@@ -119,8 +114,7 @@ public partial class ThanhToanCongNoNhaCungCapWindow : Window
 
     private void CapNhatCongNoSau()
     {
-        // Chỉ đọc, KHÔNG ghi ngược vào TextBox → không phá IME tiếng Việt
-        var amount = TryDocSoTien(TxtSoTienThanhToan.Text, out var value) ? value : 0m;
+        var amount = TxtSoTienThanhToan.Value;
 
         var congNoDuocThanhToan = Math.Min(amount, _conNo);
         var tienDu = Math.Max(0m, amount - _conNo);
@@ -137,15 +131,7 @@ public partial class ThanhToanCongNoNhaCungCapWindow : Window
         TxtSoDuTraTruocSau.Text = $"{soDuTraTruocSau:N0} đ";
     }
 
-    private static bool TryDocSoTien(string? text, out decimal amount)
-    {
-        amount = 0m;
-        if (string.IsNullOrWhiteSpace(text) || text.Contains(','))
-            return false;
 
-        return text.Any(char.IsDigit)
-               && MoneyInput.TryParse(text, false, out amount, out _);
-    }
 
     private void HienLoi(string message)
     {

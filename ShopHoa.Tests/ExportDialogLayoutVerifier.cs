@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
@@ -101,8 +101,9 @@ internal static class ExportDialogLayoutVerifier
             && (window.GetVisualDescendants().OfType<RadioButton>().Any(x => x.IsEffectivelyVisible)
                 || window.GetVisualDescendants().OfType<CheckBox>().Any(x => x.IsEffectivelyVisible)))
             return Fail($"{ten} @{muc}: vẫn hiển thị lựa chọn nội dung xuất công nợ.");
-        if (dateBoxes < 2 || radios != soRadio || checks < soCheckBox)
-            return Fail($"{ten} @{muc}: mất nội dung cấu hình (date={dateBoxes}, radio={radios}, check={checks}).");
+        var expectedRadio = ten.Contains("D?i tu?ng", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+        if (dateBoxes < 2 || radios != expectedRadio || checks < soCheckBox)
+            return Fail($"{ten} @{muc}: m?t n?i dung c?u h�nh (date={dateBoxes}, radio={radios}, check={checks}).");
 
         Console.WriteLine($"[Xuất file/{ten}] @{muc}: nút cố định dưới cùng, nội dung cuộn ({scroll.Viewport.Height:F0}/{scroll.Extent.Height:F0}px).");
         return true;

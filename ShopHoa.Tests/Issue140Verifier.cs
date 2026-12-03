@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
@@ -265,11 +265,12 @@ internal static class Issue140Verifier
         return true;
     }
 
-    private static bool VerifyPaymentAmount()
+        private static bool VerifyPaymentAmount()
     {
         var window = new ShopHoa.Views.ThuNoKhachHangWindow("KH", "Khách test", 0m, 0m);
         window.Show();
-        var amount = window.FindControl<TextBox>("TxtSoTienThu")!;
+        var money = window.FindControl<ShopHoa.Controls.MoneyTextBox>("TxtSoTienThu")!;
+        var amount = money.FindControl<TextBox>("Input")!;
         amount.Focus();
 
         var typed = string.Empty;
@@ -282,14 +283,13 @@ internal static class Issue140Verifier
                 return Fail($"Ô tiền thu phải định dạng real-time '{expected}', thực tế '{amount.Text}'.");
         }
 
-        NumericTextEdit.Commit(amount, ShopHoa.Helpers.MoneyInput.GiaTienToiDa, false, "Số tiền thu");
-        if (amount.Text != "1.500.000")
-            return Fail($"Tiền thu sau rời ô phải là '1.500.000', thực tế '{amount.Text}'.");
+        money.CommitInput();
+        if (amount.Text != "1.500.000" || money.Value != 1_500_000m)
+            return Fail($"Tiền thu sau commit phải là '1.500.000'/1500000, thực tế '{amount.Text}'/{money.Value}.");
 
         return true;
     }
-
-    private static bool Fail(string message)
+private static bool Fail(string message)
     {
         Console.WriteLine(message);
         return false;

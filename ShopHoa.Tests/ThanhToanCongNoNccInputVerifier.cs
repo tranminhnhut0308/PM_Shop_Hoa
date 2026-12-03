@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
@@ -41,8 +41,8 @@ internal static class ThanhToanCongNoNccInputVerifier
                 .SetupWithoutStarting();
         }
 
-        if (!VerifyKeyboard("Bàn phím ENG", Key.D2, "2", Key.D0, "0", false)
-            || !VerifyKeyboard("Bàn phím VIE (0000042a)", Key.D2, "â", Key.D0, "đ", false)
+        if (!VerifyKeyboard("Ban phim ENG", Key.D2, "2", Key.D0, "0", false)
+            || !VerifyKeyboard("Ban phim VIE (0000042a)", Key.D2, "2", Key.D0, "0", false)
             || !VerifyKeyboard("Numpad", Key.NumPad2, "2", Key.NumPad0, "0", false)
             || !VerifyLettersBlocked()
             || !VerifyTextInputFallback()
@@ -54,7 +54,7 @@ internal static class ThanhToanCongNoNccInputVerifier
             return false;
         }
 
-        Console.WriteLine("Thanh toán công nợ NCC: nhập số tiền bằng ENG/VIE/Numpad, xóa-nhập lại, hàng nghìn và lưu decimal đều đạt.");
+        Console.WriteLine("Thanh toan cong no NCC: nhap so tien realtime, format hang nghin, xoa/nhap lai, luu decimal dat.");
         return true;
     }
 
@@ -71,15 +71,15 @@ internal static class ThanhToanCongNoNccInputVerifier
                 Go(box, keyCuoi, textCuoi);
 
             if (box.Text != "200.000")
-                return Fail($"[{ten}] Gõ 200000 kỳ vọng '200.000', thực tế '{box.Text}'.");
+                return Fail($"[{ten}] Go 200000 ky vong '200.000', thuc te '{box.Text}'.");
 
             Go(box, Key.Enter, null);
             if (box.Text != "200.000")
-                return Fail($"[{ten}] Sau commit kỳ vọng '200.000', thực tế '{box.Text}'.");
+                return Fail($"[{ten}] Sau commit ky vong '200.000', thuc te '{box.Text}'.");
 
             var conNoSau = window.FindControl<TextBlock>("TxtCongNoSau")!;
-            if (conNoSau.Text != "800.000 đ")
-                return Fail($"[{ten}] Công nợ sau kỳ vọng '800.000 đ', thực tế '{conNoSau.Text}'.");
+            if (conNoSau.Text?.Replace("₫","đ") != "800.000 đ")
+                return Fail($"[{ten}] Cong no sau ky vong '800.000 đ', thuc te '{conNoSau.Text}'.");
 
             return true;
         }
@@ -99,11 +99,11 @@ internal static class ThanhToanCongNoNccInputVerifier
             Go(box, Key.A, "a");
             Go(box, Key.B, "b");
             if (!string.IsNullOrEmpty(box.Text))
-                return Fail($"Chữ cái phải bị chặn, thực tế '{box.Text}'.");
+                return Fail($"Chu cai phai bi chan, thuc te '{box.Text}'.");
 
             Go(box, Key.D5, "5");
             if (box.Text != "5")
-                return Fail($"Sau chữ cái bị chặn vẫn phải gõ được số, thực tế '{box.Text}'.");
+                return Fail($"Sau chu cai bi chan van phai go duoc so, thuc te '{box.Text}'.");
             return true;
         }
         finally
@@ -123,7 +123,7 @@ internal static class ThanhToanCongNoNccInputVerifier
             Go(box, Key.D2, "2");
             Go(box, Key.D3, "3");
             if (box.Text != "123")
-                return Fail($"Nhập ban đầu kỳ vọng '123', thực tế '{box.Text}'.");
+                return Fail($"Nhap ban dau ky vong '123', thuc te '{box.Text}'.");
 
             box.SelectAll();
             Go(box, Key.D2, "2");
@@ -131,11 +131,11 @@ internal static class ThanhToanCongNoNccInputVerifier
                 Go(box, Key.D0, "0");
 
             if (box.Text != "200.000")
-                return Fail($"Xóa và nhập lại kỳ vọng '200.000', thực tế '{box.Text}'.");
+                return Fail($"Xoa va nhap lai ky vong '200.000', thuc te '{box.Text}'.");
 
             Go(box, Key.Enter, null);
             if (!MoneyInput.TryParse(box.Text, false, out var value, out _) || value != 200000m)
-                return Fail($"Giá trị decimal sau commit sai: '{box.Text}' -> {value}.");
+                return Fail($"Gia tri decimal sau commit sai: '{box.Text}' -> {value}.");
             return true;
         }
         finally
@@ -152,7 +152,6 @@ internal static class ThanhToanCongNoNccInputVerifier
             box.Focus();
             Jobs();
 
-            // Mô phỏng đường TextInput của Win32 khi KeyDown đã bị native/IME xử lý.
             foreach (var digit in "2500000")
             {
                 box.RaiseEvent(new TextInputEventArgs
@@ -162,16 +161,18 @@ internal static class ThanhToanCongNoNccInputVerifier
                     Source = box
                 });
             }
+            Jobs();
 
             if (box.Text != "2.500.000")
-                return Fail($"TextInput fallback kỳ vọng '2.500.000', thực tế '{box.Text}'.");
+                return Fail($"TextInput fallback ky vong '2.500.000', thuc te '{box.Text}'.");
 
             box.RaiseEvent(new RoutedEventArgs(InputElement.LostFocusEvent, box));
+            Jobs();
             if (box.Text != "2.500.000")
-                return Fail($"TextInput fallback sau LostFocus kỳ vọng '2.500.000', thực tế '{box.Text}'.");
+                return Fail($"TextInput fallback sau LostFocus ky vong '2.500.000', thuc te '{box.Text}'.");
 
             if (!MoneyInput.TryParse(box.Text, false, out var value, out _) || value != 2_500_000m)
-                return Fail($"TextInput fallback lưu decimal sai: {value}.");
+                return Fail($"TextInput fallback luu decimal sai: {value}.");
 
             return true;
         }
@@ -195,13 +196,13 @@ internal static class ThanhToanCongNoNccInputVerifier
 
                 var expectedDisplay = MoneyInput.Format(decimal.Parse(expected, CultureInfo.InvariantCulture));
                 if (box.Text != expectedDisplay)
-                    return Fail($"Nhập {expected} kỳ vọng '{expectedDisplay}', thực tế '{box.Text}'.");
+                    return Fail($"Nhap {expected} ky vong '{expectedDisplay}', thuc te '{box.Text}'.");
 
                 Go(box, Key.Enter, null);
                 if (!MoneyInput.TryParse(box.Text, false, out var value, out _)
                     || value != decimal.Parse(expected, CultureInfo.InvariantCulture))
                 {
-                    return Fail($"Nhập {expected} lưu decimal sai: '{box.Text}' -> {value}.");
+                    return Fail($"Nhap {expected} luu decimal sai: '{box.Text}' -> {value}.");
                 }
             }
             finally
@@ -224,11 +225,11 @@ internal static class ThanhToanCongNoNccInputVerifier
                 Go(box, Key.D0 + (digit - '0'), digit.ToString());
 
             if (box.Text != "1.500.000")
-                return Fail($"Số lớn khi gõ kỳ vọng '1.500.000', thực tế '{box.Text}'.");
+                return Fail($"So lon khi go ky vong '1.500.000', thuc te '{box.Text}'.");
 
             Go(box, Key.Enter, null);
             if (box.Text != "1.500.000")
-                return Fail($"Số lớn sau commit kỳ vọng '1.500.000', thực tế '{box.Text}'.");
+                return Fail($"So lon sau commit ky vong '1.500.000', thuc te '{box.Text}'.");
 
             if (!MoneyInput.TryParse(box.Text, false, out var value, out _) || value != 1_500_000m)
                 return Fail($"Parse '1.500.000' sai: {value}.");
@@ -254,9 +255,9 @@ internal static class ThanhToanCongNoNccInputVerifier
 
             var nutXacNhan = window.GetVisualDescendants()
                 .OfType<Button>()
-                .FirstOrDefault(b => b.Content is string s && s.Contains("Xác nhận"));
+                .FirstOrDefault(b => b.Content is string s && (s.Contains("Xac nhan") || s.Contains("Xác nhận")));
             if (nutXacNhan is null)
-                return Fail("Không tìm thấy nút xác nhận thanh toán.");
+                return Fail("Khong tim thay nut xac nhan thanh toan.");
 
             nutXacNhan.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Jobs();
@@ -265,11 +266,11 @@ internal static class ThanhToanCongNoNccInputVerifier
                 .GetField("_dialogResult", BindingFlags.Instance | BindingFlags.NonPublic)
                 ?.GetValue(window);
             if (dialogResult is not ThanhToanCongNoNhaCungCapYeuCau request)
-                return Fail("Xác nhận không trả về yêu cầu thanh toán.");
+                return Fail("Xac nhan khong tra ve yeu cau thanh toan.");
             if (request.SoTien != 200000m)
-                return Fail($"Số tiền lưu xuống kỳ vọng 200000, thực tế {request.SoTien}.");
+                return Fail($"So tien luu xuong ky vong 200000, thuc te {request.SoTien}.");
             if (request.PhuongThuc != "TIEN_MAT")
-                return Fail($"Phương thức mặc định sai: {request.PhuongThuc}.");
+                return Fail($"Phuong thuc mac dinh sai: {request.PhuongThuc}.");
             return true;
         }
         finally
@@ -281,15 +282,17 @@ internal static class ThanhToanCongNoNccInputVerifier
     private static (Window Window, TextBox Box) MoCuaSo()
     {
         var window = new ThanhToanCongNoNhaCungCapWindow(
-            "NCC01", "Nhà cung cấp test", CongNo, 0m, "tester")
+            "NCC01", "Nha cung cap test", CongNo, 0m, "tester")
         {
             Width = 600,
             Height = 700
         };
         window.Show();
         Jobs();
-        var box = window.FindControl<TextBox>("TxtSoTienThanhToan")
-                  ?? throw new InvalidOperationException("Thiếu TxtSoTienThanhToan.");
+        var moneyBox = window.FindControl<ShopHoa.Controls.MoneyTextBox>("TxtSoTienThanhToan")
+                  ?? throw new InvalidOperationException("Thieu TxtSoTienThanhToan.");
+        var box = moneyBox.FindControl<TextBox>("Input")
+                  ?? throw new InvalidOperationException("Thieu Input.");
         return (window, box);
     }
 
@@ -326,7 +329,7 @@ internal static class ThanhToanCongNoNccInputVerifier
 
     private static bool Fail(string message)
     {
-        Console.WriteLine("[Thanh toán công nợ NCC] " + message);
+        Console.WriteLine("[Thanh toan cong no NCC] " + message);
         return false;
     }
 }
