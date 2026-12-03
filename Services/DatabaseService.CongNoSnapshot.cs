@@ -883,6 +883,107 @@ public sealed partial class DatabaseService
         return rows.AsList();
     }
 
+    /// <summary>Đọc lịch sử công nợ gốc để không phụ thuộc dữ liệu snapshot đã tái dựng.</summary>
+    public async Task<IReadOnlyList<SnapshotCongNo>> GetCustomerDebtLedgerHistoryAsync(
+        uint customerId, int page, int pageSize)
+    {
+        if (customerId == 0)
+            return Array.Empty<SnapshotCongNo>();
+
+        await using var connection = await OpenAsync();
+        var rows = (await connection.QueryAsync<CustomerDebtLedgerRow>(
+            """
+            SELECT ls.id AS Id,
+                   COALESCE(ls.loai_giao_dich, '') AS LoaiGiaoDich,
+                   COALESCE(ls.loai_chung_tu, '') AS LoaiChungTu,
+                   COALESCE(ls.ma_chung_tu, '') AS MaChungTu,
+                   COALESCE(ls.ghi_no, 0) AS GhiNo,
+                   COALESCE(ls.ghi_co, 0) AS GhiCo,
+                   COALESCE(ls.so_du, 0) AS SoDu,
+                   ls.thoi_gian AS ThoiGian,
+                   COALESCE(ls.ghi_chu, '') AS GhiChu,
+                   hd.khach_can_tra AS TongTienHoaDon,
+                   hd.khach_da_thanh_toan AS DaThanhToanHoaDon
+            FROM lich_su_cong_no_khach_hang ls
+            LEFT JOIN hoa_don_ban_hang hd
+              ON hd.khach_hang_id = ls.khach_hang_id
+             AND hd.ma_hoa_don = ls.ma_chung_tu
+            WHERE ls.khach_hang_id = @Id
+            ORDER BY ls.thoi_gian DESC, ls.id DESC
+            LIMIT @Limit OFFSET @Offset;
+            """,
+            new
+            {
+                Id = customerId,
+                Limit = Math.Max(1, pageSize),
+                Offset = Math.Max(0, (page - 1) * Math.Max(1, pageSize))
+            })).AsList();
+
+        return rows.Select(row =>
+        {
+            var type = row.LoaiGiaoDich;
+            var payment = type.Contains("THU", StringComparison.OrdinalIgnoreCase)
+                          || type.Contains("THANH_TOAN", StringComparison.OrdinalIgnoreCase);
+            var adjustment = type.Contains("DIEU_CHINH", StringComparison.OrdinalIgnoreCase)
+                             || row.LoaiChungTu.Contains("DIEU_CHINH", StringComparison.OrdinalIgnoreCase)
+                             || type.Contains("HUY", StringComparison.OrdinalIgnoreCase);
+            var sale = !payment && !adjustment
+                       && (type.Contains("BAN_HANG", StringComparison.OrdinalIgnoreCase)
+                           || row.LoaiChungTu.Contains("HOA_DON", StringComparison.OrdinalIgnoreCase));
+            var description = sale ? "Bán hàng"
+                : adjustment ? (type.Contains("HUY", StringComparison.OrdinalIgnoreCase)
+                    ? "Hoàn tác công nợ" : "Điều chỉnh công nợ")
+                : payment ? "Thanh toán công nợ"
+                : string.IsNullOrWhiteSpace(row.GhiChu) ? type : row.GhiChu;
+
+            return new SnapshotCongNo
+            {
+                GiaoDichId = row.Id,
+                NguonGiaoDich = "SO_CAI_CONG_NO",
+                MaChungTu = row.MaChungTu,
+                Loai = sale ? LoaiGiaoDichCongNo.BanHang : LoaiGiaoDichCongNo.ThuNo,
+                LoaiGiaoDichMoTa = description,
+                LaHoaDonOverride = sale,
+                ThoiGian = row.ThoiGian,
+                TongTienHoaDon = sale ? row.TongTienHoaDon ?? 0m : 0m,
+                SoTienThanhToan = payment ? row.GhiCo : sale ? row.DaThanhToanHoaDon ?? 0m : 0m,
+                GhiNo = row.GhiNo,
+                GhiCo = row.GhiCo,
+                CongNoTruoc = row.SoDu - row.GhiNo + row.GhiCo,
+                CongNoSau = row.SoDu,
+                CoSoDuTraTruocSnapshot = false,
+                GhiChu = row.GhiChu,
+                NguonTienThanhToan = payment ? "KHACH_HANG" : string.Empty
+            };
+        }).ToList();
+    }
+
+    public async Task<int> CountCustomerDebtLedgerHistoryAsync(uint customerId)
+    {
+        if (customerId == 0)
+            return 0;
+
+        await using var connection = await OpenAsync();
+        return await connection.ExecuteScalarAsync<int>(
+            "SELECT COUNT(*) FROM lich_su_cong_no_khach_hang WHERE khach_hang_id=@Id;",
+            new { Id = customerId });
+    }
+
+    private sealed class CustomerDebtLedgerRow
+    {
+        public ulong Id { get; set; }
+        public string LoaiGiaoDich { get; set; } = string.Empty;
+        public string LoaiChungTu { get; set; } = string.Empty;
+        public string MaChungTu { get; set; } = string.Empty;
+        public decimal GhiNo { get; set; }
+        public decimal GhiCo { get; set; }
+        public decimal SoDu { get; set; }
+        public DateTime ThoiGian { get; set; }
+        public string GhiChu { get; set; } = string.Empty;
+        public decimal? TongTienHoaDon { get; set; }
+        public decimal? DaThanhToanHoaDon { get; set; }
+    }
+
     public async Task<SnapshotCongNo?> GetDebtSnapshotByCodeAsync(
         bool laKhachHang,
         uint doiTacId,

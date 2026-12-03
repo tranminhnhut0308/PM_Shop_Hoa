@@ -1129,13 +1129,31 @@ public partial class MainWindowViewModel : ObservableObject
 
         try
         {
-            await _db.RecalculateDebtSnapshotsAsync(true, khachHangId.Value, null);
-            var itemsTask = _db.GetDebtSnapshotsAsync(
-                true, khachHangId.Value, null, null, null, page, detail.SnapshotPageSize);
-            var countTask = _db.CountDebtSnapshotsAsync(true, khachHangId.Value, null, null, null);
-            var summaryTask = _db.GetDebtSnapshotSummaryAsync(true, khachHangId.Value);
-            await Task.WhenAll(itemsTask, countTask, summaryTask);
-            detail.NapSnapshotCongNo(await itemsTask, await countTask, page, detail.SnapshotPageSize, await summaryTask);
+            try
+            {
+                await _db.RecalculateDebtSnapshotsAsync(true, khachHangId.Value, null);
+            }
+            catch (Exception snapshotError)
+            {
+                SafeLog.WriteError("Khong tinh lai duoc snapshot cong no khach hang", snapshotError);
+            }
+
+            var itemsTask = _db.GetCustomerDebtLedgerHistoryAsync(
+                khachHangId.Value, page, detail.SnapshotPageSize);
+            var countTask = _db.CountCustomerDebtLedgerHistoryAsync(khachHangId.Value);
+            await Task.WhenAll(itemsTask, countTask);
+
+            TongHopSnapshotCongNo? summary = null;
+            try
+            {
+                summary = await _db.GetDebtSnapshotSummaryAsync(true, khachHangId.Value);
+            }
+            catch (Exception summaryError)
+            {
+                SafeLog.WriteError("Khong tai duoc tong hop snapshot cong no khach hang", summaryError);
+            }
+
+            detail.NapSnapshotCongNo(await itemsTask, await countTask, page, detail.SnapshotPageSize, summary);
         }
         catch (Exception ex)
         {
@@ -1180,7 +1198,14 @@ public partial class MainWindowViewModel : ObservableObject
         if (snapshot is null || OwnerWindow is null)
             return;
 
-        if (snapshot.Loai == LoaiGiaoDichCongNo.ThuNo && SelectedCustomerId is uint khachHangId)
+        if (snapshot.LaHoaDon)
+        {
+            await XemHoaDonAsync(new HoaDon { MaHoaDon = snapshot.MaChungTu });
+            return;
+        }
+
+        if (snapshot.LoaiGiaoDichHienThi == "Thanh toán công nợ"
+            && SelectedCustomerId is uint khachHangId)
         {
             var chiTiet = await _db.GetChiTietThanhToanKhachHangTheoMaAsync(snapshot.MaChungTu, khachHangId);
             if (chiTiet is not null)

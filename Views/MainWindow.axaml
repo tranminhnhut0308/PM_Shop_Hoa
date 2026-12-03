@@ -3634,6 +3634,8 @@
                                         <DataGridTextColumn Header="Loại" Binding="{Binding LoaiGiaoDichHienThi}" Width="100" />
                                         <DataGridTextColumn Header="Tổng tiền hóa đơn" Binding="{Binding TongTienHoaDonText}" Width="140" />
                                         <DataGridTextColumn Header="Số tiền thanh toán" Binding="{Binding SoTienThanhToanText}" Width="140" />
+                                        <DataGridTextColumn Header="Nợ phát sinh" Binding="{Binding GhiNoText}" Width="125" />
+                                        <DataGridTextColumn Header="Nợ giảm" Binding="{Binding GhiCoText}" Width="125" />
                                         <DataGridTextColumn Header="Nguồn tiền TT" Binding="{Binding NguonTienHienThi}" Width="135" />
                                         <DataGridTextColumn Header="Số tiền còn nợ tại thời điểm tạo hóa đơn/thu nợ" Binding="{Binding CongNoSauText}" Width="210" />
                                         <DataGridTextColumn Header="Số dư trả trước" Binding="{Binding SoDuTraTruocSauText}" Width="130" />

@@ -96,6 +96,8 @@ public sealed class SnapshotCongNo
     /// Ví dụ: HD005 trị giá 300.000 được cấn trừ 300.000 từ số dư trả trước → hiển thị 300.000 đ.
     /// </summary>
     public decimal SoTienThanhToan { get; set; }
+    public decimal GhiNo { get; set; }
+    public decimal GhiCo { get; set; }
 
     /// <summary>Tiền thanh toán thực tế bằng tiền mặt/ngân hàng của KH hoặc NCC (không gồm trả trước).</summary>
     public decimal TienThanhToanThucTe { get; set; }
@@ -108,18 +110,21 @@ public sealed class SnapshotCongNo
     public decimal CongNoSau { get; set; }
     public decimal SoDuTraTruocTruoc { get; set; }
     public decimal SoDuTraTruocSau { get; set; }
+    public bool CoSoDuTraTruocSnapshot { get; set; } = true;
     public string GhiChu { get; set; } = string.Empty;
+    public string? LoaiGiaoDichMoTa { get; set; }
+    public bool? LaHoaDonOverride { get; set; }
 
-    public bool LaHoaDon => Loai is LoaiGiaoDichCongNo.BanHang or LoaiGiaoDichCongNo.NhapHang;
+    public bool LaHoaDon => LaHoaDonOverride ?? (Loai is LoaiGiaoDichCongNo.BanHang or LoaiGiaoDichCongNo.NhapHang);
 
-    public string LoaiGiaoDichHienThi => Loai switch
+    public string LoaiGiaoDichHienThi => LoaiGiaoDichMoTa ?? (Loai switch
     {
         LoaiGiaoDichCongNo.BanHang => "Bán hàng",
         LoaiGiaoDichCongNo.ThuNo => "Phiếu thu",
         LoaiGiaoDichCongNo.NhapHang => "Phiếu nhập",
         LoaiGiaoDichCongNo.ThanhToan => "Thanh toán",
         _ => string.Empty
-    };
+    });
 
     public string NguonTienHienThi => NguonTienThanhToan switch
     {
@@ -135,8 +140,13 @@ public sealed class SnapshotCongNo
     public string ThoiGianHienThi => ThoiGian.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
     public string TongTienHoaDonText => LaHoaDon ? FormatTien(TongTienHoaDon) : "—";
     public string SoTienThanhToanText => FormatTien(SoTienThanhToan);
+    public string GhiNoText => FormatTien(GhiNo);
+    public string GhiCoText => FormatTien(GhiCo);
     public string CongNoSauText => FormatTien(CongNoSau);
-    public string SoDuTraTruocSauText => FormatTien(SoDuTraTruocSau);
+    public string SoDuTraTruocSauText =>
+        NguonGiaoDich == "SO_CAI_CONG_NO" && !CoSoDuTraTruocSnapshot
+            ? "—"
+            : FormatTien(SoDuTraTruocSau);
 
     private static string FormatTien(decimal value)
     {
