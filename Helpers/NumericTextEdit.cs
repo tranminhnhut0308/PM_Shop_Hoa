@@ -22,6 +22,60 @@ public static class NumericTextEdit
     private const long DigitKeyWindowMs = 80;
     private static readonly ConditionalWeakTable<TextBox, InputState> States = new();
 
+    static NumericTextEdit()
+    {
+        // IME đã chốt/hủy preedit: đây là thời điểm an toàn để định dạng lại số.
+        WindowsImeTextInputFix.CompositionEnded += OnImeCompositionEnded;
+    }
+
+    private static void OnImeCompositionEnded(TextBox textBox)
+    {
+        if (!States.TryGetValue(textBox, out var state) || state.CompositionEndPending)
+            return;
+
+        // Sự kiện có thể phát ngay trong lúc Avalonia còn đang phát TextInput.
+        // Đẩy sang chu kỳ dispatch sau đó mới sửa Text/CaretIndex để không cắn
+        // vào preedit/đường nhập native của UniKey/EVKey.
+        state.CompositionEndPending = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            state.CompositionEndPending = false;
+            RecoverDigitAfterComposition(textBox);
+            FormatEditingText(textBox, state);
+        }, DispatcherPriority.Input);
+    }
+
+    /// <summary>
+    /// UniKey/EVKey có thể biến phím số thành dấu thanh trong lúc composing.
+    /// Khi IME chốt xong, nếu không có chữ số nào được trả về thì chèn lại
+    /// chữ số đã ghi nhận ở KeyDown. Không can thiệp vào Text lúc còn preedit.
+    /// </summary>
+    internal static void RecoverDigitAfterComposition(TextBox textBox)
+    {
+        if (textBox.IsReadOnly || !textBox.IsEnabled
+            || !States.TryGetValue(textBox, out var state))
+            return;
+
+        var digitDelivered = state.DigitDeliveredDuringComposition;
+        state.DigitDeliveredDuringComposition = false;
+        var pending = state.PendingDigitForComposition;
+        state.PendingDigitForComposition = '\0';
+
+        if (digitDelivered || pending == '\0')
+        {
+            state.LastUnshiftedDigit = '\0';
+            return;
+        }
+
+        state.LastUnshiftedDigit = '\0';
+        var text = textBox.Text ?? string.Empty;
+        var caret = Math.Clamp(textBox.CaretIndex, 0, text.Length);
+        if (caret > 0 && char.IsAsciiDigit(text[caret - 1]))
+            return;
+
+        ReplaceSelection(textBox, state, pending.ToString());
+    }
+
     public static void ApDung(
         TextBox textBox,
         decimal maximum = 999999999m,
@@ -57,6 +111,9 @@ public static class NumericTextEdit
             {
                 if (e.Key != Key.Enter)
                     return;
+                // Enter đang được IME dùng để chốt tổ hợp phím: không nuốt, không commit.
+                if (WindowsImeTextInputFix.IsComposing(textBox))
+                    return;
                 e.Handled = true;
                 if (Commit(textBox, state.Maximum, state.AllowDecimal, state.FieldName))
                     state.OnCommit?.Invoke();
@@ -73,7 +130,7 @@ public static class NumericTextEdit
 
     /// <summary>
     /// Cấu hình bàn phím số thống nhất cho một TextBox: giữ IME native của hệ điều hành.
-    /// Không chèn ký tự trong KeyDown/TextInput; ApDung định dạng sau TextChanged.
+    /// Không can thiệp Text/CaretIndex khi IME đang composing; chỉ chuẩn hóa sau khi kết thúc.
     /// </summary>
     public static void ConfigureNumericKeyboard(TextBox textBox, bool allowDecimal = true, bool dotIsDecimal = false)
     {
@@ -113,6 +170,9 @@ public static class NumericTextEdit
     /// </summary>
     public static void TriggerSelectAllOnFocus(TextBox textBox)
     {
+        if (WindowsImeTextInputFix.IsComposing(textBox))
+            return;
+
         var state = States.GetValue(textBox, static _ => new InputState());
         state.UserInteractedSinceFocus = false;
 
@@ -124,9 +184,10 @@ public static class NumericTextEdit
         Dispatcher.UIThread.Post(() =>
         {
             if (!textBox.IsFocused
-                || state.UserInteractedSinceFocus
-                || textBox.Text != textAtFocus
-                || textBox.SelectionStart != textBox.SelectionEnd)
+                 || state.UserInteractedSinceFocus
+                 || WindowsImeTextInputFix.IsComposing(textBox)
+                 || textBox.Text != textAtFocus
+                 || textBox.SelectionStart != textBox.SelectionEnd)
             {
                 return;
             }
@@ -214,6 +275,10 @@ public static class NumericTextEdit
         // depend on that timing; otherwise the user sees the raw value until
         // another event (Enter/LostFocus) happens.
         if (state.Formatting || textBox.IsReadOnly || !textBox.IsEnabled)
+            return;
+
+        // Đổi Text hoặc CaretIndex lúc này sẽ hủy preedit củaUniKey/EVKey/IME.
+        if (WindowsImeTextInputFix.IsComposing(textBox))
             return;
 
         var current = textBox.Text ?? string.Empty;
@@ -375,13 +440,21 @@ public static class NumericTextEdit
         if (textBox.IsReadOnly || !textBox.IsEnabled)
             return;
 
-        // Ghi nhận phím số để dùng làm phương án dự phòng khi bàn phím tiếng Việt/UniKey
-        // phát ra ký tự dấu thay vì chữ số ASCII. Không chèn ở KeyDown và không đánh dấu
-        // Handled: đường TextInput native vẫn là nguồn nhập chính, nên không nhân đôi chữ số.
+        if (e.Key is >= Key.A and <= Key.Z)
+        {
+            state.LastUnshiftedDigit = '\0';
+            state.PendingDigitForComposition = '\0';
+        }
+
+        // Ghi nhận phím số để dùng làm phương án dự phòng khi bàn phím tiếng Việt
+        // phát ra ký tự dấu thay vì chữ số ASCII. Không chèn ở KeyDown, không đánh dấu
+        // Handled và không sửa Text/CaretIndex trong lúc IME đang composing.
         if (e.KeyModifiers == KeyModifiers.None && TryMapDigitKey(e.Key, out var digit))
         {
             state.LastUnshiftedDigit = digit;
             state.LastUnshiftedDigitTick = Environment.TickCount64;
+            state.PendingDigitForComposition = digit;
+            state.DigitDeliveredDuringComposition = false;
             state.UserInteractedSinceFocus = true;
             return;
         }
@@ -428,6 +501,15 @@ public static class NumericTextEdit
 
         state.UserInteractedSinceFocus = true;
 
+        // Đang có preedit thì toàn bộ ký tự thuộc về IME: không chèn, không nuốt.
+        // Chỉ ghi nhận nếu IME trả về đúng chữ số để sau này không chèn thêm lần nữa.
+        if (WindowsImeTextInputFix.IsComposing(textBox))
+        {
+            if (ContainsAsciiDigit(e.Text))
+                state.DigitDeliveredDuringComposition = true;
+            return;
+        }
+
         if (!state.TryConsumeUnshiftedDigit(out var digit))
             return;
 
@@ -435,10 +517,27 @@ public static class NumericTextEdit
         if (ContainsAsciiDigit(e.Text))
             return;
 
-        // Layout tiếng Việt (0000042a), Telex/VNI của UniKey... có thể biến phím số
-        // thành dấu thanh/ký tự có dấu. Khi đó chữ số từ KeyDown là dữ liệu đúng duy nhất.
+        // Chỉ xử lý trường hợp phím số bị layout tiếng Việt biến thành dấu thanh rời
+        // (ví dụ D5 -> "\u0300"). Ký tự chữ cái cứ để TextBox nhận và để bộ lọc số dọn.
+        if (!IsCombiningMarkOnly(e.Text))
+            return;
+
         e.Handled = true;
         ReplaceSelection(textBox, state, digit.ToString());
+    }
+
+    private static bool IsCombiningMarkOnly(string text)
+    {
+        foreach (var character in text)
+        {
+            if (char.GetUnicodeCategory(character) != System.Globalization.UnicodeCategory.NonSpacingMark
+                && char.GetUnicodeCategory(character) != System.Globalization.UnicodeCategory.SpacingCombiningMark)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static bool TryMapDigitKey(Key key, out char digit)
@@ -511,6 +610,9 @@ public static class NumericTextEdit
         public bool UserInteractedSinceFocus;
         public char LastUnshiftedDigit;
         public long LastUnshiftedDigitTick;
+        public char PendingDigitForComposition;
+        public bool DigitDeliveredDuringComposition;
+        public bool CompositionEndPending;
         public decimal Maximum = MoneyInput.GiaTienToiDa;
         public bool Formatting;
         public bool TextFormattingAttached;

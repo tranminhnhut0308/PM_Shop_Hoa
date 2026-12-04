@@ -79,6 +79,67 @@ public class WindowsImeTextInputFix
     public static event Action<TextBox, string>? EffectiveTextChanged;
 
     /// <summary>
+    /// Phát ra sau khi IME kết thúc một phiên gõ (preedit đã được chốt hoặc hủy).
+    /// Các ô số dùng sự kiện này để chuẩn hóa nội dung mà không can thiệp trong lúc composing.
+    /// </summary>
+    public static event Action<TextBox>? CompositionEnded;
+
+    /// <summary>
+    /// True khi bộ gõ tiếng Việt (UniKey/EVKey/IME của Windows hoặc Linux) đang có
+    /// phiên composition trên TextBox. Không được đổi Text/CaretIndex trong trạng thái này:
+    /// Avalonia sẽ xóa preedit ngay khi Text hoặc CaretIndex thay đổi.
+    /// </summary>
+    public static bool IsComposing(TextBox textBox)
+    {
+        if (!string.IsNullOrEmpty(GetPreeditText(textBox)))
+            return true;
+
+        var topLevel = TopLevel.GetTopLevel(textBox);
+        if (topLevel is null)
+            return false;
+
+        if (s_states.TryGetValue(topLevel, out var state))
+        {
+            if (!state.InComposition)
+                return false;
+
+            // Một phiên composition thuộc về đúng ô đang có focus. Cờ stale từ
+            // ô khác (START không kèm END) không được chặn ô tiền này.
+            if (state.CompositionTextBox is not null
+                && !ReferenceEquals(state.CompositionTextBox, textBox))
+                return false;
+
+            return !string.IsNullOrEmpty(state.LastNonEmptyCompStr)
+                   || !string.IsNullOrEmpty(GetComposition(topLevel));
+        }
+
+        // Không có hook Win32: chỉ tin khi IME thực sự có chuỗi composition.
+        return !string.IsNullOrEmpty(GetComposition(topLevel));
+    }
+
+    private static void EndCompositionForTextBox(TextBox textBox)
+    {
+        var topLevel = TopLevel.GetTopLevel(textBox);
+        if (topLevel is not null && s_states.TryGetValue(topLevel, out var state))
+        {
+            state.InComposition = false;
+            state.CompositionTextBox = null;
+        }
+    }
+
+    private static void FireCompositionEnded(TextBox textBox)
+    {
+        try
+        {
+            CompositionEnded?.Invoke(textBox);
+        }
+        catch
+        {
+            // Không để lỗi từ subscriber làm gián đoạn luồng xử lý WndProc của IME
+        }
+    }
+
+    /// <summary>
     /// Lấy nội dung văn bản hiệu dụng của TextBox, bao gồm cả chuỗi composition/preedit đang gõ dở
     /// của IME (chưa nhấn Space/Enter để commit).
     /// </summary>
@@ -150,6 +211,12 @@ public class WindowsImeTextInputFix
             if (current is TextBox textBox)
             {
                 FireEffectiveTextChanged(textBox);
+                if (!string.IsNullOrEmpty(args.GetOldValue<string>())
+                    && string.IsNullOrEmpty(args.GetNewValue<string>()))
+                {
+                    EndCompositionForTextBox(textBox);
+                    FireCompositionEnded(textBox);
+                }
                 return;
             }
             current = current.Parent as StyledElement;
@@ -193,6 +260,21 @@ public class WindowsImeTextInputFix
             ClearPreedit(textBox, topLevel);
             ClearCompositionState(topLevel);
             CancelNativeComposition(topLevel);
+        }
+
+        // START không kèm END từ IME cũ để lại cờ composition. Dọn trước khi ô mới
+        // nhận phím, nếu không toàn bộ ô số trên window sẽ bị chặn nhập liệu.
+        if (s_states.TryGetValue(topLevel, out var focusState)
+            && focusState.CompositionTextBox is not null
+            && !ReferenceEquals(focusState.CompositionTextBox, textBox))
+        {
+            focusState.InComposition = false;
+            focusState.CompositionTextBox = null;
+            focusState.CommittedInCurrentComposition = false;
+            focusState.CanceledInCurrentComposition = false;
+            focusState.LastNonEmptyCompStr = null;
+            focusState.PendingDuplicateResultChars.Clear();
+            focusState.LastResultEndedWithSpace = false;
         }
     }
 
@@ -288,7 +370,11 @@ public class WindowsImeTextInputFix
 
         if (state.CanceledInCurrentComposition && topLevel.FocusManager?.GetFocusedElement() is TextBox canceledTb)
         {
+            state.InComposition = false;
+            state.CompositionTextBox = null;
+            state.LastNonEmptyCompStr = null;
             FireEffectiveTextChanged(canceledTb);
+            FireCompositionEnded(canceledTb);
         }
 
         if (!state.InComposition)
@@ -296,24 +382,27 @@ public class WindowsImeTextInputFix
             if (GetIsComposing(topLevel) && string.IsNullOrEmpty(GetComposition(topLevel)))
                 SetIsComposing(topLevel, false);
 
-            if (isCancelKey && topLevel.FocusManager?.GetFocusedElement() is TextBox focusedTb)
+            var focusedTb = topLevel.FocusManager?.GetFocusedElement() as TextBox;
+            if (isCancelKey && focusedTb is not null)
                 ClearPreedit(focusedTb, topLevel);
         }
     }
 
     private static void HandleImeStartComposition(TopLevel topLevel, HookState state)
     {
-        if (topLevel.FocusManager?.GetFocusedElement() is TextBox focusedTb
-            && !InputMethod.GetIsInputMethodEnabled(focusedTb))
+        TextBox? focusedTextBox = topLevel.FocusManager?.GetFocusedElement() as TextBox;
+        if (focusedTextBox is not null && !InputMethod.GetIsInputMethodEnabled(focusedTextBox))
         {
             state.InComposition = false;
-            ClearPreedit(focusedTb, topLevel);
+            state.CompositionTextBox = null;
+            ClearPreedit(focusedTextBox, topLevel);
             ClearCompositionState(topLevel);
             CancelNativeComposition(topLevel);
             return;
         }
 
         state.InComposition = true;
+        state.CompositionTextBox = focusedTextBox;
         state.CommittedInCurrentComposition = false;
         state.CanceledInCurrentComposition = false;
         state.LastNonEmptyCompStr = null;
@@ -350,10 +439,13 @@ public class WindowsImeTextInputFix
             }
 
             state.InComposition = false;
+            state.CompositionTextBox = null;
             state.LastNonEmptyCompStr = null;
             ClearPreedit(focusedTb, topLevel);
             ClearCompositionState(topLevel);
             CancelNativeComposition(topLevel);
+            if (focusedTb is not null)
+                FireCompositionEnded(focusedTb);
             handled = true;
             return;
         }
@@ -386,6 +478,7 @@ public class WindowsImeTextInputFix
         {
             state.LastNonEmptyCompStr = compStr;
             state.InComposition = true;
+            state.CompositionTextBox = focusedTb;
             state.CommittedInCurrentComposition = false;
             state.CanceledInCurrentComposition = false;
         }
@@ -420,6 +513,10 @@ public class WindowsImeTextInputFix
                 ClearPreedit(focusedTb, topLevel);
             SetIsComposing(topLevel, false);
             state.InComposition = false;
+            state.CompositionTextBox = null;
+            state.LastNonEmptyCompStr = null;
+            if (focusedTb is not null)
+                FireCompositionEnded(focusedTb);
         }
 
         if (focusedTb is not null)
@@ -463,6 +560,7 @@ public class WindowsImeTextInputFix
         }
 
         state.InComposition = false;
+        state.CompositionTextBox = null;
         state.CommittedInCurrentComposition = false;
         state.CanceledInCurrentComposition = false;
         state.LastNonEmptyCompStr = null;
@@ -470,6 +568,7 @@ public class WindowsImeTextInputFix
         if (topLevel.FocusManager?.GetFocusedElement() is TextBox endTb)
         {
             FireEffectiveTextChanged(endTb);
+            FireCompositionEnded(endTb);
         }
     }
 
@@ -540,6 +639,7 @@ public class WindowsImeTextInputFix
         if (state is not null)
         {
             state.InComposition = false;
+            state.CompositionTextBox = null;
             state.CommittedInCurrentComposition = false;
             state.CanceledInCurrentComposition = true;
             state.LastNonEmptyCompStr = null;
@@ -558,6 +658,7 @@ public class WindowsImeTextInputFix
             InsertTextAtCaret(textBox, uncommitted);
 
         FireEffectiveTextChanged(textBox);
+        FireCompositionEnded(textBox);
     }
 
     private static void OnTextBoxLostFocus(TextBox textBox, RoutedEventArgs e)
@@ -910,6 +1011,7 @@ public class WindowsImeTextInputFix
         public bool HookRegistered;
         public bool WaitingOpened;
         public bool InComposition;
+        public TextBox? CompositionTextBox;
         public bool CommittedInCurrentComposition;
         public bool CanceledInCurrentComposition;
         public string? LastNonEmptyCompStr;

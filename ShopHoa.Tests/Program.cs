@@ -32,6 +32,8 @@ internal class Program
             return Issue140FullVerifier.Run();
         if (args.Contains("--verify-customer-debt-payment-input", StringComparer.OrdinalIgnoreCase))
             return Issue140Verifier.RunPaymentInputOnly();
+        if (args.Contains("--verify-vietnamese-ime-money", StringComparer.OrdinalIgnoreCase))
+            return VietnameseImeMoneyInputVerifier.Run();
         if (args.Contains("--verify-money-input", StringComparer.OrdinalIgnoreCase))
             return MoneyInputVerifier.Run();
         if (args.Contains("--verify-ngay-nhap", StringComparer.OrdinalIgnoreCase))

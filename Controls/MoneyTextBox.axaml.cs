@@ -1,10 +1,12 @@
 using System;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ShopHoa.Helpers;
 
@@ -37,8 +39,15 @@ public partial class MoneyTextBox : UserControl
     public static readonly StyledProperty<bool> IsReadOnlyProperty =
         AvaloniaProperty.Register<MoneyTextBox, bool>(nameof(IsReadOnly));
 
+    private static readonly ConditionalWeakTable<TextBox, MoneyTextBox> Owners = new();
+
     static MoneyTextBox()
     {
+        WindowsImeTextInputFix.CompositionEnded += static input =>
+        {
+            if (Owners.TryGetValue(input, out var owner))
+                owner.OnImeCompositionEnded();
+        };
         ValueProperty.Changed.AddClassHandler<MoneyTextBox>(static (control, _) =>
         {
             control.SyncFromValue();
@@ -79,10 +88,12 @@ public partial class MoneyTextBox : UserControl
 
     private bool _updatingText;
     private bool _isEditing;
+    private bool _compositionEndPending;
 
     public MoneyTextBox()
     {
         InitializeComponent();
+        Owners.Add(Input, this);
 
         AddHandler(InputElement.PointerPressedEvent, (_, e) =>
         {
@@ -118,6 +129,9 @@ public partial class MoneyTextBox : UserControl
 
     public void FocusInput()
     {
+        if (WindowsImeTextInputFix.IsComposing(Input))
+            return;
+
         Input.Focus();
         if (Input.IsFocused && !string.IsNullOrEmpty(Input.Text))
             Input.SelectAll();
@@ -136,6 +150,10 @@ public partial class MoneyTextBox : UserControl
 
     private void OnInputKeyDown(object? sender, KeyEventArgs e)
     {
+        // IME đang dùng Enter/phím số để tạo tổ hợp: không nuốt phím, không commit.
+        if (WindowsImeTextInputFix.IsComposing(Input))
+            return;
+
         // Enter đã được xử lý ở tầng điều hướng (MainWindow): không commit/xóa focus lần 2.
         if (e.Handled)
             return;
@@ -157,7 +175,9 @@ public partial class MoneyTextBox : UserControl
 
     private void OnInputTextChanged(object? sender, TextChangedEventArgs e)
     {
-        if (_updatingText)
+        // Avalonia xóa preedit ngay khi Text/CaretIndex đổi. Để nguyên ô nhập
+        // trong suốt phiên IME, chỉ chuẩn hóa khi CompositionEnded phát ra.
+        if (WindowsImeTextInputFix.IsComposing(Input) || _updatingText)
             return;
 
         NumericTextEdit.MarkUserInteracted(Input);
@@ -166,63 +186,69 @@ public partial class MoneyTextBox : UserControl
         // không để thứ tự event làm trì hoãn format đến Enter/LostFocus.
         if (_isEditing || Input.IsFocused)
         {
-            var currentText = Input.Text ?? string.Empty;
-            var effectiveCaret = Input.CaretIndex;
+            FormatEditingText();
+            return;
+        }
 
-            var cleaned = new System.Text.StringBuilder(currentText.Length);
-            var cleanedCaret = 0;
-            for (var i = 0; i < currentText.Length; i++)
-            {
-                var ch = currentText[i];
-                if (ch is >= '0' and <= '9' or '.' or ',')
-                {
-                    cleaned.Append(ch);
-                    if (i < effectiveCaret) cleanedCaret++;
-                }
-            }
-            if (cleaned.Length != currentText.Length)
-            {
-                currentText = cleaned.ToString();
-                effectiveCaret = cleanedCaret;
-            }
+        // Thay đổi từ code/binding khi không có focus: coi như giá trị mới cần xác nhận.
+        CommitFromInputText();
+    }
 
-            if (MoneyInput.TryFormatEditingText(
-                    currentText,
-                    effectiveCaret,
-                    Maximum,
-                    out var formatted,
-                    out var nextCaret,
-                    allowDecimal: true))
-            {
-                if (formatted != (Input.Text ?? string.Empty))
-                {
-                    _updatingText = true;
-                    try
-                    {
-                        Input.SetCurrentValue(TextBox.TextProperty, formatted);
-                    }
-                    finally
-                    {
-                        _updatingText = false;
-                    }
-                }
+    private void OnImeCompositionEnded()
+    {
+        if (_compositionEndPending)
+            return;
 
-                if (Input.CaretIndex != nextCaret || Input.SelectionStart != nextCaret || Input.SelectionEnd != nextCaret)
-                {
-                    Input.CaretIndex = nextCaret;
-                    Input.SelectionStart = nextCaret;
-                    Input.SelectionEnd = nextCaret;
-                }
+        // Không sửa Text/CaretIndex ngay trong WndProc/TextInput của IME.
+        _compositionEndPending = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            _compositionEndPending = false;
+            NumericTextEdit.RecoverDigitAfterComposition(Input);
+            if (_isEditing || Input.IsFocused)
+                FormatEditingText();
+        }, DispatcherPriority.Input);
+    }
+
+    private void FormatEditingText()
+    {
+        if (WindowsImeTextInputFix.IsComposing(Input) || _updatingText)
+            return;
+
+        var currentText = Input.Text ?? string.Empty;
+        var effectiveCaret = Input.CaretIndex;
+
+        var cleaned = new System.Text.StringBuilder(currentText.Length);
+        var cleanedCaret = 0;
+        for (var i = 0; i < currentText.Length; i++)
+        {
+            var ch = currentText[i];
+            if (ch is >= '0' and <= '9' or '.' or ',')
+            {
+                cleaned.Append(ch);
+                if (i < effectiveCaret) cleanedCaret++;
             }
-            else if (currentText != (Input.Text ?? string.Empty))
+        }
+        if (cleaned.Length != currentText.Length)
+        {
+            currentText = cleaned.ToString();
+            effectiveCaret = cleanedCaret;
+        }
+
+        if (MoneyInput.TryFormatEditingText(
+                currentText,
+                effectiveCaret,
+                Maximum,
+                out var formatted,
+                out var nextCaret,
+                allowDecimal: true))
+        {
+            if (formatted != (Input.Text ?? string.Empty))
             {
                 _updatingText = true;
                 try
                 {
-                    Input.SetCurrentValue(TextBox.TextProperty, currentText);
-                    Input.CaretIndex = Math.Clamp(effectiveCaret, 0, currentText.Length);
-                    Input.SelectionStart = Input.CaretIndex;
-                    Input.SelectionEnd = Input.CaretIndex;
+                    Input.SetCurrentValue(TextBox.TextProperty, formatted);
                 }
                 finally
                 {
@@ -230,16 +256,34 @@ public partial class MoneyTextBox : UserControl
                 }
             }
 
-            var raw = (Input.Text ?? string.Empty).Trim();
-            if (raw.Length == 0)
-                GanValue(0m);
-            else if (MoneyInput.TryParse(raw, false, out var value, out _) && value <= Maximum)
-                GanValue(value);
-            return;
+            if (Input.CaretIndex != nextCaret || Input.SelectionStart != nextCaret || Input.SelectionEnd != nextCaret)
+            {
+                Input.CaretIndex = nextCaret;
+                Input.SelectionStart = nextCaret;
+                Input.SelectionEnd = nextCaret;
+            }
+        }
+        else if (currentText != (Input.Text ?? string.Empty))
+        {
+            _updatingText = true;
+            try
+            {
+                Input.SetCurrentValue(TextBox.TextProperty, currentText);
+                Input.CaretIndex = Math.Clamp(effectiveCaret, 0, currentText.Length);
+                Input.SelectionStart = Input.CaretIndex;
+                Input.SelectionEnd = Input.CaretIndex;
+            }
+            finally
+            {
+                _updatingText = false;
+            }
         }
 
-        // Thay đổi từ code/binding khi không có focus: coi như giá trị mới cần xác nhận.
-        CommitFromInputText();
+        var raw = (Input.Text ?? string.Empty).Trim();
+        if (raw.Length == 0)
+            GanValue(0m);
+        else if (MoneyInput.TryParse(raw, false, out var value, out _) && value <= Maximum)
+            GanValue(value);
     }
 
     private void GanValue(decimal value)
