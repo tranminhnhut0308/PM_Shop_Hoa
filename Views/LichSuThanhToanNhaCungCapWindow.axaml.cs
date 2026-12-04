@@ -403,7 +403,7 @@ public partial class LichSuThanhToanNhaCungCapWindow : Window
     {
         var record = LichSuGrid.SelectedItem as ThanhToanCongNoNhaCungCap;
         BtnDetail.IsEnabled = record is not null;
-        BtnHuy.IsEnabled = record is { DaHuy: false } && Quyen.IsAdmin(Session.CurrentUser);
+        BtnHuy.IsEnabled = record is { CoTheHuy: true } && Quyen.IsAdmin(Session.CurrentUser);
     }
 
     private void OnGridDoubleTapped(object? sender, TappedEventArgs e)
@@ -447,11 +447,11 @@ public partial class LichSuThanhToanNhaCungCapWindow : Window
             return;
         }
 
-        if (record.DaHuy)
+        if (!record.CoTheHuy)
         {
             var dialogBao = new ConfirmationWindow(
                 "Không thể hủy phiếu",
-                $"Giao dịch thanh toán {record.MaGiaoDich} đã được hủy trước đó vào lúc {record.ThoiGianHuyText}.",
+                record.ToolTipHuy,
                 "Đóng");
             await dialogBao.ShowDialog<bool>(this);
             return;

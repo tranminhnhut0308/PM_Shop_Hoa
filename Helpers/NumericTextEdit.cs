@@ -41,7 +41,8 @@ public static class NumericTextEdit
         {
             state.CompositionEndPending = false;
             RecoverDigitAfterComposition(textBox);
-            FormatEditingText(textBox, state);
+            if (state.TextFormattingAttached)
+                FormatEditingText(textBox, state);
         }, DispatcherPriority.Input);
     }
 
@@ -137,6 +138,14 @@ public static class NumericTextEdit
         var state = States.GetValue(textBox, static _ => new InputState());
         state.AllowDecimal = allowDecimal;
         state.DotIsDecimal = dotIsDecimal;
+
+        // Các ô tiền tệ (dotIsDecimal == false) chỉ nhận chữ số và cần chèn dấu '.'
+        // phân cách hàng nghìn theo thời gian thực. Tắt IME composition giúp bộ gõ
+        // tiếng Việt (Windows Telex/VNI, Linux IBus/Fcitx) không giữ số trong preedit,
+        // đồng thời tự bật lại tiếng Việt khi chuyển sang ô văn bản khác.
+        if (!dotIsDecimal)
+            InputMethod.SetIsInputMethodEnabled(textBox, false);
+
         if (state.KeyboardConfigured)
             return;
 
@@ -515,15 +524,38 @@ public static class NumericTextEdit
 
         // Bàn phím/IME phát đúng chữ số thì dùng nguyên dữ liệu native, không chèn thêm.
         if (ContainsAsciiDigit(e.Text))
+        {
+            state.PendingDigitForComposition = '\0';
+            state.DigitDeliveredDuringComposition = false;
             return;
+        }
 
-        // Chỉ xử lý trường hợp phím số bị layout tiếng Việt biến thành dấu thanh rời
-        // (ví dụ D5 -> "\u0300"). Ký tự chữ cái cứ để TextBox nhận và để bộ lọc số dọn.
-        if (!IsCombiningMarkOnly(e.Text))
+        // Xử lý trường hợp phím số bị layout bàn phím tiếng Việt (0000042a) hoặc UniKey/EVKey
+        // biến thành dấu thanh rời (D5..D9 -> \u0300..) hoặc chữ có dấu (D1..D4, D0 -> ă, â, ê, ô, đ).
+        if (!IsCombiningMarkOnly(e.Text) && !IsVietnameseDigitLayoutChar(digit, e.Text))
             return;
 
         e.Handled = true;
+        state.PendingDigitForComposition = '\0';
+        state.DigitDeliveredDuringComposition = false;
         ReplaceSelection(textBox, state, digit.ToString());
+    }
+
+    private static bool IsVietnameseDigitLayoutChar(char digit, string text)
+    {
+        if (text.Length != 1)
+            return false;
+
+        var ch = char.ToLowerInvariant(text[0]);
+        return (digit, ch) switch
+        {
+            ('1', 'ă') => true,
+            ('2', 'â') => true,
+            ('3', 'ê') => true,
+            ('4', 'ô') => true,
+            ('0', 'đ') => true,
+            _ => false
+        };
     }
 
     private static bool IsCombiningMarkOnly(string text)

@@ -3366,8 +3366,11 @@ public sealed partial class DatabaseService
         string idExpression,
         bool coCotKiotViet)
     {
+        // Sổ cái là nguồn chính. Hóa đơn cũ đã ghi nhận công nợ (cong_no_da_ghi_nhan = 1)
+        // nhưng chưa có dòng BAN_HANG trong sổ cái thì cộng thêm phần còn nợ của hóa đơn,
+        // để danh sách khớp với phần chi tiết (tính từ chứng từ gốc).
         var tienNoiBo = $"""
-            COALESCE(
+            (COALESCE(
                 (
                     SELECT SUM(ls.ghi_no - ls.ghi_co)
                     FROM lich_su_cong_no_khach_hang ls
@@ -3381,6 +3384,29 @@ public sealed partial class DatabaseService
                 ),
                 0
             )
+            + CASE WHEN EXISTS (
+                    SELECT 1 FROM lich_su_cong_no_khach_hang lsx
+                    WHERE lsx.khach_hang_id = {idExpression}
+                )
+              THEN COALESCE(
+                (
+                    SELECT SUM(hdm.con_no)
+                    FROM hoa_don_ban_hang hdm
+                    WHERE hdm.khach_hang_id = {idExpression}
+                      AND hdm.trang_thai_hoa_don = 'HOAN_THANH'
+                      AND hdm.cong_no_da_ghi_nhan = 1
+                      AND hdm.con_no > 0
+                      AND NOT EXISTS (
+                          SELECT 1
+                          FROM lich_su_cong_no_khach_hang lsm
+                          WHERE lsm.khach_hang_id = hdm.khach_hang_id
+                            AND CONVERT(COALESCE(lsm.ma_chung_tu, '') USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                                = CONVERT(hdm.ma_hoa_don USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                            AND CONVERT(COALESCE(lsm.loai_giao_dich, '') USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                                = _utf8mb4'BAN_HANG' COLLATE utf8mb4_unicode_ci
+                      )
+                ), 0)
+              ELSE 0 END)
             """;
 
         var tienBanNoiBo = $"""
@@ -4070,6 +4096,101 @@ public sealed partial class DatabaseService
         return thongKe;
     }
 
+    private static string TaoTruyVanNguonThanhToanKhachHangSql()
+        => """
+        SELECT
+            ls.id AS Id,
+            ls.khach_hang_id AS KhachHangId,
+            CAST(COALESCE(kh.ma_khach_hang, '') AS CHAR(50)) COLLATE utf8mb4_unicode_ci AS MaKhachHang,
+            CAST(ls.ma_giao_dich AS CHAR(100)) COLLATE utf8mb4_unicode_ci AS MaGiaoDich,
+            ls.thoi_gian AS ThoiGian,
+            ls.cong_no_truoc AS CongNoTruoc,
+            ls.so_tien AS SoTien,
+            ls.cong_no_sau AS CongNoSau,
+            CAST(COALESCE(ls.phuong_thuc, '') AS CHAR(50)) COLLATE utf8mb4_unicode_ci AS PhuongThuc,
+            CAST(COALESCE(ls.ma_tham_chieu, '') AS CHAR(100)) COLLATE utf8mb4_unicode_ci AS MaThamChieu,
+            CAST(COALESCE(NULLIF(TRIM(nd.ho_ten), ''), nd.ten_dang_nhap, '') AS CHAR(150)) COLLATE utf8mb4_unicode_ci AS NguoiThucHien,
+            CAST(COALESCE(ls.ghi_chu, '') AS CHAR(1000)) COLLATE utf8mb4_unicode_ci AS GhiChu,
+            CAST(COALESCE(ls.trang_thai, 'HOAN_THANH') AS CHAR(30)) COLLATE utf8mb4_unicode_ci AS TrangThai,
+            ls.thoi_gian_huy AS ThoiGianHuy,
+            CAST(COALESCE(ls.ly_do_huy, '') AS CHAR(500)) COLLATE utf8mb4_unicode_ci AS LyDoHuy,
+            CAST(COALESCE(nd_huy.ho_ten, nd_huy.ten_dang_nhap, '') AS CHAR(150)) COLLATE utf8mb4_unicode_ci AS NguoiHuy,
+            0 AS TuSoQuyPhieuChi
+        FROM lich_su_thanh_toan_cong_no_khach_hang ls
+        INNER JOIN khach_hang kh ON kh.id = ls.khach_hang_id
+        LEFT JOIN nguoi_dung nd ON nd.id = ls.nguoi_thuc_hien_id
+        LEFT JOIN nguoi_dung nd_huy ON nd_huy.id = ls.nguoi_huy_id
+        WHERE ls.khach_hang_id = @CustomerId
+        UNION ALL
+        SELECT
+            pc.id AS Id,
+            kh.id AS KhachHangId,
+            CAST(COALESCE(kh.ma_khach_hang, '') AS CHAR(50)) COLLATE utf8mb4_unicode_ci AS MaKhachHang,
+            CAST(pc.ma_phieu_chi AS CHAR(100)) COLLATE utf8mb4_unicode_ci AS MaGiaoDich,
+            pc.thoi_gian_chi AS ThoiGian,
+            COALESCE(snap.cong_no_truoc, 0) AS CongNoTruoc,
+            pc.so_tien AS SoTien,
+            COALESCE(snap.cong_no_sau, 0) AS CongNoSau,
+            CAST(COALESCE(pc.phuong_thuc, '') AS CHAR(50)) COLLATE utf8mb4_unicode_ci AS PhuongThuc,
+            CAST(COALESCE(NULLIF(TRIM(pc.ma_hoa_don), ''), '') AS CHAR(100)) COLLATE utf8mb4_unicode_ci AS MaThamChieu,
+            CAST(COALESCE(NULLIF(TRIM(nd.ho_ten), ''), nd.ten_dang_nhap, '') AS CHAR(150)) COLLATE utf8mb4_unicode_ci AS NguoiThucHien,
+            CAST(COALESCE(NULLIF(TRIM(pc.ghi_chu), ''), pc.noi_dung, '') AS CHAR(1000)) COLLATE utf8mb4_unicode_ci AS GhiChu,
+            CAST(COALESCE(pc.trang_thai, 'HOAN_THANH') AS CHAR(30)) COLLATE utf8mb4_unicode_ci AS TrangThai,
+            pc.thoi_gian_huy AS ThoiGianHuy,
+            CAST(COALESCE(pc.ly_do_huy, '') AS CHAR(500)) COLLATE utf8mb4_unicode_ci AS LyDoHuy,
+            CAST(COALESCE(nd_huy.ho_ten, nd_huy.ten_dang_nhap, '') AS CHAR(150)) COLLATE utf8mb4_unicode_ci AS NguoiHuy,
+            1 AS TuSoQuyPhieuChi
+        FROM phieu_chi pc
+        LEFT JOIN nhom_chi_phi ncp ON ncp.id = pc.nhom_chi_phi_id
+        INNER JOIN khach_hang kh ON kh.id = @CustomerId
+        LEFT JOIN lich_su_snapshot_cong_no_khach_hang snap
+            ON snap.khach_hang_id = kh.id
+           AND CONVERT(snap.ma_chung_tu USING utf8mb4) COLLATE utf8mb4_unicode_ci
+               = CONVERT(COALESCE(NULLIF(TRIM(pc.ma_hoa_don), ''), pc.ma_phieu_chi) USING utf8mb4) COLLATE utf8mb4_unicode_ci
+        LEFT JOIN nguoi_dung nd ON nd.id = pc.nguoi_thuc_hien_id
+        LEFT JOIN nguoi_dung nd_huy ON nd_huy.id = pc.nguoi_huy_id
+        WHERE (CONVERT(COALESCE(pc.loai_phieu, '') USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                  = _utf8mb4'THU' COLLATE utf8mb4_unicode_ci
+               OR (CONVERT(COALESCE(pc.loai_phieu, '') USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                      = _utf8mb4'' COLLATE utf8mb4_unicode_ci
+                   AND CONVERT(COALESCE(ncp.ten_nhom, '') USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                      = CONVERT(CONCAT('Thu', ' khách hàng') USING utf8mb4) COLLATE utf8mb4_unicode_ci))
+          AND (pc.hoa_don_ban_hang_id IS NOT NULL
+               OR COALESCE(TRIM(pc.ma_hoa_don), '') <> ''
+               OR CONVERT(COALESCE(ncp.ten_nhom, '') USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                  = CONVERT(CONCAT('Thu', ' khách hàng') USING utf8mb4) COLLATE utf8mb4_unicode_ci)
+          AND (pc.khach_hang_id = @CustomerId
+               OR pc.hoa_don_ban_hang_id IN (SELECT id FROM hoa_don_ban_hang WHERE khach_hang_id = @CustomerId)
+               OR (pc.hoa_don_ban_hang_id IS NULL
+                   AND COALESCE(TRIM(pc.ma_hoa_don), '') <> ''
+                   AND pc.ma_hoa_don IN (SELECT ma_hoa_don FROM hoa_don_ban_hang WHERE khach_hang_id = @CustomerId))
+               OR ((pc.khach_hang_id IS NULL OR pc.khach_hang_id = 0)
+                   AND pc.hoa_don_ban_hang_id IS NULL
+                   AND COALESCE(TRIM(pc.ma_hoa_don), '') = ''
+                   AND TRIM(COALESCE(kh.ten_khach_hang, '')) <> ''
+                   AND CONVERT(TRIM(COALESCE(pc.nguoi_nop_nhan, '')) USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                       = CONVERT(TRIM(kh.ten_khach_hang) USING utf8mb4) COLLATE utf8mb4_unicode_ci))
+          AND NOT EXISTS (
+              SELECT 1
+              FROM lich_su_thanh_toan_cong_no_khach_hang lsx
+              WHERE lsx.khach_hang_id = @CustomerId
+                AND CONVERT(lsx.ma_giao_dich USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                    = CONVERT(pc.ma_phieu_chi USING utf8mb4) COLLATE utf8mb4_unicode_ci
+          )
+        """;
+
+    private const string DieuKienLocThanhToanKhachHangSql = """
+        WHERE (@TuNgay IS NULL OR src.ThoiGian >= @TuNgay)
+          AND (@DenNgayExclusive IS NULL OR src.ThoiGian < @DenNgayExclusive)
+          AND (@TuKhoa IS NULL OR (
+              src.MaGiaoDich LIKE CONCAT('%', @TuKhoa, '%')
+              OR src.MaThamChieu LIKE CONCAT('%', @TuKhoa, '%')
+              OR src.PhuongThuc LIKE CONCAT('%', @TuKhoa, '%')
+              OR src.NguoiThucHien LIKE CONCAT('%', @TuKhoa, '%')
+              OR src.GhiChu LIKE CONCAT('%', @TuKhoa, '%')
+          ))
+        """;
+
     public async Task<IReadOnlyList<ThanhToanCongNoKhachHang>> GetLichSuThanhToanCongNoKhachHangAsync(
         uint customerId,
         DateTime? tuNgay = null,
@@ -4079,41 +4200,19 @@ public sealed partial class DatabaseService
         int boQua = 0)
     {
         await EnsureBangLichSuThanhToanKhachHangAsync();
+        await EnsureDebtSnapshotSchemaAsync();
+        await EnsurePhieuQuyHoaDonColumnsAsync();
+        await EnsurePhieuQuyLoaiPhieuColumnAsync();
         await EnsurePhieuQuyCancelColumnsAsync();
 
+        var nguonSql = TaoTruyVanNguonThanhToanKhachHangSql();
         var sql = $"""
-        SELECT
-            ls.id AS Id,
-            kh.ma_khach_hang AS MaKhachHang,
-            ls.ma_giao_dich AS MaGiaoDich,
-            ls.thoi_gian AS ThoiGian,
-            ls.cong_no_truoc AS CongNoTruoc,
-            ls.so_tien AS SoTien,
-            ls.cong_no_sau AS CongNoSau,
-            ls.phuong_thuc AS PhuongThuc,
-            COALESCE(ls.ma_tham_chieu, '') AS MaThamChieu,
-            COALESCE(NULLIF(TRIM(nd.ho_ten), ''), nd.ten_dang_nhap, '') AS NguoiThucHien,
-            ls.ghi_chu AS GhiChu,
-            ls.trang_thai AS TrangThai,
-            ls.thoi_gian_huy AS ThoiGianHuy,
-            ls.ly_do_huy AS LyDoHuy,
-            COALESCE(nd_huy.ho_ten, nd_huy.ten_dang_nhap, '') AS NguoiHuy
-        FROM lich_su_thanh_toan_cong_no_khach_hang ls
-        INNER JOIN khach_hang kh ON kh.id = ls.khach_hang_id
-        LEFT JOIN nguoi_dung nd ON nd.id = ls.nguoi_thuc_hien_id
-        LEFT JOIN nguoi_dung nd_huy ON nd_huy.id = ls.nguoi_huy_id
-        WHERE ls.khach_hang_id = @CustomerId
-          AND (@TuNgay IS NULL OR ls.thoi_gian >= @TuNgay)
-          AND (@DenNgayExclusive IS NULL OR ls.thoi_gian < @DenNgayExclusive)
-          AND (@TuKhoa IS NULL OR (
-              ls.ma_giao_dich LIKE CONCAT('%', @TuKhoa, '%')
-              OR COALESCE(ls.ma_tham_chieu, '') LIKE CONCAT('%', @TuKhoa, '%')
-              OR COALESCE(ls.phuong_thuc, '') LIKE CONCAT('%', @TuKhoa, '%')
-              OR COALESCE(nd.ho_ten, '') LIKE CONCAT('%', @TuKhoa, '%')
-              OR COALESCE(nd.ten_dang_nhap, '') LIKE CONCAT('%', @TuKhoa, '%')
-              OR COALESCE(ls.ghi_chu, '') LIKE CONCAT('%', @TuKhoa, '%')
-          ))
-        ORDER BY ls.thoi_gian DESC, ls.id DESC
+        SELECT src.*
+        FROM (
+            {nguonSql}
+        ) src
+        {DieuKienLocThanhToanKhachHangSql}
+        ORDER BY src.ThoiGian DESC, src.Id DESC
         {(gioiHan.HasValue ? "LIMIT @GioiHan OFFSET @BoQua" : "")};
         """;
 
@@ -4356,6 +4455,9 @@ public sealed partial class DatabaseService
         string? tuKhoa = null)
     {
         await EnsureBangLichSuThanhToanKhachHangAsync();
+        await EnsureDebtSnapshotSchemaAsync();
+        await EnsurePhieuQuyHoaDonColumnsAsync();
+        await EnsurePhieuQuyLoaiPhieuColumnAsync();
         await EnsurePhieuQuyCancelColumnsAsync();
         await EnsureTraTruocSchemaAsync();
 
@@ -4391,61 +4493,31 @@ public sealed partial class DatabaseService
         var soDuTraTruoc = thongTinKhach.SoDuTraTruoc ?? 0m;
 
         // 2. Thống kê lịch sử giao dịch thanh toán trong kỳ lọc
-        const string sql = """
+        var nguonSql = TaoTruyVanNguonThanhToanKhachHangSql();
+        var sql = $"""
         SELECT
             COUNT(*) AS TongSoGiaoDich,
-            COALESCE(SUM(CASE WHEN ls.trang_thai = 'HOAN_THANH' THEN ls.so_tien ELSE 0 END), 0) AS TongTienDaThanhToan,
+            COALESCE(SUM(CASE
+                WHEN CONVERT(src.TrangThai USING utf8mb4) COLLATE utf8mb4_unicode_ci = _utf8mb4'HOAN_THANH' COLLATE utf8mb4_unicode_ci
+                THEN src.SoTien ELSE 0 END), 0) AS TongTienDaThanhToan,
             (
-                SELECT first_record.cong_no_truoc
-                FROM lich_su_thanh_toan_cong_no_khach_hang first_record
-                LEFT JOIN nguoi_dung first_user ON first_user.id = first_record.nguoi_thuc_hien_id
-                WHERE first_record.khach_hang_id = @CustomerId
-                  AND first_record.trang_thai = 'HOAN_THANH'
-                  AND (@TuNgay IS NULL OR first_record.thoi_gian >= @TuNgay)
-                  AND (@DenNgayExclusive IS NULL OR first_record.thoi_gian < @DenNgayExclusive)
-                  AND (@TuKhoa IS NULL OR (
-                      first_record.ma_giao_dich LIKE CONCAT('%', @TuKhoa, '%')
-                      OR COALESCE(first_record.ma_tham_chieu, '') LIKE CONCAT('%', @TuKhoa, '%')
-                      OR COALESCE(first_record.phuong_thuc, '') LIKE CONCAT('%', @TuKhoa, '%')
-                      OR COALESCE(first_user.ho_ten, '') LIKE CONCAT('%', @TuKhoa, '%')
-                      OR COALESCE(first_user.ten_dang_nhap, '') LIKE CONCAT('%', @TuKhoa, '%')
-                      OR COALESCE(first_record.ghi_chu, '') LIKE CONCAT('%', @TuKhoa, '%')
-                  ))
-                ORDER BY first_record.thoi_gian ASC, first_record.id ASC
+                SELECT first_src.CongNoTruoc
+                FROM ({nguonSql}) first_src
+                {DieuKienLocThanhToanKhachHangSql.Replace("src.", "first_src.", StringComparison.Ordinal)}
+                  AND CONVERT(first_src.TrangThai USING utf8mb4) COLLATE utf8mb4_unicode_ci = _utf8mb4'HOAN_THANH' COLLATE utf8mb4_unicode_ci
+                ORDER BY first_src.ThoiGian ASC, first_src.Id ASC
                 LIMIT 1
             ) AS CongNoTruocThanhToanRaw,
             (
-                SELECT last_record.cong_no_sau
-                FROM lich_su_thanh_toan_cong_no_khach_hang last_record
-                LEFT JOIN nguoi_dung last_user ON last_user.id = last_record.nguoi_thuc_hien_id
-                WHERE last_record.khach_hang_id = @CustomerId
-                  AND last_record.trang_thai = 'HOAN_THANH'
-                  AND (@TuNgay IS NULL OR last_record.thoi_gian >= @TuNgay)
-                  AND (@DenNgayExclusive IS NULL OR last_record.thoi_gian < @DenNgayExclusive)
-                  AND (@TuKhoa IS NULL OR (
-                      last_record.ma_giao_dich LIKE CONCAT('%', @TuKhoa, '%')
-                      OR COALESCE(last_record.ma_tham_chieu, '') LIKE CONCAT('%', @TuKhoa, '%')
-                      OR COALESCE(last_record.phuong_thuc, '') LIKE CONCAT('%', @TuKhoa, '%')
-                      OR COALESCE(last_user.ho_ten, '') LIKE CONCAT('%', @TuKhoa, '%')
-                      OR COALESCE(last_user.ten_dang_nhap, '') LIKE CONCAT('%', @TuKhoa, '%')
-                      OR COALESCE(last_record.ghi_chu, '') LIKE CONCAT('%', @TuKhoa, '%')
-                  ))
-                ORDER BY last_record.thoi_gian DESC, last_record.id DESC
+                SELECT last_src.CongNoSau
+                FROM ({nguonSql}) last_src
+                {DieuKienLocThanhToanKhachHangSql.Replace("src.", "last_src.", StringComparison.Ordinal)}
+                  AND CONVERT(last_src.TrangThai USING utf8mb4) COLLATE utf8mb4_unicode_ci = _utf8mb4'HOAN_THANH' COLLATE utf8mb4_unicode_ci
+                ORDER BY last_src.ThoiGian DESC, last_src.Id DESC
                 LIMIT 1
             ) AS CongNoSauThanhToanRaw
-        FROM lich_su_thanh_toan_cong_no_khach_hang ls
-        LEFT JOIN nguoi_dung nd ON nd.id = ls.nguoi_thuc_hien_id
-        WHERE ls.khach_hang_id = @CustomerId
-          AND (@TuNgay IS NULL OR ls.thoi_gian >= @TuNgay)
-          AND (@DenNgayExclusive IS NULL OR ls.thoi_gian < @DenNgayExclusive)
-          AND (@TuKhoa IS NULL OR (
-              ls.ma_giao_dich LIKE CONCAT('%', @TuKhoa, '%')
-              OR COALESCE(ls.ma_tham_chieu, '') LIKE CONCAT('%', @TuKhoa, '%')
-              OR COALESCE(ls.phuong_thuc, '') LIKE CONCAT('%', @TuKhoa, '%')
-              OR COALESCE(nd.ho_ten, '') LIKE CONCAT('%', @TuKhoa, '%')
-              OR COALESCE(nd.ten_dang_nhap, '') LIKE CONCAT('%', @TuKhoa, '%')
-              OR COALESCE(ls.ghi_chu, '') LIKE CONCAT('%', @TuKhoa, '%')
-          ));
+        FROM ({nguonSql}) src
+        {DieuKienLocThanhToanKhachHangSql};
         """;
         var row = await connection.QueryFirstOrDefaultAsync<(int TongSoGiaoDich, decimal TongTienDaThanhToan, decimal? CongNoTruocThanhToanRaw, decimal? CongNoSauThanhToanRaw)>(
             sql,
@@ -8533,6 +8605,99 @@ public sealed partial class DatabaseService
                 }
             }
 
+            private static string TaoTruyVanNguonThanhToanNhaCungCapSql()
+                => """
+                SELECT
+                    ls.id AS Id,
+                    ls.nha_cung_cap_id AS NhaCungCapId,
+                    CAST(ls.ma_nha_cung_cap AS CHAR(50)) COLLATE utf8mb4_unicode_ci AS MaNhaCungCap,
+                    CAST(ls.ten_nha_cung_cap AS CHAR(200)) COLLATE utf8mb4_unicode_ci AS TenNhaCungCap,
+                    CAST(ls.don_vi_nhan AS CHAR(200)) COLLATE utf8mb4_unicode_ci AS DonViNhan,
+                    CAST(ls.ma_giao_dich AS CHAR(100)) COLLATE utf8mb4_unicode_ci AS MaGiaoDich,
+                    ls.thoi_gian AS ThoiGian,
+                    ls.cong_no_truoc AS CongNoTruoc,
+                    ls.so_tien AS SoTien,
+                    ls.cong_no_sau AS CongNoSau,
+                    CAST(ls.phuong_thuc AS CHAR(50)) COLLATE utf8mb4_unicode_ci AS PhuongThuc,
+                    CAST(COALESCE(ls.ma_tham_chieu, '') AS CHAR(100)) COLLATE utf8mb4_unicode_ci AS MaThamChieu,
+                    CAST(COALESCE(NULLIF(TRIM(nd.ho_ten), ''), nd.ten_dang_nhap, '') AS CHAR(150)) COLLATE utf8mb4_unicode_ci AS NguoiThucHien,
+                    CAST(COALESCE(ls.ghi_chu, '') AS CHAR(1000)) COLLATE utf8mb4_unicode_ci AS GhiChu,
+                    CAST(COALESCE(ls.trang_thai, 'HOAN_THANH') AS CHAR(30)) COLLATE utf8mb4_unicode_ci AS TrangThai,
+                    ls.thoi_gian_huy AS ThoiGianHuy,
+                    CAST(COALESCE(ls.ly_do_huy, '') AS CHAR(500)) COLLATE utf8mb4_unicode_ci AS LyDoHuy,
+                    CAST(COALESCE(nd_huy.ho_ten, nd_huy.ten_dang_nhap, '') AS CHAR(150)) COLLATE utf8mb4_unicode_ci AS NguoiHuy,
+                    0 AS TuSoQuyPhieuChi
+                FROM lich_su_thanh_toan_cong_no_nha_cung_cap ls
+                LEFT JOIN nguoi_dung nd ON nd.id = ls.nguoi_thuc_hien_id
+                LEFT JOIN nguoi_dung nd_huy ON nd_huy.id = ls.nguoi_huy_id
+                UNION ALL
+                SELECT
+                    pc.id AS Id,
+                    ncc.id AS NhaCungCapId,
+                    CAST(COALESCE(ncc.ma_nha_cung_cap, '') AS CHAR(50)) COLLATE utf8mb4_unicode_ci AS MaNhaCungCap,
+                    CAST(COALESCE(ncc.ten_nha_cung_cap, pc.nguoi_nop_nhan, '') AS CHAR(200)) COLLATE utf8mb4_unicode_ci AS TenNhaCungCap,
+                    CAST(COALESCE(pc.nguoi_nop_nhan, ncc.ten_nha_cung_cap, '') AS CHAR(200)) COLLATE utf8mb4_unicode_ci AS DonViNhan,
+                    CAST(pc.ma_phieu_chi AS CHAR(100)) COLLATE utf8mb4_unicode_ci AS MaGiaoDich,
+                    pc.thoi_gian_chi AS ThoiGian,
+                    COALESCE(snap.cong_no_truoc, 0) AS CongNoTruoc,
+                    pc.so_tien AS SoTien,
+                    COALESCE(snap.cong_no_sau, 0) AS CongNoSau,
+                    CAST(COALESCE(pc.phuong_thuc, '') AS CHAR(50)) COLLATE utf8mb4_unicode_ci AS PhuongThuc,
+                    CAST(COALESCE(NULLIF(TRIM(pc.ma_phieu_nhap), ''), pn.ma_phieu_nhap, '') AS CHAR(100)) COLLATE utf8mb4_unicode_ci AS MaThamChieu,
+                    CAST(COALESCE(NULLIF(TRIM(nd.ho_ten), ''), nd.ten_dang_nhap, '') AS CHAR(150)) COLLATE utf8mb4_unicode_ci AS NguoiThucHien,
+                    CAST(COALESCE(NULLIF(TRIM(pc.ghi_chu), ''), pc.noi_dung, '') AS CHAR(1000)) COLLATE utf8mb4_unicode_ci AS GhiChu,
+                    CAST(COALESCE(pc.trang_thai, 'HOAN_THANH') AS CHAR(30)) COLLATE utf8mb4_unicode_ci AS TrangThai,
+                    pc.thoi_gian_huy AS ThoiGianHuy,
+                    CAST(COALESCE(pc.ly_do_huy, '') AS CHAR(500)) COLLATE utf8mb4_unicode_ci AS LyDoHuy,
+                    CAST(COALESCE(nd_huy.ho_ten, nd_huy.ten_dang_nhap, '') AS CHAR(150)) COLLATE utf8mb4_unicode_ci AS NguoiHuy,
+                    1 AS TuSoQuyPhieuChi
+                FROM phieu_chi pc
+                LEFT JOIN nhom_chi_phi ncp ON ncp.id = pc.nhom_chi_phi_id
+                LEFT JOIN phieu_nhap_hang pn ON pn.id = pc.phieu_nhap_hang_id
+                INNER JOIN nha_cung_cap ncc
+                    ON (pn.nha_cung_cap_id IS NOT NULL AND ncc.id = pn.nha_cung_cap_id)
+                    OR (pn.nha_cung_cap_id IS NULL
+                        AND CONVERT(TRIM(COALESCE(pc.nguoi_nop_nhan, '')) USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                            = CONVERT(TRIM(COALESCE(ncc.ten_nha_cung_cap, '')) USING utf8mb4) COLLATE utf8mb4_unicode_ci)
+                LEFT JOIN lich_su_snapshot_cong_no_nha_cung_cap snap
+                    ON snap.nha_cung_cap_id = ncc.id
+                   AND CONVERT(snap.ma_chung_tu USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                       = CONVERT(COALESCE(NULLIF(TRIM(pc.ma_phieu_nhap), ''), pn.ma_phieu_nhap, pc.ma_phieu_chi) USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                LEFT JOIN nguoi_dung nd ON nd.id = pc.nguoi_thuc_hien_id
+                LEFT JOIN nguoi_dung nd_huy ON nd_huy.id = pc.nguoi_huy_id
+                WHERE (CONVERT(COALESCE(pc.loai_phieu, '') USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                          = _utf8mb4'CHI' COLLATE utf8mb4_unicode_ci
+                       OR (CONVERT(COALESCE(pc.loai_phieu, '') USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                              = _utf8mb4'' COLLATE utf8mb4_unicode_ci
+                           AND CONVERT(COALESCE(ncp.ten_nhom, '') USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                              = _utf8mb4'Chi nhà cung cấp' COLLATE utf8mb4_unicode_ci))
+                  AND (pc.phieu_nhap_hang_id IS NOT NULL
+                       OR CONVERT(COALESCE(ncp.ten_nhom, '') USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                          = _utf8mb4'Chi nhà cung cấp' COLLATE utf8mb4_unicode_ci)
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM lich_su_thanh_toan_cong_no_nha_cung_cap lsx
+                      WHERE CONVERT(lsx.ma_giao_dich USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                          = CONVERT(pc.ma_phieu_chi USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                  )
+                """;
+
+            private const string DieuKienLocThanhToanNhaCungCapSql = """
+                WHERE (@NhaCungCapId IS NULL OR src.NhaCungCapId = @NhaCungCapId)
+                  AND (@TuNgay IS NULL OR src.ThoiGian >= @TuNgay)
+                  AND (@DenNgayExclusive IS NULL OR src.ThoiGian < @DenNgayExclusive)
+                  AND (@TuKhoa IS NULL OR (
+                      src.MaGiaoDich LIKE CONCAT('%', @TuKhoa, '%')
+                      OR src.MaThamChieu LIKE CONCAT('%', @TuKhoa, '%')
+                      OR src.PhuongThuc LIKE CONCAT('%', @TuKhoa, '%')
+                      OR src.MaNhaCungCap LIKE CONCAT('%', @TuKhoa, '%')
+                      OR src.TenNhaCungCap LIKE CONCAT('%', @TuKhoa, '%')
+                      OR src.DonViNhan LIKE CONCAT('%', @TuKhoa, '%')
+                      OR src.NguoiThucHien LIKE CONCAT('%', @TuKhoa, '%')
+                      OR src.GhiChu LIKE CONCAT('%', @TuKhoa, '%')
+                  ))
+                """;
+
             public async Task<IReadOnlyList<ThanhToanCongNoNhaCungCap>> GetLichSuThanhToanCongNoNhaCungCapAsync(
                 uint? nhaCungCapId = null,
                 DateTime? tuNgay = null,
@@ -8542,45 +8707,19 @@ public sealed partial class DatabaseService
                 int boQua = 0)
             {
                 await EnsureBangLichSuThanhToanNhaCungCapAsync();
+                await EnsureDebtSnapshotSchemaAsync();
+                await EnsurePhieuQuyPhieuNhapColumnsAsync();
+                await EnsurePhieuQuyLoaiPhieuColumnAsync();
+                await EnsurePhieuQuyCancelColumnsAsync();
 
+                var nguonSql = TaoTruyVanNguonThanhToanNhaCungCapSql();
                 var sql = $"""
-                SELECT
-                    ls.id AS Id,
-                    ls.nha_cung_cap_id AS NhaCungCapId,
-                    ls.ma_nha_cung_cap AS MaNhaCungCap,
-                    ls.ten_nha_cung_cap AS TenNhaCungCap,
-                    ls.don_vi_nhan AS DonViNhan,
-                    ls.ma_giao_dich AS MaGiaoDich,
-                    ls.thoi_gian AS ThoiGian,
-                    ls.cong_no_truoc AS CongNoTruoc,
-                    ls.so_tien AS SoTien,
-                    ls.cong_no_sau AS CongNoSau,
-                    ls.phuong_thuc AS PhuongThuc,
-                    ls.ma_tham_chieu AS MaThamChieu,
-                    COALESCE(NULLIF(TRIM(nd.ho_ten), ''), nd.ten_dang_nhap, '') AS NguoiThucHien,
-                    ls.ghi_chu AS GhiChu,
-                    ls.trang_thai AS TrangThai,
-                    ls.thoi_gian_huy AS ThoiGianHuy,
-                    ls.ly_do_huy AS LyDoHuy,
-                    COALESCE(nd_huy.ho_ten, nd_huy.ten_dang_nhap, '') AS NguoiHuy
-                FROM lich_su_thanh_toan_cong_no_nha_cung_cap ls
-                LEFT JOIN nguoi_dung nd ON nd.id = ls.nguoi_thuc_hien_id
-                LEFT JOIN nguoi_dung nd_huy ON nd_huy.id = ls.nguoi_huy_id
-                WHERE (@NhaCungCapId IS NULL OR ls.nha_cung_cap_id = @NhaCungCapId)
-                  AND (@TuNgay IS NULL OR ls.thoi_gian >= @TuNgay)
-                  AND (@DenNgayExclusive IS NULL OR ls.thoi_gian < @DenNgayExclusive)
-                  AND (@TuKhoa IS NULL OR (
-                      ls.ma_giao_dich LIKE CONCAT('%', @TuKhoa, '%')
-                      OR COALESCE(ls.ma_tham_chieu, '') LIKE CONCAT('%', @TuKhoa, '%')
-                      OR COALESCE(ls.phuong_thuc, '') LIKE CONCAT('%', @TuKhoa, '%')
-                      OR COALESCE(ls.ma_nha_cung_cap, '') LIKE CONCAT('%', @TuKhoa, '%')
-                      OR COALESCE(ls.ten_nha_cung_cap, '') LIKE CONCAT('%', @TuKhoa, '%')
-                      OR COALESCE(ls.don_vi_nhan, '') LIKE CONCAT('%', @TuKhoa, '%')
-                      OR COALESCE(nd.ho_ten, '') LIKE CONCAT('%', @TuKhoa, '%')
-                      OR COALESCE(nd.ten_dang_nhap, '') LIKE CONCAT('%', @TuKhoa, '%')
-                      OR COALESCE(ls.ghi_chu, '') LIKE CONCAT('%', @TuKhoa, '%')
-                  ))
-                ORDER BY ls.thoi_gian DESC, ls.id DESC
+                SELECT src.*
+                FROM (
+                    {nguonSql}
+                ) src
+                {DieuKienLocThanhToanNhaCungCapSql}
+                ORDER BY src.ThoiGian DESC, src.Id DESC
                 {(gioiHan.HasValue ? "LIMIT @GioiHan OFFSET @BoQua" : "")};
                 """;
 
@@ -8606,6 +8745,10 @@ public sealed partial class DatabaseService
             {
                 await EnsureBangLichSuThanhToanNhaCungCapAsync();
                 await EnsureTraTruocSchemaAsync();
+                await EnsureDebtSnapshotSchemaAsync();
+                await EnsurePhieuQuyPhieuNhapColumnsAsync();
+                await EnsurePhieuQuyLoaiPhieuColumnAsync();
+                await EnsurePhieuQuyCancelColumnsAsync();
 
                 var coCotKiotViet = await DamBaoCotDuLieuKiotVietNhaCungCapAsync();
                 var tien = TaoBieuThucTienNhaCungCap("ncc.id", coCotKiotViet);
@@ -8654,70 +8797,31 @@ public sealed partial class DatabaseService
                 }
 
                 // 2. Thống kê lịch sử giao dịch thanh toán trong kỳ lọc
-                const string sql = """
+                var nguonSql = TaoTruyVanNguonThanhToanNhaCungCapSql();
+                var sql = $"""
                 SELECT
                     COUNT(*) AS TongSoGiaoDich,
-                    COALESCE(SUM(CASE WHEN ls.trang_thai = 'HOAN_THANH' THEN ls.so_tien ELSE 0 END), 0) AS TongTienDaThanhToan,
+                    COALESCE(SUM(CASE
+                        WHEN CONVERT(src.TrangThai USING utf8mb4) COLLATE utf8mb4_unicode_ci = _utf8mb4'HOAN_THANH' COLLATE utf8mb4_unicode_ci
+                        THEN src.SoTien ELSE 0 END), 0) AS TongTienDaThanhToan,
                     (
-                        SELECT first_record.cong_no_truoc
-                        FROM lich_su_thanh_toan_cong_no_nha_cung_cap first_record
-                        LEFT JOIN nguoi_dung first_user ON first_user.id = first_record.nguoi_thuc_hien_id
-                        WHERE (@NhaCungCapId IS NULL OR first_record.nha_cung_cap_id = @NhaCungCapId)
-                          AND first_record.trang_thai = 'HOAN_THANH'
-                          AND (@TuNgay IS NULL OR first_record.thoi_gian >= @TuNgay)
-                          AND (@DenNgayExclusive IS NULL OR first_record.thoi_gian < @DenNgayExclusive)
-                          AND (@TuKhoa IS NULL OR (
-                              first_record.ma_giao_dich LIKE CONCAT('%', @TuKhoa, '%')
-                              OR COALESCE(first_record.ma_tham_chieu, '') LIKE CONCAT('%', @TuKhoa, '%')
-                              OR COALESCE(first_record.phuong_thuc, '') LIKE CONCAT('%', @TuKhoa, '%')
-                              OR COALESCE(first_record.ma_nha_cung_cap, '') LIKE CONCAT('%', @TuKhoa, '%')
-                              OR COALESCE(first_record.ten_nha_cung_cap, '') LIKE CONCAT('%', @TuKhoa, '%')
-                              OR COALESCE(first_record.don_vi_nhan, '') LIKE CONCAT('%', @TuKhoa, '%')
-                              OR COALESCE(first_user.ho_ten, '') LIKE CONCAT('%', @TuKhoa, '%')
-                              OR COALESCE(first_user.ten_dang_nhap, '') LIKE CONCAT('%', @TuKhoa, '%')
-                              OR COALESCE(first_record.ghi_chu, '') LIKE CONCAT('%', @TuKhoa, '%')
-                          ))
-                        ORDER BY first_record.thoi_gian ASC, first_record.id ASC
+                        SELECT first_src.CongNoTruoc
+                        FROM ({nguonSql}) first_src
+                        {DieuKienLocThanhToanNhaCungCapSql.Replace("src.", "first_src.", StringComparison.Ordinal)}
+                          AND CONVERT(first_src.TrangThai USING utf8mb4) COLLATE utf8mb4_unicode_ci = _utf8mb4'HOAN_THANH' COLLATE utf8mb4_unicode_ci
+                        ORDER BY first_src.ThoiGian ASC, first_src.Id ASC
                         LIMIT 1
                     ) AS CongNoTruocThanhToanRaw,
                     (
-                        SELECT last_record.cong_no_sau
-                        FROM lich_su_thanh_toan_cong_no_nha_cung_cap last_record
-                        LEFT JOIN nguoi_dung last_user ON last_user.id = last_record.nguoi_thuc_hien_id
-                        WHERE (@NhaCungCapId IS NULL OR last_record.nha_cung_cap_id = @NhaCungCapId)
-                          AND last_record.trang_thai = 'HOAN_THANH'
-                          AND (@TuNgay IS NULL OR last_record.thoi_gian >= @TuNgay)
-                          AND (@DenNgayExclusive IS NULL OR last_record.thoi_gian < @DenNgayExclusive)
-                          AND (@TuKhoa IS NULL OR (
-                              last_record.ma_giao_dich LIKE CONCAT('%', @TuKhoa, '%')
-                              OR COALESCE(last_record.ma_tham_chieu, '') LIKE CONCAT('%', @TuKhoa, '%')
-                              OR COALESCE(last_record.phuong_thuc, '') LIKE CONCAT('%', @TuKhoa, '%')
-                              OR COALESCE(last_record.ma_nha_cung_cap, '') LIKE CONCAT('%', @TuKhoa, '%')
-                              OR COALESCE(last_record.ten_nha_cung_cap, '') LIKE CONCAT('%', @TuKhoa, '%')
-                              OR COALESCE(last_record.don_vi_nhan, '') LIKE CONCAT('%', @TuKhoa, '%')
-                              OR COALESCE(last_user.ho_ten, '') LIKE CONCAT('%', @TuKhoa, '%')
-                              OR COALESCE(last_user.ten_dang_nhap, '') LIKE CONCAT('%', @TuKhoa, '%')
-                              OR COALESCE(last_record.ghi_chu, '') LIKE CONCAT('%', @TuKhoa, '%')
-                          ))
-                        ORDER BY last_record.thoi_gian DESC, last_record.id DESC
+                        SELECT last_src.CongNoSau
+                        FROM ({nguonSql}) last_src
+                        {DieuKienLocThanhToanNhaCungCapSql.Replace("src.", "last_src.", StringComparison.Ordinal)}
+                          AND CONVERT(last_src.TrangThai USING utf8mb4) COLLATE utf8mb4_unicode_ci = _utf8mb4'HOAN_THANH' COLLATE utf8mb4_unicode_ci
+                        ORDER BY last_src.ThoiGian DESC, last_src.Id DESC
                         LIMIT 1
                     ) AS CongNoSauThanhToanRaw
-                FROM lich_su_thanh_toan_cong_no_nha_cung_cap ls
-                LEFT JOIN nguoi_dung nd ON nd.id = ls.nguoi_thuc_hien_id
-                WHERE (@NhaCungCapId IS NULL OR ls.nha_cung_cap_id = @NhaCungCapId)
-                  AND (@TuNgay IS NULL OR ls.thoi_gian >= @TuNgay)
-                  AND (@DenNgayExclusive IS NULL OR ls.thoi_gian < @DenNgayExclusive)
-                  AND (@TuKhoa IS NULL OR (
-                      ls.ma_giao_dich LIKE CONCAT('%', @TuKhoa, '%')
-                      OR COALESCE(ls.ma_tham_chieu, '') LIKE CONCAT('%', @TuKhoa, '%')
-                      OR COALESCE(ls.phuong_thuc, '') LIKE CONCAT('%', @TuKhoa, '%')
-                      OR COALESCE(ls.ma_nha_cung_cap, '') LIKE CONCAT('%', @TuKhoa, '%')
-                      OR COALESCE(ls.ten_nha_cung_cap, '') LIKE CONCAT('%', @TuKhoa, '%')
-                      OR COALESCE(ls.don_vi_nhan, '') LIKE CONCAT('%', @TuKhoa, '%')
-                      OR COALESCE(nd.ho_ten, '') LIKE CONCAT('%', @TuKhoa, '%')
-                      OR COALESCE(nd.ten_dang_nhap, '') LIKE CONCAT('%', @TuKhoa, '%')
-                      OR COALESCE(ls.ghi_chu, '') LIKE CONCAT('%', @TuKhoa, '%')
-                  ));
+                FROM ({nguonSql}) src
+                {DieuKienLocThanhToanNhaCungCapSql};
                 """;
                 var row = await connection.QueryFirstOrDefaultAsync<(int TongSoGiaoDich, decimal TongTienDaThanhToan, decimal? CongNoTruocThanhToanRaw, decimal? CongNoSauThanhToanRaw)>(
                     sql,

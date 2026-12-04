@@ -430,8 +430,7 @@ public class WindowsImeTextInputFix
                 : null;
             if (!string.IsNullOrEmpty(directResult)
                 && focusedTb.IsEnabled
-                && !focusedTb.IsReadOnly
-                && !NumericTextEdit.IsNumericKeyboardAttached(focusedTb))
+                && !focusedTb.IsReadOnly)
             {
                 RecordPendingDuplicates(state, directResult);
                 InsertTextAtCaret(focusedTb, directResult);
@@ -473,6 +472,33 @@ public class WindowsImeTextInputFix
 
         bool hasActiveNewComp =
             !string.IsNullOrEmpty(compStr) && !string.Equals(compStr, resultStr, StringComparison.Ordinal);
+
+        // Với ô nhập số/tiền, nếu bộ gõ tiếng Việt đưa chuỗi thuần số vào preedit
+        // thì chốt ngay vào TextBox để dấu '.' phân cách hàng nghìn nhảy tức thời.
+        if (hasActiveNewComp
+            && string.IsNullOrEmpty(resultStr)
+            && focusedTb is not null
+            && focusedTb.IsEnabled
+            && !focusedTb.IsReadOnly
+            && NumericTextEdit.IsNumericKeyboardAttached(focusedTb)
+            && IsPureNumericText(compStr!))
+        {
+            state.InComposition = false;
+            state.CompositionTextBox = null;
+            state.CommittedInCurrentComposition = true;
+            state.CanceledInCurrentComposition = false;
+            state.LastNonEmptyCompStr = null;
+            ClearPreedit(focusedTb, topLevel);
+            ClearCompositionState(topLevel);
+            CancelNativeComposition(topLevel);
+            RecordPendingDuplicates(state, compStr!);
+            SetIgnoreWmChar(topLevel, true);
+            InsertTextAtCaret(focusedTb, compStr!);
+            FireEffectiveTextChanged(focusedTb);
+            FireCompositionEnded(focusedTb);
+            handled = true;
+            return;
+        }
 
         if (hasActiveNewComp)
         {
@@ -527,6 +553,20 @@ public class WindowsImeTextInputFix
         // Chặn rơi xuống DefWindowProc(hWnd, WM_IME_COMPOSITION, ...) để Windows không phát
         // sinh WM_IME_CHAR -> WM_CHAR trùng lặp với GCS_RESULTSTR.
         handled = true;
+    }
+
+    private static bool IsPureNumericText(string text)
+    {
+        if (string.IsNullOrEmpty(text))
+            return false;
+
+        foreach (var ch in text)
+        {
+            if (ch is not ((>= '0' and <= '9') or '.' or ','))
+                return false;
+        }
+
+        return true;
     }
 
     private static void HandleImeEndComposition(TopLevel topLevel, HookState state)

@@ -24,6 +24,7 @@ internal static class VietnameseImeMoneyInputVerifier
         EnsureApp();
         return VerifyCompositionDoesNotDuplicateKeys()
             && VerifyDigitRecoveredAfterComposition()
+            && VerifyVietnameseKeyboardDigitRowFormatsDotsLive()
             && VerifyStaleCompositionDoesNotBlockTyping()
             && VerifyNumpadPasteAndMidStringEdit()
             && VerifyOtherMoneyFieldsUnaffected()
@@ -134,6 +135,35 @@ internal static class VietnameseImeMoneyInputVerifier
         GoSo(input, Key.D0, "0");
         if (!KiemTra(input.Text == "50" && money.Value == 50m,
                 $"Tiếp tục gõ sau khi hồi phục chữ số phải ra '50', thực tế '{input.Text}'/{money.Value}."))
+            return false;
+
+        return true;
+    }
+
+    private static bool VerifyVietnameseKeyboardDigitRowFormatsDotsLive()
+    {
+        var (_, money, input, _) = TaoOThuNo();
+
+        if (!KiemTra(!InputMethod.GetIsInputMethodEnabled(input),
+                "Ô nhập tiền phải tắt IME composition để dấu '.' nhảy tức thời khi bật bàn phím tiếng Việt."))
+            return false;
+
+        // Mô phỏng bàn phím tiếng Việt Windows (0000042a): D1..D5, D0 phát ra ă, â, ê, ô, dấu huyền, đ.
+        var sequence = new[]
+        {
+            (Key.D1, "ă"),
+            (Key.D2, "â"),
+            (Key.D3, "ê"),
+            (Key.D4, "ô"),
+            (Key.D5, "\u0300"),
+            (Key.D0, "đ")
+        };
+
+        foreach (var (key, text) in sequence)
+            GoSo(input, key, text);
+
+        if (!KiemTra(input.Text == "123.450" && money.Value == 123450m,
+                $"Gõ 123450 bằng bàn phím tiếng Việt phải nhảy dấu '.' thành '123.450', thực tế '{input.Text}'/{money.Value}."))
             return false;
 
         return true;

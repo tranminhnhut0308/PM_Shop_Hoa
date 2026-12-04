@@ -22,10 +22,15 @@ public sealed class ThanhToanCongNoKhachHang
     public string? GhiChu { get; set; }
 
     public string TrangThai { get; set; } = "HOAN_THANH";
+    public bool TuSoQuyPhieuChi { get; set; }
     public bool DaHuy => TrangThai.Equals("HUY", StringComparison.OrdinalIgnoreCase);
     public string TrangThaiHienThi => DaHuy ? "Đã hủy" : "Hoàn thành";
-    public bool CoTheHuy => !DaHuy;
-    public string ToolTipHuy => DaHuy ? "Phiếu này đã bị hủy, không thể hủy lại." : "Hủy phiếu thanh toán này và hoàn tác công nợ";
+    public bool CoTheHuy => !DaHuy && !TuSoQuyPhieuChi;
+    public string ToolTipHuy => DaHuy
+        ? "Phiếu này đã bị hủy, không thể hủy lại."
+        : TuSoQuyPhieuChi
+            ? "Phiếu thu gắn hóa đơn / sổ quỹ được hủy trực tiếp từ Hóa đơn hoặc Sổ quỹ."
+            : "Hủy phiếu thanh toán này và hoàn tác công nợ";
     public double OpacityNutHuy => DaHuy ? 0.35 : 1.0;
     public int SoThuTuHienThi { get; set; }
 
