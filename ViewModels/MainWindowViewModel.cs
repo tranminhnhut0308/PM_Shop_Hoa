@@ -1120,7 +1120,7 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    private async Task TaiSnapshotCongNoKhachHangAsync(int page)
+    private async Task TaiSnapshotCongNoKhachHangAsync(int page, bool tinhLaiSnapshot = true)
     {
         var detail = SelectedCustomer?.Detail;
         var khachHangId = SelectedCustomerId;
@@ -1129,28 +1129,51 @@ public partial class MainWindowViewModel : ObservableObject
 
         try
         {
-            try
+            if (tinhLaiSnapshot)
             {
-                await _db.RecalculateDebtSnapshotsAsync(true, khachHangId.Value, null);
-            }
-            catch (Exception snapshotError)
-            {
-                SafeLog.WriteError("Khong tinh lai duoc snapshot cong no khach hang", snapshotError);
+                try
+                {
+                    await _db.RecalculateDebtSnapshotsAsync(true, khachHangId.Value, null);
+                }
+                catch (Exception snapshotError)
+                {
+                    SafeLog.WriteError("Khong tinh lai duoc snapshot cong no khach hang", snapshotError);
+                }
             }
 
-            var itemsTask = _db.GetCustomerDebtLedgerHistoryAsync(
-                khachHangId.Value, page, detail.SnapshotPageSize);
-            var countTask = _db.CountCustomerDebtLedgerHistoryAsync(khachHangId.Value);
+            // Hiển thị theo snapshot đã tính từ toàn bộ nguồn giao dịch (hóa đơn,
+            // phiếu thu công nợ, phiếu thu nợ hóa đơn, phiếu quỹ độc lập và số dư đầu kỳ),
+            // sắp xếp theo dòng thời gian (mặc định Cũ → Mới để theo dõi quá trình nợ & thanh toán).
+            var itemsTask = _db.GetDebtSnapshotsAsync(
+                true,
+                khachHangId.Value,
+                null,
+                null,
+                null,
+                page,
+                detail.SnapshotPageSize,
+                sapXepTangDan: detail.SnapshotSapXepTangDan,
+                loaiFilter: detail.SnapshotLoaiFilter);
+            var countTask = _db.CountDebtSnapshotsAsync(
+                true,
+                khachHangId.Value,
+                null,
+                null,
+                null,
+                loaiFilter: detail.SnapshotLoaiFilter);
             await Task.WhenAll(itemsTask, countTask);
 
             TongHopSnapshotCongNo? summary = null;
-            try
+            if (tinhLaiSnapshot || detail.SnapshotTongHop is null)
             {
-                summary = await _db.GetDebtSnapshotSummaryAsync(true, khachHangId.Value);
-            }
-            catch (Exception summaryError)
-            {
-                SafeLog.WriteError("Khong tai duoc tong hop snapshot cong no khach hang", summaryError);
+                try
+                {
+                    summary = await _db.GetDebtSnapshotSummaryAsync(true, khachHangId.Value);
+                }
+                catch (Exception summaryError)
+                {
+                    SafeLog.WriteError("Khong tai duoc tong hop snapshot cong no khach hang", summaryError);
+                }
             }
 
             detail.NapSnapshotCongNo(await itemsTask, await countTask, page, detail.SnapshotPageSize, summary);
@@ -1163,7 +1186,29 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private Task CustomerSnapshotTrangDauAsync() => TaiSnapshotCongNoKhachHangAsync(1);
+    private Task CustomerSnapshotDaoChieuSapXepAsync()
+    {
+        var detail = SelectedCustomer?.Detail;
+        if (detail is null)
+            return Task.CompletedTask;
+
+        detail.DaoChieuSapXepSnapshot();
+        return TaiSnapshotCongNoKhachHangAsync(1, tinhLaiSnapshot: false);
+    }
+
+    [RelayCommand]
+    private Task CustomerSnapshotLocLoaiAsync(string? loai)
+    {
+        var detail = SelectedCustomer?.Detail;
+        if (detail is null)
+            return Task.CompletedTask;
+
+        detail.DatLocLoaiSnapshot(loai);
+        return TaiSnapshotCongNoKhachHangAsync(1, tinhLaiSnapshot: false);
+    }
+
+    [RelayCommand]
+    private Task CustomerSnapshotTrangDauAsync() => TaiSnapshotCongNoKhachHangAsync(1, tinhLaiSnapshot: false);
 
     [RelayCommand]
     private Task CustomerSnapshotTrangTruocAsync()
@@ -1171,7 +1216,7 @@ public partial class MainWindowViewModel : ObservableObject
         var detail = SelectedCustomer?.Detail;
         return detail is null
             ? Task.CompletedTask
-            : TaiSnapshotCongNoKhachHangAsync(Math.Max(1, detail.SnapshotPage - 1));
+            : TaiSnapshotCongNoKhachHangAsync(Math.Max(1, detail.SnapshotPage - 1), tinhLaiSnapshot: false);
     }
 
     [RelayCommand]
@@ -1180,7 +1225,7 @@ public partial class MainWindowViewModel : ObservableObject
         var detail = SelectedCustomer?.Detail;
         return detail is null
             ? Task.CompletedTask
-            : TaiSnapshotCongNoKhachHangAsync(Math.Min(detail.SnapshotTotalPages, detail.SnapshotPage + 1));
+            : TaiSnapshotCongNoKhachHangAsync(Math.Min(detail.SnapshotTotalPages, detail.SnapshotPage + 1), tinhLaiSnapshot: false);
     }
 
     [RelayCommand]
@@ -1189,7 +1234,7 @@ public partial class MainWindowViewModel : ObservableObject
         var detail = SelectedCustomer?.Detail;
         return detail is null
             ? Task.CompletedTask
-            : TaiSnapshotCongNoKhachHangAsync(detail.SnapshotTotalPages);
+            : TaiSnapshotCongNoKhachHangAsync(detail.SnapshotTotalPages, tinhLaiSnapshot: false);
     }
 
     [RelayCommand]
@@ -1204,10 +1249,12 @@ public partial class MainWindowViewModel : ObservableObject
             return;
         }
 
-        if (snapshot.LoaiGiaoDichHienThi == "Thanh toán công nợ"
+        if ((snapshot.Loai == LoaiGiaoDichCongNo.ThuNo
+             || snapshot.LoaiGiaoDichHienThi == "Thanh toán công nợ")
             && SelectedCustomerId is uint khachHangId)
         {
-            var chiTiet = await _db.GetChiTietThanhToanKhachHangTheoMaAsync(snapshot.MaChungTu, khachHangId);
+            var chiTiet = await _db.GetChiTietThanhToanKhachHangTheoMaAsync(
+                snapshot.MaChungTu, khachHangId, snapshot);
             if (chiTiet is not null)
             {
                 await new ChiTietThanhToanKhachHangWindow(_db, chiTiet).ShowDialog(OwnerWindow);
@@ -1227,6 +1274,20 @@ public partial class MainWindowViewModel : ObservableObject
     {
         if (snapshot is null || OwnerWindow is null)
             return;
+
+        if (snapshot.LaHoaDon)
+        {
+            var phieuNhapId = snapshot.GiaoDichId > 0
+                ? (uint)snapshot.GiaoDichId
+                : ExpandedSupplierRow?.Detail?.PhieuNhapHangs
+                    .FirstOrDefault(x => string.Equals(x.MaPhieuNhap, snapshot.MaChungTu, StringComparison.OrdinalIgnoreCase))?.Id ?? 0;
+
+            if (phieuNhapId > 0)
+            {
+                await HienThiChiTietPhieuNhapAsync(phieuNhapId, snapshot.MaChungTu);
+                return;
+            }
+        }
 
         if (snapshot.Loai == LoaiGiaoDichCongNo.ThanhToan)
         {

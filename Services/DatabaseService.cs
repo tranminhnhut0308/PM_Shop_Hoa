@@ -1,4 +1,4 @@
-﻿using System.Data;
+using System.Data;
 using System.Globalization;
 using System.Text;
 using ClosedXML.Excel;
@@ -4025,10 +4025,52 @@ public sealed partial class DatabaseService
     {
         await EnsureBangLichSuThanhToanKhachHangAsync();
         await EnsurePhieuQuyCancelColumnsAsync();
+        await EnsurePhieuQuyExtraColumnsAsync();
+        await EnsurePhieuQuyHoaDonColumnsAsync();
+        await EnsureDebtSnapshotSchemaAsync();
 
-        var sql = $"""
+        await using var connection = await OpenAsync();
+        var records = await DocTatCaThanhToanCongNoKhachHangAsync(
+            connection, customerId, tuNgay, denNgayExclusive, tuKhoa);
+
+        IEnumerable<ThanhToanCongNoKhachHang> query = records;
+        if (boQua > 0)
+            query = query.Skip(boQua);
+        if (gioiHan.HasValue)
+            query = query.Take(Math.Max(0, gioiHan.Value));
+
+        return query.ToList();
+    }
+
+    private sealed class PhieuQuyThuKhachHangRow
+    {
+        public ulong Id { get; set; }
+        public string MaPhieu { get; set; } = "";
+        public DateTime ThoiGian { get; set; }
+        public decimal SoTien { get; set; }
+        public string PhuongThuc { get; set; } = "";
+        public string NoiDung { get; set; } = "";
+        public string GhiChu { get; set; } = "";
+        public string NguoiThucHien { get; set; } = "";
+        public string TrangThai { get; set; } = "HOAN_THANH";
+        public DateTime? ThoiGianHuy { get; set; }
+        public string? LyDoHuy { get; set; }
+        public string NguoiHuy { get; set; } = "";
+        public decimal? SnapCongNoTruoc { get; set; }
+        public decimal? SnapCongNoSau { get; set; }
+    }
+
+    private static async Task<List<ThanhToanCongNoKhachHang>> DocTatCaThanhToanCongNoKhachHangAsync(
+        MySqlConnection connection,
+        uint customerId,
+        DateTime? tuNgay,
+        DateTime? denNgayExclusive,
+        string? tuKhoa)
+    {
+        const string sql = """
         SELECT
             ls.id AS Id,
+            ls.khach_hang_id AS KhachHangId,
             kh.ma_khach_hang AS MaKhachHang,
             ls.ma_giao_dich AS MaGiaoDich,
             ls.thoi_gian AS ThoiGian,
@@ -4048,39 +4090,146 @@ public sealed partial class DatabaseService
         LEFT JOIN nguoi_dung nd ON nd.id = ls.nguoi_thuc_hien_id
         LEFT JOIN nguoi_dung nd_huy ON nd_huy.id = ls.nguoi_huy_id
         WHERE ls.khach_hang_id = @CustomerId
-          AND (@TuNgay IS NULL OR ls.thoi_gian >= @TuNgay)
-          AND (@DenNgayExclusive IS NULL OR ls.thoi_gian < @DenNgayExclusive)
-          AND (@TuKhoa IS NULL OR (
-              ls.ma_giao_dich LIKE CONCAT('%', @TuKhoa, '%')
-              OR COALESCE(ls.ma_tham_chieu, '') LIKE CONCAT('%', @TuKhoa, '%')
-              OR COALESCE(ls.phuong_thuc, '') LIKE CONCAT('%', @TuKhoa, '%')
-              OR COALESCE(nd.ho_ten, '') LIKE CONCAT('%', @TuKhoa, '%')
-              OR COALESCE(nd.ten_dang_nhap, '') LIKE CONCAT('%', @TuKhoa, '%')
-              OR COALESCE(ls.ghi_chu, '') LIKE CONCAT('%', @TuKhoa, '%')
-          ))
-        ORDER BY ls.thoi_gian DESC, ls.id DESC
-        {(gioiHan.HasValue ? "LIMIT @GioiHan OFFSET @BoQua" : "")};
+        ORDER BY ls.thoi_gian DESC, ls.id DESC;
         """;
 
-        await using var connection = await OpenAsync();
-        var records = await connection.QueryAsync<ThanhToanCongNoKhachHang>(
+        var danhSach = (await connection.QueryAsync<ThanhToanCongNoKhachHang>(
             sql,
-            new
-            {
-                CustomerId = customerId,
-                TuNgay = tuNgay,
-                DenNgayExclusive = denNgayExclusive,
-                TuKhoa = string.IsNullOrWhiteSpace(tuKhoa) ? null : tuKhoa.Trim(),
-                GioiHan = gioiHan,
-                BoQua = Math.Max(0, boQua)
-            });
+            new { CustomerId = customerId })).AsList();
 
-        return records.AsList();
+        var maDaCo = new HashSet<string>(
+            danhSach.Select(x => x.MaGiaoDich),
+            StringComparer.OrdinalIgnoreCase);
+
+        var khach = await connection.QueryFirstOrDefaultAsync<(string? MaKhachHang, string? TenKhachHang)>(
+            """
+            SELECT ma_khach_hang AS MaKhachHang,
+                   ten_khach_hang AS TenKhachHang
+            FROM khach_hang
+            WHERE id = @CustomerId
+            LIMIT 1;
+            """,
+            new { CustomerId = customerId });
+
+        var tenKhach = (khach.TenKhachHang ?? string.Empty).Trim();
+        if (!string.IsNullOrEmpty(tenKhach))
+        {
+            var phieuQuySql = $"""
+            SELECT
+                pc.id AS Id,
+                pc.ma_phieu_chi AS MaPhieu,
+                pc.thoi_gian_chi AS ThoiGian,
+                pc.so_tien AS SoTien,
+                COALESCE(pc.phuong_thuc, '') AS PhuongThuc,
+                COALESCE(pc.noi_dung, '') AS NoiDung,
+                COALESCE(pc.ghi_chu, '') AS GhiChu,
+                COALESCE(NULLIF(TRIM(nd.ho_ten), ''), nd.ten_dang_nhap, '') AS NguoiThucHien,
+                COALESCE(pc.trang_thai, 'HOAN_THANH') AS TrangThai,
+                pc.thoi_gian_huy AS ThoiGianHuy,
+                pc.ly_do_huy AS LyDoHuy,
+                COALESCE(nd_huy.ho_ten, nd_huy.ten_dang_nhap, '') AS NguoiHuy,
+                snap.cong_no_truoc AS SnapCongNoTruoc,
+                snap.cong_no_sau AS SnapCongNoSau
+            FROM phieu_chi pc
+            LEFT JOIN nhom_chi_phi ncp ON ncp.id = pc.nhom_chi_phi_id
+            LEFT JOIN nguoi_dung nd ON nd.id = pc.nguoi_thuc_hien_id
+            LEFT JOIN nguoi_dung nd_huy ON nd_huy.id = pc.nguoi_huy_id
+            LEFT JOIN lich_su_snapshot_cong_no_khach_hang snap
+              ON snap.khach_hang_id = @CustomerId
+             AND snap.ma_chung_tu COLLATE utf8mb4_unicode_ci = pc.ma_phieu_chi COLLATE utf8mb4_unicode_ci
+            WHERE {PhieuQuySql.LaThu}
+              AND COALESCE(pc.trang_thai, 'HOAN_THANH') = 'HOAN_THANH'
+              AND TRIM(COALESCE(pc.nguoi_nop_nhan, '')) = @TenKhach
+              AND (ncp.ten_nhom IS NULL
+                   OR ncp.ma_nhom = 'THU_KHACH_HANG'
+                   OR ncp.ten_nhom = 'Thu khách hàng'
+                   OR ncp.ten_nhom LIKE 'Thu%khách hàng%')
+              AND pc.ma_phieu_chi NOT LIKE 'TTHD%'
+              AND pc.hoa_don_ban_hang_id IS NULL
+              AND COALESCE(TRIM(pc.noi_dung), '') NOT LIKE 'Thu tiền bán hàng - hóa đơn%'
+            ORDER BY pc.thoi_gian_chi DESC, pc.id DESC;
+            """;
+
+            var pcRows = (await connection.QueryAsync<PhieuQuyThuKhachHangRow>(
+                phieuQuySql,
+                new { CustomerId = customerId, TenKhach = tenKhach })).AsList();
+
+            var phieuDocLap = new List<ThanhToanCongNoKhachHang>();
+            var thieuSnapshot = false;
+
+            foreach (var pc in pcRows)
+            {
+                if (!maDaCo.Add(pc.MaPhieu))
+                    continue;
+
+                if (!pc.SnapCongNoTruoc.HasValue || !pc.SnapCongNoSau.HasValue)
+                    thieuSnapshot = true;
+
+                phieuDocLap.Add(new ThanhToanCongNoKhachHang
+                {
+                    Id = pc.Id,
+                    KhachHangId = customerId,
+                    MaKhachHang = khach.MaKhachHang ?? "",
+                    MaGiaoDich = pc.MaPhieu,
+                    ThoiGian = pc.ThoiGian,
+                    CongNoTruoc = pc.SnapCongNoTruoc ?? 0m,
+                    SoTien = pc.SoTien,
+                    CongNoSau = pc.SnapCongNoSau ?? 0m,
+                    PhuongThuc = pc.PhuongThuc,
+                    MaThamChieu = "",
+                    NguoiThucHien = pc.NguoiThucHien,
+                    GhiChu = string.IsNullOrWhiteSpace(pc.GhiChu) ? pc.NoiDung : pc.GhiChu,
+                    TrangThai = pc.TrangThai,
+                    ThoiGianHuy = pc.ThoiGianHuy,
+                    LyDoHuy = pc.LyDoHuy,
+                    NguoiHuy = pc.NguoiHuy,
+                    LaPhieuQuyDocLap = true
+                });
+            }
+
+            if (thieuSnapshot && phieuDocLap.Count > 0)
+            {
+                var snapResult = await TinhSnapshotCongNoKhachHangReadOnlyAsync(connection, customerId);
+                if (snapResult is not null && snapResult.TatCaSnapshot.Count > 0)
+                {
+                    var snapByCode = snapResult.TatCaSnapshot
+                        .GroupBy(x => x.MaChungTu, StringComparer.OrdinalIgnoreCase)
+                        .ToDictionary(g => g.Key, g => g.Last(), StringComparer.OrdinalIgnoreCase);
+
+                    foreach (var item in phieuDocLap)
+                    {
+                        if (snapByCode.TryGetValue(item.MaGiaoDich, out var s))
+                        {
+                            item.CongNoTruoc = s.CongNoTruoc;
+                            item.CongNoSau = s.CongNoSau;
+                        }
+                    }
+                }
+            }
+
+            danhSach.AddRange(phieuDocLap);
+        }
+
+        var keyword = string.IsNullOrWhiteSpace(tuKhoa) ? null : tuKhoa.Trim();
+        return danhSach
+            .Where(x => (!tuNgay.HasValue || x.ThoiGian >= tuNgay.Value)
+                        && (!denNgayExclusive.HasValue || x.ThoiGian < denNgayExclusive.Value)
+                        && (keyword is null
+                            || x.MaGiaoDich.Contains(keyword, StringComparison.OrdinalIgnoreCase)
+                            || (x.MaThamChieu?.Contains(keyword, StringComparison.OrdinalIgnoreCase) ?? false)
+                            || x.PhuongThuc.Contains(keyword, StringComparison.OrdinalIgnoreCase)
+                            || x.PhuongThucHienThi.Contains(keyword, StringComparison.OrdinalIgnoreCase)
+                            || x.NguoiThucHien.Contains(keyword, StringComparison.OrdinalIgnoreCase)
+                            || (x.GhiChu?.Contains(keyword, StringComparison.OrdinalIgnoreCase) ?? false)))
+            .OrderByDescending(x => x.ThoiGian)
+            .ThenByDescending(x => x.Id)
+            .ToList();
     }
 
     public async Task<ChiTietThanhToanKhachHang?> GetChiTietThanhToanKhachHangTheoMaAsync(
         string? maGiaoDich,
-        ulong? khachHangId = null)
+        ulong? khachHangId = null,
+        SnapshotCongNo? snapshotOverride = null)
     {
         var maClean = maGiaoDich?.Trim();
         if (string.IsNullOrWhiteSpace(maClean) && (!khachHangId.HasValue || khachHangId.Value == 0))
@@ -4088,6 +4237,7 @@ public sealed partial class DatabaseService
 
         await EnsureBangLichSuThanhToanKhachHangAsync();
         await EnsurePhieuQuyCancelColumnsAsync();
+        await EnsurePhieuQuyExtraColumnsAsync();
 
         await using var connection = await OpenAsync();
 
@@ -4097,6 +4247,7 @@ public sealed partial class DatabaseService
             const string byCodeSql = """
             SELECT
                 ls.id AS Id,
+                ls.khach_hang_id AS KhachHangId,
                 kh.ma_khach_hang AS MaKhachHang,
                 ls.ma_giao_dich AS MaGiaoDich,
                 ls.thoi_gian AS ThoiGian,
@@ -4130,6 +4281,7 @@ public sealed partial class DatabaseService
             const string byCustomerSql = """
             SELECT
                 ls.id AS Id,
+                ls.khach_hang_id AS KhachHangId,
                 kh.ma_khach_hang AS MaKhachHang,
                 ls.ma_giao_dich AS MaGiaoDich,
                 ls.thoi_gian AS ThoiGian,
@@ -4158,23 +4310,138 @@ public sealed partial class DatabaseService
                 new { KhachHangId = (uint)khachHangId.Value });
         }
 
+        Models.KhachHang? khachHang = null;
+
+        if (record is null && !string.IsNullOrWhiteSpace(maClean))
+        {
+            var byPhieuQuySql = $"""
+            SELECT
+                pc.id AS Id,
+                pc.ma_phieu_chi AS MaPhieu,
+                pc.thoi_gian_chi AS ThoiGian,
+                pc.so_tien AS SoTien,
+                COALESCE(pc.phuong_thuc, '') AS PhuongThuc,
+                COALESCE(pc.noi_dung, '') AS NoiDung,
+                COALESCE(pc.ghi_chu, '') AS GhiChu,
+                COALESCE(pc.nguoi_nop_nhan, '') AS NguoiNopNhan,
+                COALESCE(NULLIF(TRIM(nd.ho_ten), ''), nd.ten_dang_nhap, '') AS NguoiThucHien,
+                COALESCE(pc.trang_thai, 'HOAN_THANH') AS TrangThai,
+                pc.thoi_gian_huy AS ThoiGianHuy,
+                pc.ly_do_huy AS LyDoHuy,
+                COALESCE(nd_huy.ho_ten, nd_huy.ten_dang_nhap, '') AS NguoiHuy
+            FROM phieu_chi pc
+            LEFT JOIN nguoi_dung nd ON nd.id = pc.nguoi_thuc_hien_id
+            LEFT JOIN nguoi_dung nd_huy ON nd_huy.id = pc.nguoi_huy_id
+            WHERE {PhieuQuySql.LaThu}
+              AND pc.ma_phieu_chi = @MaGiaoDich
+            ORDER BY pc.id DESC
+            LIMIT 1;
+            """;
+
+            var pc = await connection.QueryFirstOrDefaultAsync<(
+                ulong Id,
+                string MaPhieu,
+                DateTime ThoiGian,
+                decimal SoTien,
+                string PhuongThuc,
+                string NoiDung,
+                string GhiChu,
+                string NguoiNopNhan,
+                string NguoiThucHien,
+                string TrangThai,
+                DateTime? ThoiGianHuy,
+                string? LyDoHuy,
+                string NguoiHuy)>(
+                byPhieuQuySql,
+                new { MaGiaoDich = maClean });
+
+            if (pc.Id == 0)
+                return null;
+
+            if (khachHangId is > 0)
+            {
+                khachHang = await connection.QueryFirstOrDefaultAsync<Models.KhachHang>(
+                    """
+                    SELECT id AS Id,
+                           ma_khach_hang AS MaKhachHang,
+                           ten_khach_hang AS TenKhachHang,
+                           so_dien_thoai AS SoDienThoai
+                    FROM khach_hang
+                    WHERE id = @Id
+                    LIMIT 1;
+                    """,
+                    new { Id = (uint)khachHangId.Value });
+            }
+            else if (!string.IsNullOrWhiteSpace(pc.NguoiNopNhan))
+            {
+                khachHang = await connection.QueryFirstOrDefaultAsync<Models.KhachHang>(
+                    """
+                    SELECT id AS Id,
+                           ma_khach_hang AS MaKhachHang,
+                           ten_khach_hang AS TenKhachHang,
+                           so_dien_thoai AS SoDienThoai
+                    FROM khach_hang
+                    WHERE TRIM(ten_khach_hang) = @TenKhach
+                    LIMIT 1;
+                    """,
+                    new { TenKhach = pc.NguoiNopNhan.Trim() });
+            }
+
+            record = new ThanhToanCongNoKhachHang
+            {
+                Id = pc.Id,
+                KhachHangId = khachHang?.Id ?? (uint)(khachHangId ?? 0),
+                MaKhachHang = khachHang?.MaKhachHang ?? "",
+                MaGiaoDich = pc.MaPhieu,
+                ThoiGian = pc.ThoiGian,
+                SoTien = pc.SoTien,
+                PhuongThuc = pc.PhuongThuc,
+                MaThamChieu = "",
+                NguoiThucHien = pc.NguoiThucHien,
+                GhiChu = string.IsNullOrWhiteSpace(pc.GhiChu) ? pc.NoiDung : pc.GhiChu,
+                TrangThai = pc.TrangThai,
+                ThoiGianHuy = pc.ThoiGianHuy,
+                LyDoHuy = pc.LyDoHuy,
+                NguoiHuy = pc.NguoiHuy,
+                LaPhieuQuyDocLap = true
+            };
+
+            if (khachHang is null && !string.IsNullOrWhiteSpace(pc.NguoiNopNhan))
+                khachHang = new Models.KhachHang { TenKhachHang = pc.NguoiNopNhan.Trim() };
+        }
+
         if (record is null)
             return null;
 
-        var khachHang = await connection.QueryFirstOrDefaultAsync<Models.KhachHang>(
-            """
-            SELECT kh.ten_khach_hang AS TenKhachHang, kh.so_dien_thoai AS SoDienThoai
-            FROM lich_su_thanh_toan_cong_no_khach_hang ls
-            INNER JOIN khach_hang kh ON kh.id = ls.khach_hang_id
-            WHERE ls.id = @Id
-            LIMIT 1;
-            """,
-            new { record.Id });
+        if (khachHang is null)
+        {
+            khachHang = await connection.QueryFirstOrDefaultAsync<Models.KhachHang>(
+                """
+                SELECT kh.id AS Id,
+                       kh.ma_khach_hang AS MaKhachHang,
+                       kh.ten_khach_hang AS TenKhachHang,
+                       kh.so_dien_thoai AS SoDienThoai
+                FROM lich_su_thanh_toan_cong_no_khach_hang ls
+                INNER JOIN khach_hang kh ON kh.id = ls.khach_hang_id
+                WHERE ls.id = @Id
+                LIMIT 1;
+                """,
+                new { record.Id });
+        }
 
         var allocations = await GetPhanBoThanhToanKhachHangAsync(record.MaGiaoDich);
-        var snapshot = record.KhachHangId > 0
-            ? await GetDebtSnapshotByCodeAsync(true, record.KhachHangId, record.MaGiaoDich)
-            : null;
+        var effectiveKhId = record.KhachHangId > 0 ? record.KhachHangId : (uint)(khachHangId ?? 0);
+        var snapshot = snapshotOverride
+            ?? (effectiveKhId > 0
+                ? await GetDebtSnapshotByCodeAsync(true, effectiveKhId, record.MaGiaoDich)
+                : null);
+
+        if (record.LaPhieuQuyDocLap && snapshot is not null)
+        {
+            record.CongNoTruoc = snapshot.CongNoTruoc;
+            record.CongNoSau = snapshot.CongNoSau;
+        }
+
         var chiTiet = ChiTietThanhToanKhachHang.Tao(
             record,
             record.MaKhachHang,
@@ -4302,6 +4569,9 @@ public sealed partial class DatabaseService
     {
         await EnsureBangLichSuThanhToanKhachHangAsync();
         await EnsurePhieuQuyCancelColumnsAsync();
+        await EnsurePhieuQuyExtraColumnsAsync();
+        await EnsurePhieuQuyHoaDonColumnsAsync();
+        await EnsureDebtSnapshotSchemaAsync();
         await EnsureTraTruocSchemaAsync();
 
         var coBangTraHang = await HasBangTraHangAsync();
@@ -4335,79 +4605,19 @@ public sealed partial class DatabaseService
         var congNoHienTai = thongTinKhach.NoHienTai ?? 0m;
         var soDuTraTruoc = thongTinKhach.SoDuTraTruoc ?? 0m;
 
-        // 2. Thống kê lịch sử giao dịch thanh toán trong kỳ lọc
-        const string sql = """
-        SELECT
-            COUNT(*) AS TongSoGiaoDich,
-            COALESCE(SUM(CASE WHEN ls.trang_thai = 'HOAN_THANH' THEN ls.so_tien ELSE 0 END), 0) AS TongTienDaThanhToan,
-            (
-                SELECT first_record.cong_no_truoc
-                FROM lich_su_thanh_toan_cong_no_khach_hang first_record
-                LEFT JOIN nguoi_dung first_user ON first_user.id = first_record.nguoi_thuc_hien_id
-                WHERE first_record.khach_hang_id = @CustomerId
-                  AND first_record.trang_thai = 'HOAN_THANH'
-                  AND (@TuNgay IS NULL OR first_record.thoi_gian >= @TuNgay)
-                  AND (@DenNgayExclusive IS NULL OR first_record.thoi_gian < @DenNgayExclusive)
-                  AND (@TuKhoa IS NULL OR (
-                      first_record.ma_giao_dich LIKE CONCAT('%', @TuKhoa, '%')
-                      OR COALESCE(first_record.ma_tham_chieu, '') LIKE CONCAT('%', @TuKhoa, '%')
-                      OR COALESCE(first_record.phuong_thuc, '') LIKE CONCAT('%', @TuKhoa, '%')
-                      OR COALESCE(first_user.ho_ten, '') LIKE CONCAT('%', @TuKhoa, '%')
-                      OR COALESCE(first_user.ten_dang_nhap, '') LIKE CONCAT('%', @TuKhoa, '%')
-                      OR COALESCE(first_record.ghi_chu, '') LIKE CONCAT('%', @TuKhoa, '%')
-                  ))
-                ORDER BY first_record.thoi_gian ASC, first_record.id ASC
-                LIMIT 1
-            ) AS CongNoTruocThanhToanRaw,
-            (
-                SELECT last_record.cong_no_sau
-                FROM lich_su_thanh_toan_cong_no_khach_hang last_record
-                LEFT JOIN nguoi_dung last_user ON last_user.id = last_record.nguoi_thuc_hien_id
-                WHERE last_record.khach_hang_id = @CustomerId
-                  AND last_record.trang_thai = 'HOAN_THANH'
-                  AND (@TuNgay IS NULL OR last_record.thoi_gian >= @TuNgay)
-                  AND (@DenNgayExclusive IS NULL OR last_record.thoi_gian < @DenNgayExclusive)
-                  AND (@TuKhoa IS NULL OR (
-                      last_record.ma_giao_dich LIKE CONCAT('%', @TuKhoa, '%')
-                      OR COALESCE(last_record.ma_tham_chieu, '') LIKE CONCAT('%', @TuKhoa, '%')
-                      OR COALESCE(last_record.phuong_thuc, '') LIKE CONCAT('%', @TuKhoa, '%')
-                      OR COALESCE(last_user.ho_ten, '') LIKE CONCAT('%', @TuKhoa, '%')
-                      OR COALESCE(last_user.ten_dang_nhap, '') LIKE CONCAT('%', @TuKhoa, '%')
-                      OR COALESCE(last_record.ghi_chu, '') LIKE CONCAT('%', @TuKhoa, '%')
-                  ))
-                ORDER BY last_record.thoi_gian DESC, last_record.id DESC
-                LIMIT 1
-            ) AS CongNoSauThanhToanRaw
-        FROM lich_su_thanh_toan_cong_no_khach_hang ls
-        LEFT JOIN nguoi_dung nd ON nd.id = ls.nguoi_thuc_hien_id
-        WHERE ls.khach_hang_id = @CustomerId
-          AND (@TuNgay IS NULL OR ls.thoi_gian >= @TuNgay)
-          AND (@DenNgayExclusive IS NULL OR ls.thoi_gian < @DenNgayExclusive)
-          AND (@TuKhoa IS NULL OR (
-              ls.ma_giao_dich LIKE CONCAT('%', @TuKhoa, '%')
-              OR COALESCE(ls.ma_tham_chieu, '') LIKE CONCAT('%', @TuKhoa, '%')
-              OR COALESCE(ls.phuong_thuc, '') LIKE CONCAT('%', @TuKhoa, '%')
-              OR COALESCE(nd.ho_ten, '') LIKE CONCAT('%', @TuKhoa, '%')
-              OR COALESCE(nd.ten_dang_nhap, '') LIKE CONCAT('%', @TuKhoa, '%')
-              OR COALESCE(ls.ghi_chu, '') LIKE CONCAT('%', @TuKhoa, '%')
-          ));
-        """;
-        var row = await connection.QueryFirstOrDefaultAsync<(int TongSoGiaoDich, decimal TongTienDaThanhToan, decimal? CongNoTruocThanhToanRaw, decimal? CongNoSauThanhToanRaw)>(
-            sql,
-            new
-            {
-                CustomerId = customerId,
-                TuNgay = tuNgay,
-                DenNgayExclusive = denNgayExclusive,
-                TuKhoa = string.IsNullOrWhiteSpace(tuKhoa) ? null : tuKhoa.Trim()
-            });
+        // 2. Thống kê lịch sử giao dịch thanh toán trong kỳ lọc (đồng bộ cả phiếu thu sổ quỹ độc lập)
+        var records = await DocTatCaThanhToanCongNoKhachHangAsync(
+            connection, customerId, tuNgay, denNgayExclusive, tuKhoa);
+        var hopLe = records.Where(x => !x.DaHuy).ToList();
+        var dauTien = hopLe.OrderBy(x => x.ThoiGian).ThenBy(x => x.Id).FirstOrDefault();
+        var cuoiCung = hopLe.OrderByDescending(x => x.ThoiGian).ThenByDescending(x => x.Id).FirstOrDefault();
 
         return new ThanhToanCongNoLichSuThongKe
         {
-            TongSoGiaoDich = row.TongSoGiaoDich,
-            TongTienDaThanhToan = row.TongTienDaThanhToan,
-            CongNoTruocThanhToan = row.CongNoTruocThanhToanRaw ?? congNoHienTai,
-            CongNoSauThanhToan = row.CongNoSauThanhToanRaw ?? congNoHienTai,
+            TongSoGiaoDich = records.Count,
+            TongTienDaThanhToan = hopLe.Sum(x => x.SoTien),
+            CongNoTruocThanhToan = dauTien?.CongNoTruoc ?? congNoHienTai,
+            CongNoSauThanhToan = cuoiCung?.CongNoSau ?? congNoHienTai,
             CongNoHienTai = congNoHienTai,
             SoDuTraTruoc = soDuTraTruoc
         };

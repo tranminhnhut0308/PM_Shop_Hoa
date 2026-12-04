@@ -117,6 +117,23 @@ public sealed class SnapshotCongNo
 
     public bool LaHoaDon => LaHoaDonOverride ?? (Loai is LoaiGiaoDichCongNo.BanHang or LoaiGiaoDichCongNo.NhapHang);
 
+    public bool LaPhieuThu => !LaHoaDon && Loai is LoaiGiaoDichCongNo.ThuNo or LoaiGiaoDichCongNo.ThanhToan;
+
+    public bool CoGhiNo => GhiNo > 0m;
+
+    public bool CoGhiCo => GhiCo > 0m;
+
+    public bool CoCongNoSau => CongNoSau > 0m;
+
+    public string LoaiChungTuHienThi => LoaiGiaoDichMoTa ?? (Loai switch
+    {
+        LoaiGiaoDichCongNo.BanHang => "Hóa đơn",
+        LoaiGiaoDichCongNo.ThuNo => "Phiếu thu",
+        LoaiGiaoDichCongNo.NhapHang => "Phiếu nhập",
+        LoaiGiaoDichCongNo.ThanhToan => "Phiếu chi",
+        _ => string.Empty
+    });
+
     public string LoaiGiaoDichHienThi => LoaiGiaoDichMoTa ?? (Loai switch
     {
         LoaiGiaoDichCongNo.BanHang => "Bán hàng",

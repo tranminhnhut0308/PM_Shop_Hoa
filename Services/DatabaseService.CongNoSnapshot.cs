@@ -380,9 +380,66 @@ public sealed partial class DatabaseService
         public decimal CanTruTraTruoc { get; set; }
     }
 
+    internal static async Task<KetQuaTinhSnapshotCongNo?> TinhSnapshotCongNoKhachHangReadOnlyAsync(
+        MySqlConnection connection,
+        uint khachHangId)
+    {
+        if (khachHangId == 0)
+            return null;
+
+        var duLieu = await DocDuLieuCongNoKhachHangAsync(
+            connection, transaction: null, khachHangId, khoaCapNhat: false);
+        if (duLieu is null)
+            return null;
+
+        var giaoDichs = duLieu.GiaoDichs;
+        var suKienTraTruoc = await DocSuKienTraTruocAsync(
+            connection, transaction: null, laKhachHang: true, khachHangId);
+
+        var coSuKienNgoaiLuong = suKienTraTruoc.Any(x =>
+            !string.Equals(x.LoaiGiaoDich, "THANH_TOAN_DU", StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(x.LoaiGiaoDich, "CAN_TRU_HOA_DON", StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(x.LoaiGiaoDich, "CAN_TRU_PHIEU_NHAP", StringComparison.OrdinalIgnoreCase));
+
+        if (coSuKienNgoaiLuong)
+        {
+            var soDuTheoChungTu = DebtSnapshotCalculator.TinhSoDuTraTruocTheoLichSu(
+                suKienTraTruoc, giaoDichs);
+            foreach (var giaoDich in giaoDichs)
+            {
+                if (soDuTheoChungTu.TryGetValue(giaoDich.MaChungTu, out var soDu))
+                    giaoDich.SoDuTraTruocTaiThoiDiem = soDu;
+            }
+        }
+
+        var ketQua = DebtSnapshotCalculator.TinhLai(
+            giaoDichs,
+            tuThoiDiem: null,
+            soDuNoDauKy: duLieu.SoDuNoDauKy,
+            soDuTraTruocDauKy: duLieu.SoDuTraTruocDauKy,
+            loaiDoiTac: LoaiDoiTacCongNo.KhachHang,
+            doiTacId: khachHangId);
+
+        var thoiDiemGiaoDichCuoi = ketQua.TatCaSnapshot.Count > 0
+            ? ketQua.TatCaSnapshot[^1].ThoiGian
+            : (DateTime?)null;
+        var coBienDongSauGiaoDichCuoi = suKienTraTruoc.Count > 0 && thoiDiemGiaoDichCuoi.HasValue
+            && suKienTraTruoc.Any(x => x.ThoiGian > thoiDiemGiaoDichCuoi.Value);
+        if (coSuKienNgoaiLuong
+            && !coBienDongSauGiaoDichCuoi
+            && ketQua.TatCaSnapshot.Count > 0
+            && ketQua.TatCaSnapshot[^1].SoDuTraTruocSau != duLieu.SoDuTraTruocHienTai)
+        {
+            ketQua.TatCaSnapshot[^1].SoDuTraTruocSau = duLieu.SoDuTraTruocHienTai;
+            ketQua.SoDuTraTruocCuoi = duLieu.SoDuTraTruocHienTai;
+        }
+
+        return ketQua;
+    }
+
     private static async Task<IReadOnlyList<SuKienTraTruoc>> DocSuKienTraTruocAsync(
         MySqlConnection connection,
-        MySqlTransaction transaction,
+        MySqlTransaction? transaction,
         bool laKhachHang,
         uint doiTacId)
     {
@@ -412,23 +469,26 @@ public sealed partial class DatabaseService
     }
 
     private static async Task<DuLieuCongNoDoiTac?> DocDuLieuCongNoKhachHangAsync(
-        MySqlConnection connection, MySqlTransaction transaction, uint khachHangId)
+        MySqlConnection connection,
+        MySqlTransaction? transaction,
+        uint khachHangId,
+        bool khoaCapNhat = true)
     {
+        var lockClause = khoaCapNhat ? "\nFOR UPDATE" : string.Empty;
         var khach = await connection.QueryFirstOrDefaultAsync<(
             uint Id,
             string? TenKhachHang,
             decimal SoDuTraTruoc,
             bool CoDuLieuKiotViet,
             decimal NoCanThuHienTai)>(
-            """
+            $"""
             SELECT id AS Id,
                    ten_khach_hang AS TenKhachHang,
                    COALESCE(so_du_tra_truoc, 0) AS SoDuTraTruoc,
                    COALESCE(co_du_lieu_kiotviet, 0) AS CoDuLieuKiotViet,
                    COALESCE(no_can_thu_hien_tai, 0) AS NoCanThuHienTai
             FROM khach_hang
-            WHERE id=@Id
-            FOR UPDATE;
+            WHERE id=@Id{lockClause};
             """,
             new { Id = khachHangId }, transaction);
 
@@ -464,61 +524,104 @@ public sealed partial class DatabaseService
             duLieu.GiaoDichs.Add(pt);
         }
 
-        // 2. Đọc phiếu thu độc lập từ Sổ quỹ (phieu_chi, ví dụ phiếu import từ KiotViet mã TT00*/TT01*/TT02*)
-        //    KHÔNG lấy phiếu gắn trực tiếp hóa đơn (hoa_don_ban_hang_id / ma_hoa_don / TTHD*) để tránh cộng trùng.
+        // 2. Đọc phiếu thu từ Sổ quỹ (phieu_chi):
+        //    - Gồm cả phiếu thu nợ trực tiếp hóa đơn (ThuNoHoaDon: hoa_don_ban_hang_id IS NULL, ma_hoa_don IS NOT NULL)
+        //      và phiếu thu độc lập Sổ quỹ / import KiotViet (TT00*/TT01*/TT02*/PT*).
+        //    - Dùng PhieuQuySql.LaThu để không bỏ sót phiếu PT* có loai_phieu IS NULL.
+        //    - KHÔNG lấy phiếu thanh toán ngay lúc bán hàng (hoa_don_ban_hang_id IS NOT NULL / TTHD*)
+        //      để tránh cộng trùng với tiền thanh toán ngay trên hóa đơn.
         var phieuQuyDocLap = new List<GiaoDichCongNo>();
+        var phieuThuHoaDon = new List<GiaoDichCongNo>();
         var maHoaDonCoTthd = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var phieuThuTheoHoaDonDaCo = new Dictionary<(string MaHoaDon, decimal SoTien), int>();
         var tenKhach = (khach.TenKhachHang ?? string.Empty).Trim();
 
-        if (!string.IsNullOrEmpty(tenKhach))
+        var pcRows = (await connection.QueryAsync<(
+            ulong Id,
+            string MaPhieu,
+            DateTime ThoiGian,
+            decimal SoTien,
+            uint? HoaDonId,
+            string? MaHoaDon,
+            string? NoiDung,
+            string? GhiChu)>(
+            $"""
+            SELECT pc.id AS Id,
+                   pc.ma_phieu_chi AS MaPhieu,
+                   pc.thoi_gian_chi AS ThoiGian,
+                   pc.so_tien AS SoTien,
+                   pc.hoa_don_ban_hang_id AS HoaDonId,
+                   pc.ma_hoa_don AS MaHoaDon,
+                   COALESCE(pc.noi_dung, '') AS NoiDung,
+                   COALESCE(pc.ghi_chu, pc.noi_dung, '') AS GhiChu
+            FROM phieu_chi pc
+            LEFT JOIN nhom_chi_phi ncp ON ncp.id = pc.nhom_chi_phi_id
+            WHERE {PhieuQuySql.LaThu}
+              AND COALESCE(pc.trang_thai, 'HOAN_THANH') = 'HOAN_THANH'
+              AND (ncp.ten_nhom IS NULL
+                   OR ncp.ma_nhom = 'THU_KHACH_HANG'
+                   OR ncp.ten_nhom = 'Thu khách hàng'
+                   OR ncp.ten_nhom LIKE 'Thu%khách hàng%')
+              AND ((@TenKhach <> '' AND TRIM(COALESCE(pc.nguoi_nop_nhan, '')) = @TenKhach)
+                   OR (pc.hoa_don_ban_hang_id IS NULL
+                       AND pc.ma_hoa_don IS NOT NULL
+                       AND EXISTS (
+                           SELECT 1
+                           FROM hoa_don_ban_hang hd
+                           WHERE hd.khach_hang_id = @KhachHangId
+                             AND hd.ma_hoa_don COLLATE utf8mb4_unicode_ci = pc.ma_hoa_don COLLATE utf8mb4_unicode_ci
+                             AND COALESCE(hd.trang_thai_hoa_don, 'HOAN_THANH') NOT IN ('DA_HUY', 'HUY', 'LUU_TAM')
+                       )));
+            """,
+            new { TenKhach = tenKhach, KhachHangId = khachHangId }, transaction)).AsList();
+
+        foreach (var pc in pcRows)
         {
-            var pcRows = (await connection.QueryAsync<(
-                ulong Id,
-                string MaPhieu,
-                DateTime ThoiGian,
-                decimal SoTien,
-                uint? HoaDonId,
-                string? MaHoaDon,
-                string? GhiChu)>(
-                """
-                SELECT pc.id AS Id,
-                       pc.ma_phieu_chi AS MaPhieu,
-                       pc.thoi_gian_chi AS ThoiGian,
-                       pc.so_tien AS SoTien,
-                       pc.hoa_don_ban_hang_id AS HoaDonId,
-                       pc.ma_hoa_don AS MaHoaDon,
-                       COALESCE(pc.ghi_chu, pc.noi_dung, '') AS GhiChu
-                FROM phieu_chi pc
-                LEFT JOIN nhom_chi_phi ncp ON ncp.id = pc.nhom_chi_phi_id
-                WHERE pc.loai_phieu = 'THU'
-                  AND COALESCE(pc.trang_thai, 'HOAN_THANH') = 'HOAN_THANH'
-                  AND TRIM(COALESCE(pc.nguoi_nop_nhan, '')) = @TenKhach
-                  AND (ncp.ten_nhom IS NULL OR ncp.ten_nhom = 'Thu khách hàng');
-                """,
-                new { TenKhach = tenKhach }, transaction)).AsList();
-
-            foreach (var pc in pcRows)
+            if (pc.MaPhieu.StartsWith("TTHD", StringComparison.OrdinalIgnoreCase))
             {
-                if (pc.MaPhieu.StartsWith("TTHD", StringComparison.OrdinalIgnoreCase))
+                // Phiếu thu thanh toán ngay theo hóa đơn (VD TTHD086165 -> HD086165):
+                // đã nằm trong cột khach_da_thanh_toan của hóa đơn, chỉ ghi nhận để nhận diện.
+                var maHd = pc.MaPhieu.Substring(2);
+                maHoaDonCoTthd.Add(maHd);
+                continue;
+            }
+
+            var noiDung = (pc.NoiDung ?? string.Empty).Trim();
+            if (pc.HoaDonId.HasValue
+                || noiDung.StartsWith("Thu tiền bán hàng - hóa đơn", StringComparison.OrdinalIgnoreCase))
+            {
+                // Phiếu thu phát sinh ngay tại thời điểm bán hàng: đã tính trong tiền trả ngay của hóa đơn.
+                if (!string.IsNullOrWhiteSpace(pc.MaHoaDon))
+                    maHoaDonCoTthd.Add(pc.MaHoaDon.Trim());
+                continue;
+            }
+
+            if (maPhieuThuDaCo.Contains(pc.MaPhieu))
+                continue;
+
+            maPhieuThuDaCo.Add(pc.MaPhieu);
+            if (!string.IsNullOrWhiteSpace(pc.MaHoaDon))
+            {
+                // Phiếu thu nợ trực tiếp cho một hóa đơn (ThuNoHoaDon: hoa_don_ban_hang_id = NULL, ma_hoa_don = HD...):
+                // khoản này đã nằm trong bảng thanh_toan (và bị trừ khỏi tiền trả tại quầy của hóa đơn)
+                // nên phải hiển thị thành một dòng Phiếu thu riêng đúng thời điểm thu nợ.
+                var maHdClean = pc.MaHoaDon.Trim().ToUpperInvariant();
+                var khoa = (maHdClean, pc.SoTien);
+                phieuThuTheoHoaDonDaCo[khoa] = phieuThuTheoHoaDonDaCo.TryGetValue(khoa, out var dem) ? dem + 1 : 1;
+
+                phieuThuHoaDon.Add(new GiaoDichCongNo
                 {
-                    // Phiếu thu thanh toán ngay theo hóa đơn (VD TTHD086165 -> HD086165):
-                    // đã nằm trong cột khach_da_thanh_toan của hóa đơn, chỉ ghi nhận để nhận diện.
-                    var maHd = pc.MaPhieu.Substring(2);
-                    maHoaDonCoTthd.Add(maHd);
-                    continue;
-                }
-
-                if (pc.HoaDonId.HasValue || !string.IsNullOrWhiteSpace(pc.MaHoaDon))
-                {
-                    if (!string.IsNullOrWhiteSpace(pc.MaHoaDon))
-                        maHoaDonCoTthd.Add(pc.MaHoaDon.Trim());
-                    continue;
-                }
-
-                if (maPhieuThuDaCo.Contains(pc.MaPhieu))
-                    continue;
-
-                maPhieuThuDaCo.Add(pc.MaPhieu);
+                    Id = pc.Id,
+                    NguonGiaoDich = "PHIEU_THU_HD",
+                    MaChungTu = pc.MaPhieu,
+                    Loai = LoaiGiaoDichCongNo.ThuNo,
+                    ThoiGian = pc.ThoiGian,
+                    SoTienThanhToan = pc.SoTien,
+                    GhiChu = pc.GhiChu ?? string.Empty
+                });
+            }
+            else
+            {
                 phieuQuyDocLap.Add(new GiaoDichCongNo
                 {
                     Id = pc.Id,
@@ -531,6 +634,62 @@ public sealed partial class DatabaseService
                 });
             }
         }
+
+        // 2b. Fallback an toàn cho các lần thu nợ hóa đơn lẻ trong bảng thanh_toan (ma_giao_dich IS NULL)
+        //     mà dữ liệu cũ không có dòng phieu_chi tương ứng, tránh mất phiếu thu hoặc lệch công nợ.
+        var thanhToanLeRows = (await connection.QueryAsync<(
+            ulong Id,
+            string MaThanhToan,
+            string MaHoaDon,
+            DateTime ThoiGian,
+            decimal SoTien,
+            string? GhiChu)>(
+            """
+            SELECT tt.id AS Id,
+                   tt.ma_thanh_toan AS MaThanhToan,
+                   hd.ma_hoa_don AS MaHoaDon,
+                   tt.thoi_gian AS ThoiGian,
+                   tt.so_tien AS SoTien,
+                   COALESCE(tt.ghi_chu, '') AS GhiChu
+            FROM thanh_toan tt
+            INNER JOIN hoa_don_ban_hang hd ON hd.id = tt.hoa_don_id
+            WHERE hd.khach_hang_id = @Id
+              AND COALESCE(hd.trang_thai_hoa_don, 'HOAN_THANH') NOT IN ('DA_HUY', 'HUY', 'LUU_TAM')
+              AND (tt.ma_giao_dich IS NULL OR TRIM(tt.ma_giao_dich) = '')
+              AND COALESCE(tt.trang_thai, 'HOAN_THANH') = 'HOAN_THANH'
+              AND tt.so_tien > 0;
+            """,
+            new { Id = khachHangId }, transaction)).AsList();
+
+        foreach (var tt in thanhToanLeRows)
+        {
+            var khoa = (tt.MaHoaDon.Trim().ToUpperInvariant(), tt.SoTien);
+            if (phieuThuTheoHoaDonDaCo.TryGetValue(khoa, out var conLai) && conLai > 0)
+            {
+                phieuThuTheoHoaDonDaCo[khoa] = conLai - 1;
+                continue;
+            }
+
+            if (string.IsNullOrWhiteSpace(tt.MaThanhToan) || maPhieuThuDaCo.Contains(tt.MaThanhToan))
+                continue;
+
+            maPhieuThuDaCo.Add(tt.MaThanhToan);
+            phieuThuHoaDon.Add(new GiaoDichCongNo
+            {
+                Id = tt.Id,
+                NguonGiaoDich = "THANH_TOAN_HD",
+                MaChungTu = tt.MaThanhToan,
+                Loai = LoaiGiaoDichCongNo.ThuNo,
+                ThoiGian = tt.ThoiGian,
+                SoTienThanhToan = tt.SoTien,
+                GhiChu = string.IsNullOrWhiteSpace(tt.GhiChu)
+                    ? $"Thu nợ hóa đơn {tt.MaHoaDon}"
+                    : tt.GhiChu
+            });
+        }
+
+        foreach (var ptHd in phieuThuHoaDon)
+            duLieu.GiaoDichs.Add(ptHd);
 
         foreach (var pq in phieuQuyDocLap)
             duLieu.GiaoDichs.Add(pq);
@@ -554,7 +713,7 @@ public sealed partial class DatabaseService
                        SELECT SUM(lt.so_tien)
                        FROM lich_su_tra_truoc_khach_hang lt
                        WHERE lt.khach_hang_id = hd.khach_hang_id
-                         AND lt.ma_chung_tu = hd.ma_hoa_don
+                         AND lt.ma_chung_tu COLLATE utf8mb4_unicode_ci = hd.ma_hoa_don COLLATE utf8mb4_unicode_ci
                          AND lt.loai_giao_dich = 'CAN_TRU_HOA_DON'
                    ), 0) AS CanTruTraTruoc
             FROM hoa_don_ban_hang hd
@@ -674,57 +833,115 @@ public sealed partial class DatabaseService
             duLieu.GiaoDichs.Add(tt);
         }
 
-        // 2. Đọc phiếu chi độc lập trả NCC từ Sổ quỹ (phieu_chi, VD PC000xxx import từ KiotViet)
+        // 2. Đọc phiếu chi trả NCC từ Sổ quỹ (phieu_chi):
+        //    - Gồm cả phiếu chi thanh toán trực tiếp cho 1 phiếu nhập (ThanhToanPhieuNhapAsync:
+        //      noi_dung bắt đầu bằng "Thanh toán công nợ nhập hàng") và phiếu chi độc lập Sổ quỹ / import KiotViet.
+        //    - Dùng PhieuQuySql.LaChi để không bỏ sót phiếu PC* tạo trong ứng dụng có loai_phieu IS NULL.
+        //    - KHÔNG lấy phiếu chi thanh toán ngay lúc lập phiếu nhập ("Thanh toán tiền nhập hàng - phiếu" / PCPN*)
+        //      để tránh cộng trùng với tiền trả ngay trên phiếu nhập.
         var phieuChiDocLap = new List<GiaoDichCongNo>();
+        var phieuChiPhieuNhap = new List<GiaoDichCongNo>();
         var maPhieuNhapCoPcpn = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var phieuChiTheoPhieuNhapDaCo = new Dictionary<(string MaPhieuNhap, decimal SoTien), int>();
         var tenNcc = (ncc.TenNhaCungCap ?? string.Empty).Trim();
 
-        if (!string.IsNullOrEmpty(tenNcc))
+        var pcRows = (await connection.QueryAsync<(
+            ulong Id,
+            string MaPhieu,
+            DateTime ThoiGian,
+            decimal SoTien,
+            uint? PhieuNhapId,
+            string? MaPhieuNhap,
+            string? NoiDung,
+            string? GhiChu)>(
+            $"""
+            SELECT pc.id AS Id,
+                   pc.ma_phieu_chi AS MaPhieu,
+                   pc.thoi_gian_chi AS ThoiGian,
+                   pc.so_tien AS SoTien,
+                   pc.phieu_nhap_hang_id AS PhieuNhapId,
+                   pc.ma_phieu_nhap AS MaPhieuNhap,
+                   COALESCE(pc.noi_dung, '') AS NoiDung,
+                   COALESCE(pc.ghi_chu, pc.noi_dung, '') AS GhiChu
+            FROM phieu_chi pc
+            LEFT JOIN nhom_chi_phi ncp ON ncp.id = pc.nhom_chi_phi_id
+            WHERE {PhieuQuySql.LaChi}
+              AND COALESCE(pc.trang_thai, 'HOAN_THANH') = 'HOAN_THANH'
+              AND (ncp.ten_nhom IS NULL
+                   OR ncp.ma_nhom = 'CHI_NHA_CUNG_CAP'
+                   OR ncp.ten_nhom = 'Chi nhà cung cấp'
+                   OR ncp.ten_nhom LIKE 'Chi%nhà cung cấp%')
+              AND ((@TenNcc <> '' AND TRIM(COALESCE(pc.nguoi_nop_nhan, '')) = @TenNcc)
+                   OR (pc.phieu_nhap_hang_id IS NOT NULL
+                       AND EXISTS (
+                           SELECT 1
+                           FROM phieu_nhap_hang pn
+                           WHERE pn.id = pc.phieu_nhap_hang_id
+                             AND pn.nha_cung_cap_id = @NhaCungCapId
+                             AND COALESCE(pn.trang_thai, 'DA_NHAP_HANG') NOT IN ('DA_HUY', 'HUY', 'LUU_TAM')
+                       ))
+                   OR (pc.ma_phieu_nhap IS NOT NULL
+                       AND EXISTS (
+                           SELECT 1
+                           FROM phieu_nhap_hang pn
+                           WHERE pn.nha_cung_cap_id = @NhaCungCapId
+                             AND pn.ma_phieu_nhap = pc.ma_phieu_nhap
+                             AND COALESCE(pn.trang_thai, 'DA_NHAP_HANG') NOT IN ('DA_HUY', 'HUY', 'LUU_TAM')
+                       )));
+            """,
+            new { TenNcc = tenNcc, NhaCungCapId = nhaCungCapId }, transaction)).AsList();
+
+        foreach (var pc in pcRows)
         {
-            var pcRows = (await connection.QueryAsync<(
-                ulong Id,
-                string MaPhieu,
-                DateTime ThoiGian,
-                decimal SoTien,
-                uint? PhieuNhapId,
-                string? MaPhieuNhap,
-                string? GhiChu)>(
-                """
-                SELECT pc.id AS Id,
-                       pc.ma_phieu_chi AS MaPhieu,
-                       pc.thoi_gian_chi AS ThoiGian,
-                       pc.so_tien AS SoTien,
-                       pc.phieu_nhap_hang_id AS PhieuNhapId,
-                       pc.ma_phieu_nhap AS MaPhieuNhap,
-                       COALESCE(pc.ghi_chu, pc.noi_dung, '') AS GhiChu
-                FROM phieu_chi pc
-                LEFT JOIN nhom_chi_phi ncp ON ncp.id = pc.nhom_chi_phi_id
-                WHERE pc.loai_phieu = 'CHI'
-                  AND COALESCE(pc.trang_thai, 'HOAN_THANH') = 'HOAN_THANH'
-                  AND TRIM(COALESCE(pc.nguoi_nop_nhan, '')) = @TenNcc
-                  AND (ncp.ten_nhom IS NULL OR ncp.ten_nhom = 'Chi nhà cung cấp');
-                """,
-                new { TenNcc = tenNcc }, transaction)).AsList();
-
-            foreach (var pc in pcRows)
+            if (pc.MaPhieu.StartsWith("PCPN", StringComparison.OrdinalIgnoreCase))
             {
-                if (pc.MaPhieu.StartsWith("PCPN", StringComparison.OrdinalIgnoreCase))
+                maPhieuNhapCoPcpn.Add(pc.MaPhieu.Substring(2));
+                continue;
+            }
+
+            var noiDung = (pc.NoiDung ?? string.Empty).Trim();
+            var laPhieuChiTraNoPhieuNhap =
+                noiDung.StartsWith("Thanh toán công nợ nhập hàng", StringComparison.OrdinalIgnoreCase);
+
+            if ((pc.PhieuNhapId.HasValue || !string.IsNullOrWhiteSpace(pc.MaPhieuNhap))
+                && !laPhieuChiTraNoPhieuNhap)
+            {
+                // Phiếu chi trả tiền ngay tại thời điểm lập phiếu nhập: đã tính trong tiền trả ngay của phiếu nhập.
+                if (!string.IsNullOrWhiteSpace(pc.MaPhieuNhap))
+                    maPhieuNhapCoPcpn.Add(pc.MaPhieuNhap.Trim());
+                continue;
+            }
+
+            if (maThanhToanDaCo.Contains(pc.MaPhieu))
+                continue;
+
+            maThanhToanDaCo.Add(pc.MaPhieu);
+            if (laPhieuChiTraNoPhieuNhap)
+            {
+                // Phiếu chi thanh toán công nợ cho 1 phiếu nhập (ThanhToanPhieuNhapAsync):
+                // khoản này đã nằm trong thanh_toan_nha_cung_cap (và đã trừ khỏi tiền trả ngay của phiếu nhập)
+                // nên hiển thị thành 1 dòng Phiếu chi riêng đúng thời điểm chi trả.
+                if (!string.IsNullOrWhiteSpace(pc.MaPhieuNhap))
                 {
-                    maPhieuNhapCoPcpn.Add(pc.MaPhieu.Substring(2));
-                    continue;
+                    var khoa = (pc.MaPhieuNhap.Trim().ToUpperInvariant(), pc.SoTien);
+                    phieuChiTheoPhieuNhapDaCo[khoa] = phieuChiTheoPhieuNhapDaCo.TryGetValue(khoa, out var dem)
+                        ? dem + 1
+                        : 1;
                 }
 
-                if (pc.PhieuNhapId.HasValue || !string.IsNullOrWhiteSpace(pc.MaPhieuNhap))
+                phieuChiPhieuNhap.Add(new GiaoDichCongNo
                 {
-                    if (!string.IsNullOrWhiteSpace(pc.MaPhieuNhap))
-                        maPhieuNhapCoPcpn.Add(pc.MaPhieuNhap.Trim());
-                    continue;
-                }
-
-                if (maThanhToanDaCo.Contains(pc.MaPhieu))
-                    continue;
-
-                maThanhToanDaCo.Add(pc.MaPhieu);
+                    Id = pc.Id,
+                    NguonGiaoDich = "PHIEU_CHI_PN",
+                    MaChungTu = pc.MaPhieu,
+                    Loai = LoaiGiaoDichCongNo.ThanhToan,
+                    ThoiGian = pc.ThoiGian,
+                    SoTienThanhToan = pc.SoTien,
+                    GhiChu = pc.GhiChu ?? string.Empty
+                });
+            }
+            else
+            {
                 phieuChiDocLap.Add(new GiaoDichCongNo
                 {
                     Id = pc.Id,
@@ -737,6 +954,70 @@ public sealed partial class DatabaseService
                 });
             }
         }
+
+        // 2b. Fallback an toàn cho các dòng thanh toán lẻ trong thanh_toan_nha_cung_cap
+        //     không gắn với lịch sử thanh toán tổng hợp và không tìm thấy phieu_chi tương ứng.
+        var thanhToanLeNccRows = (await connection.QueryAsync<(
+            ulong Id,
+            string MaThanhToan,
+            string MaPhieuNhap,
+            DateTime ThoiGian,
+            decimal SoTien,
+            string? GhiChu)>(
+            """
+            SELECT tt.id AS Id,
+                   tt.ma_thanh_toan AS MaThanhToan,
+                   pn.ma_phieu_nhap AS MaPhieuNhap,
+                   tt.thoi_gian AS ThoiGian,
+                   tt.so_tien AS SoTien,
+                   COALESCE(tt.ghi_chu, '') AS GhiChu
+            FROM thanh_toan_nha_cung_cap tt
+            INNER JOIN phieu_nhap_hang pn ON pn.id = tt.phieu_nhap_id
+            WHERE pn.nha_cung_cap_id = @Id
+              AND COALESCE(pn.trang_thai, 'DA_NHAP_HANG') NOT IN ('DA_HUY', 'HUY', 'LUU_TAM')
+              AND COALESCE(tt.trang_thai, 'HOAN_THANH') = 'HOAN_THANH'
+              AND COALESCE(tt.phuong_thuc, '') <> 'CAN_TRU'
+              AND tt.so_tien > 0;
+            """,
+            new { Id = nhaCungCapId }, transaction)).AsList();
+
+        foreach (var tt in thanhToanLeNccRows)
+        {
+            // Bỏ qua các dòng phân bổ thuộc phiếu thanh toán công nợ tổng hợp đã đọc ở bước 1.
+            var ghiChuTt = tt.GhiChu ?? string.Empty;
+            var thuocPhieuTongHop = thanhToans.Any(p =>
+                !string.IsNullOrWhiteSpace(p.MaChungTu)
+                && ghiChuTt.Contains($"[Giao dịch {p.MaChungTu}]", StringComparison.OrdinalIgnoreCase));
+            if (thuocPhieuTongHop)
+                continue;
+
+            var khoa = (tt.MaPhieuNhap.Trim().ToUpperInvariant(), tt.SoTien);
+            if (phieuChiTheoPhieuNhapDaCo.TryGetValue(khoa, out var conLai) && conLai > 0)
+            {
+                phieuChiTheoPhieuNhapDaCo[khoa] = conLai - 1;
+                continue;
+            }
+
+            if (string.IsNullOrWhiteSpace(tt.MaThanhToan) || maThanhToanDaCo.Contains(tt.MaThanhToan))
+                continue;
+
+            maThanhToanDaCo.Add(tt.MaThanhToan);
+            phieuChiPhieuNhap.Add(new GiaoDichCongNo
+            {
+                Id = tt.Id,
+                NguonGiaoDich = "THANH_TOAN_PN",
+                MaChungTu = tt.MaThanhToan,
+                Loai = LoaiGiaoDichCongNo.ThanhToan,
+                ThoiGian = tt.ThoiGian,
+                SoTienThanhToan = tt.SoTien,
+                GhiChu = string.IsNullOrWhiteSpace(ghiChuTt)
+                    ? $"Thanh toán công nợ phiếu nhập {tt.MaPhieuNhap}"
+                    : ghiChuTt
+            });
+        }
+
+        foreach (var pcPn in phieuChiPhieuNhap)
+            duLieu.GiaoDichs.Add(pcPn);
 
         foreach (var pq in phieuChiDocLap)
             duLieu.GiaoDichs.Add(pq);
@@ -761,7 +1042,7 @@ public sealed partial class DatabaseService
                        SELECT SUM(lt.so_tien)
                        FROM lich_su_tra_truoc_ncc lt
                        WHERE lt.nha_cung_cap_id = pn.nha_cung_cap_id
-                         AND lt.ma_chung_tu = pn.ma_phieu_nhap
+                         AND lt.ma_chung_tu COLLATE utf8mb4_unicode_ci = pn.ma_phieu_nhap COLLATE utf8mb4_unicode_ci
                          AND lt.loai_giao_dich = 'CAN_TRU_PHIEU_NHAP'
                    ), 0) AS CanTruTraTruoc
             FROM phieu_nhap_hang pn
@@ -826,6 +1107,19 @@ public sealed partial class DatabaseService
         return duLieu;
     }
 
+    private static string DieuKienLocLoaiSnapshot(string? loaiFilter)
+    {
+        if (string.IsNullOrWhiteSpace(loaiFilter))
+            return string.Empty;
+
+        return loaiFilter.Trim().ToUpperInvariant() switch
+        {
+            "HOA_DON" or "PHIEU_NHAP" => "AND loai_giao_dich IN ('BanHang', 'NhapHang')",
+            "PHIEU_THU" or "PHIEU_CHI" => "AND loai_giao_dich IN ('ThuNo', 'ThanhToan')",
+            _ => string.Empty
+        };
+    }
+
     public async Task<IReadOnlyList<SnapshotCongNo>> GetDebtSnapshotsAsync(
         bool laKhachHang,
         uint doiTacId,
@@ -833,7 +1127,9 @@ public sealed partial class DatabaseService
         DateTime? denNgay,
         string? keyword,
         int page,
-        int pageSize)
+        int pageSize,
+        bool sapXepTangDan = false,
+        string? loaiFilter = null)
     {
         await EnsureDebtSnapshotSchemaAsync();
 
@@ -842,6 +1138,10 @@ public sealed partial class DatabaseService
         var tu = tuNgay?.Date;
         var denKeTiep = denNgay?.Date.AddDays(1);
         var tuKhoa = string.IsNullOrWhiteSpace(keyword) ? string.Empty : keyword.Trim();
+        var locLoaiSql = DieuKienLocLoaiSnapshot(loaiFilter);
+        var orderSql = sapXepTangDan
+            ? "ORDER BY thoi_gian ASC, thu_tu_tinh ASC, id ASC"
+            : "ORDER BY thoi_gian DESC, thu_tu_tinh DESC, id DESC";
 
         await using var connection = await OpenAsync();
 
@@ -855,6 +1155,8 @@ public sealed partial class DatabaseService
                    thoi_gian AS ThoiGian,
                    tong_tien_hoa_don AS TongTienHoaDon,
                    so_tien_thanh_toan AS SoTienThanhToan,
+                   GREATEST(0, cong_no_sau - cong_no_truoc) AS GhiNo,
+                   GREATEST(0, cong_no_truoc - cong_no_sau) AS GhiCo,
                    tien_thanh_toan_thuc_te AS TienThanhToanThucTe,
                    tien_tra_truoc_su_dung AS TienTraTruocSuDung,
                    nguon_tien_tt AS NguonTienThanhToan,
@@ -867,7 +1169,8 @@ public sealed partial class DatabaseService
               AND (@Tu IS NULL OR thoi_gian >= @Tu)
               AND (@Den IS NULL OR thoi_gian < @Den)
               AND (@TuKhoa = '' OR ma_chung_tu LIKE CONCAT('%', @TuKhoa, '%'))
-            ORDER BY thoi_gian DESC, thu_tu_tinh DESC, id DESC
+              {locLoaiSql}
+            {orderSql}
             LIMIT @GioiHan OFFSET @BoQua;
             """,
             new
@@ -1010,6 +1313,8 @@ public sealed partial class DatabaseService
                    thoi_gian AS ThoiGian,
                    tong_tien_hoa_don AS TongTienHoaDon,
                    so_tien_thanh_toan AS SoTienThanhToan,
+                   GREATEST(0, cong_no_sau - cong_no_truoc) AS GhiNo,
+                   GREATEST(0, cong_no_truoc - cong_no_sau) AS GhiCo,
                    tien_thanh_toan_thuc_te AS TienThanhToanThucTe,
                    tien_tra_truoc_su_dung AS TienTraTruocSuDung,
                    nguon_tien_tt AS NguonTienThanhToan,
@@ -1028,13 +1333,15 @@ public sealed partial class DatabaseService
         uint doiTacId,
         DateTime? tuNgay,
         DateTime? denNgay,
-        string? keyword)
+        string? keyword,
+        string? loaiFilter = null)
     {
         await EnsureDebtSnapshotSchemaAsync();
 
         var bang = TenBangSnapshot(laKhachHang);
         var cot = CotDoiTac(laKhachHang);
         var tuKhoa = string.IsNullOrWhiteSpace(keyword) ? string.Empty : keyword.Trim();
+        var locLoaiSql = DieuKienLocLoaiSnapshot(loaiFilter);
 
         await using var connection = await OpenAsync();
 
@@ -1044,7 +1351,8 @@ public sealed partial class DatabaseService
             WHERE {cot}=@Id
               AND (@Tu IS NULL OR thoi_gian >= @Tu)
               AND (@Den IS NULL OR thoi_gian < @Den)
-              AND (@TuKhoa = '' OR ma_chung_tu LIKE CONCAT('%', @TuKhoa, '%'));
+              AND (@TuKhoa = '' OR ma_chung_tu LIKE CONCAT('%', @TuKhoa, '%'))
+              {locLoaiSql};
             """,
             new
             {
@@ -1075,6 +1383,8 @@ public sealed partial class DatabaseService
                    thoi_gian AS ThoiGian,
                    tong_tien_hoa_don AS TongTienHoaDon,
                    so_tien_thanh_toan AS SoTienThanhToan,
+                   GREATEST(0, cong_no_sau - cong_no_truoc) AS GhiNo,
+                   GREATEST(0, cong_no_truoc - cong_no_sau) AS GhiCo,
                    tien_thanh_toan_thuc_te AS TienThanhToanThucTe,
                    tien_tra_truoc_su_dung AS TienTraTruocSuDung,
                    nguon_tien_tt AS NguonTienThanhToan,

@@ -342,6 +342,16 @@ public partial class LichSuThanhToanKhachHangWindow : Window
             return;
         }
 
+        if (record.LaPhieuQuyDocLap)
+        {
+            var dialogBao = new ConfirmationWindow(
+                "Không thể hủy trực tiếp tại đây",
+                $"Phiếu thu {record.MaGiaoDich} được đồng bộ từ Sổ quỹ / import. Vui lòng thao tác trong màn hình Sổ quỹ.",
+                "Đóng");
+            await dialogBao.ShowDialog<bool>(this);
+            return;
+        }
+
         var huyWindow = new HuyThanhToanCongNoWindow(record, $"{_customerCode} - {_customerName}");
         var lyDo = await huyWindow.ShowDialog<string?>(this);
 

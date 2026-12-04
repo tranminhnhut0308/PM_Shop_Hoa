@@ -84,9 +84,34 @@ public sealed partial class KhachHangDetailViewModel : ObservableObject
 
     public int SnapshotPage { get; private set; } = 1;
 
-    public int SnapshotPageSize { get; private set; } = 10;
+    public int SnapshotPageSize { get; private set; } = 20;
 
     public int SnapshotTotalCount { get; private set; }
+
+    /// <summary>
+    /// Mặc định sắp xếp tăng dần theo thời gian (Cũ → Mới) để theo dõi
+    /// quá trình phát sinh hóa đơn, phiếu thu và biến động công nợ theo đúng dòng thời gian.
+    /// </summary>
+    public bool SnapshotSapXepTangDan { get; private set; } = true;
+
+    public string SnapshotSortButtonText => SnapshotSapXepTangDan
+        ? "↑ Thời gian: Cũ → Mới"
+        : "↓ Thời gian: Mới → Cũ";
+
+    public string SnapshotLoaiFilter { get; private set; } = "TAT_CA";
+
+    public bool IsFilterTatCa => SnapshotLoaiFilter == "TAT_CA";
+
+    public bool IsFilterHoaDon => SnapshotLoaiFilter == "HOA_DON";
+
+    public bool IsFilterPhieuThu => SnapshotLoaiFilter == "PHIEU_THU";
+
+    public string SnapshotRongText => SnapshotLoaiFilter switch
+    {
+        "HOA_DON" => "Khách hàng chưa có hóa đơn bán hàng nào.",
+        "PHIEU_THU" => "Khách hàng chưa có phiếu thu công nợ nào.",
+        _ => "Chưa có giao dịch công nợ nào được ghi nhận."
+    };
 
     public int SnapshotTotalPages =>
         Math.Max(1, (int)Math.Ceiling(SnapshotTotalCount / (double)SnapshotPageSize));
@@ -103,8 +128,42 @@ public sealed partial class KhachHangDetailViewModel : ObservableObject
         {
             var batDau = SnapshotTotalCount == 0 ? 0 : (SnapshotPage - 1) * SnapshotPageSize + 1;
             var ketThuc = Math.Min(batDau + SnapshotCongNos.Count - 1, SnapshotTotalCount);
-            return $"Hiển thị {batDau:N0}–{ketThuc:N0} / {SnapshotTotalCount:N0} giao dịch";
+            var nhanLoai = SnapshotLoaiFilter switch
+            {
+                "HOA_DON" => "hóa đơn",
+                "PHIEU_THU" => "phiếu thu",
+                _ => "giao dịch (Hóa đơn & Phiếu thu)"
+            };
+            return $"Hiển thị {batDau:N0}–{ketThuc:N0} / {SnapshotTotalCount:N0} {nhanLoai}";
         }
+    }
+
+    public void DaoChieuSapXepSnapshot()
+    {
+        SnapshotSapXepTangDan = !SnapshotSapXepTangDan;
+        OnPropertyChanged(nameof(SnapshotSapXepTangDan));
+        OnPropertyChanged(nameof(SnapshotSortButtonText));
+    }
+
+    public void DatLocLoaiSnapshot(string? loai)
+    {
+        var normalized = (loai ?? "TAT_CA").Trim().ToUpperInvariant() switch
+        {
+            "HOA_DON" => "HOA_DON",
+            "PHIEU_THU" => "PHIEU_THU",
+            _ => "TAT_CA"
+        };
+
+        if (SnapshotLoaiFilter == normalized)
+            return;
+
+        SnapshotLoaiFilter = normalized;
+        OnPropertyChanged(nameof(SnapshotLoaiFilter));
+        OnPropertyChanged(nameof(IsFilterTatCa));
+        OnPropertyChanged(nameof(IsFilterHoaDon));
+        OnPropertyChanged(nameof(IsFilterPhieuThu));
+        OnPropertyChanged(nameof(SnapshotRongText));
+        OnPropertyChanged(nameof(SnapshotRangeText));
     }
 
     public TongHopSnapshotCongNo? SnapshotTongHop { get; private set; }

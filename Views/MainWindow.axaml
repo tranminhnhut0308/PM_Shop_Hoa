@@ -3602,20 +3602,91 @@
 
                                 <!-- LỊCH SỬ CÔNG NỢ VÀ THANH TOÁN (Issue #142) -->
                                 <StackPanel Spacing="6" Margin="0,4,0,0">
-                                  <Grid ColumnDefinitions="*,Auto">
-                                    <TextBlock Text="Lịch sử công nợ và thanh toán" FontWeight="Bold" FontSize="13" Foreground="#163F38" />
-                                    <Button Grid.Column="1" Content="⇩ Xuất file công nợ"
-                                      Padding="10,6" CornerRadius="8" FontSize="11.5"
-                                      Background="White" Foreground="#087F6E"
-                                      BorderBrush="#087F6E" BorderThickness="1"
-                                      Cursor="Hand" ToolTip.Tip="Chỉ xuất công nợ của khách hàng đang chọn"
-                                      Command="{Binding ElementName=RootWindow, Path=DataContext.XuatCongNoKhachHangCommand}"
-                                      CommandParameter="{Binding}" />
+                                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                    <StackPanel VerticalAlignment="Center" Spacing="2">
+                                      <TextBlock Text="Lịch sử công nợ và thanh toán" FontWeight="Bold" FontSize="13" Foreground="#163F38" />
+                                      <TextBlock Text="Gộp hóa đơn bán hàng và phiếu thu, sắp xếp theo dòng thời gian để theo dõi quá trình thanh toán và công nợ"
+                                        FontSize="11" Foreground="#61736E" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <WrapPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
+                                      <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,0,8,0" VerticalAlignment="Center">
+                                        <Button Content="Tất cả" Padding="9,5" CornerRadius="7" FontSize="11.5" BorderThickness="1" Cursor="Hand"
+                                          Classes.active="{Binding Detail.IsFilterTatCa}"
+                                          Command="{Binding ElementName=RootWindow, Path=DataContext.CustomerSnapshotLocLoaiCommand}"
+                                          CommandParameter="TAT_CA">
+                                          <Button.Styles>
+                                            <Style Selector="Button">
+                                              <Setter Property="Background" Value="White" />
+                                              <Setter Property="Foreground" Value="#344B45" />
+                                              <Setter Property="BorderBrush" Value="#D5E3DF" />
+                                            </Style>
+                                            <Style Selector="Button.active">
+                                              <Setter Property="Background" Value="#087F6E" />
+                                              <Setter Property="Foreground" Value="White" />
+                                              <Setter Property="BorderBrush" Value="#087F6E" />
+                                              <Setter Property="FontWeight" Value="SemiBold" />
+                                            </Style>
+                                          </Button.Styles>
+                                        </Button>
+                                        <Button Content="Hóa đơn" Padding="9,5" CornerRadius="7" FontSize="11.5" BorderThickness="1" Cursor="Hand"
+                                          Classes.active="{Binding Detail.IsFilterHoaDon}"
+                                          Command="{Binding ElementName=RootWindow, Path=DataContext.CustomerSnapshotLocLoaiCommand}"
+                                          CommandParameter="HOA_DON">
+                                          <Button.Styles>
+                                            <Style Selector="Button">
+                                              <Setter Property="Background" Value="White" />
+                                              <Setter Property="Foreground" Value="#344B45" />
+                                              <Setter Property="BorderBrush" Value="#D5E3DF" />
+                                            </Style>
+                                            <Style Selector="Button.active">
+                                              <Setter Property="Background" Value="#087F6E" />
+                                              <Setter Property="Foreground" Value="White" />
+                                              <Setter Property="BorderBrush" Value="#087F6E" />
+                                              <Setter Property="FontWeight" Value="SemiBold" />
+                                            </Style>
+                                          </Button.Styles>
+                                        </Button>
+                                        <Button Content="Phiếu thu" Padding="9,5" CornerRadius="7" FontSize="11.5" BorderThickness="1" Cursor="Hand"
+                                          Classes.active="{Binding Detail.IsFilterPhieuThu}"
+                                          Command="{Binding ElementName=RootWindow, Path=DataContext.CustomerSnapshotLocLoaiCommand}"
+                                          CommandParameter="PHIEU_THU">
+                                          <Button.Styles>
+                                            <Style Selector="Button">
+                                              <Setter Property="Background" Value="White" />
+                                              <Setter Property="Foreground" Value="#344B45" />
+                                              <Setter Property="BorderBrush" Value="#D5E3DF" />
+                                            </Style>
+                                            <Style Selector="Button.active">
+                                              <Setter Property="Background" Value="#027A48" />
+                                              <Setter Property="Foreground" Value="White" />
+                                              <Setter Property="BorderBrush" Value="#027A48" />
+                                              <Setter Property="FontWeight" Value="SemiBold" />
+                                            </Style>
+                                          </Button.Styles>
+                                        </Button>
+                                      </StackPanel>
+
+                                      <Button Content="{Binding Detail.SnapshotSortButtonText}"
+                                        Margin="0,0,8,0" Padding="10,6" CornerRadius="8" FontSize="11.5"
+                                        Background="#F3F8F6" Foreground="#163F38"
+                                        BorderBrush="#CFE1DB" BorderThickness="1"
+                                        Cursor="Hand"
+                                        ToolTip.Tip="Chuyển đổi thứ tự sắp xếp thời gian giữa Cũ → Mới và Mới → Cũ"
+                                        Command="{Binding ElementName=RootWindow, Path=DataContext.CustomerSnapshotDaoChieuSapXepCommand}" />
+
+                                      <Button Content="⇩ Xuất file công nợ"
+                                        Padding="10,6" CornerRadius="8" FontSize="11.5"
+                                        Background="White" Foreground="#087F6E"
+                                        BorderBrush="#087F6E" BorderThickness="1"
+                                        Cursor="Hand" ToolTip.Tip="Chỉ xuất công nợ của khách hàng đang chọn"
+                                        Command="{Binding ElementName=RootWindow, Path=DataContext.XuatCongNoKhachHangCommand}"
+                                        CommandParameter="{Binding}" />
+                                    </WrapPanel>
                                   </Grid>
 
                                   <Border Background="#F8FAFA" CornerRadius="8" Padding="12,10"
                                     IsVisible="{Binding !Detail.HasSnapshotCongNo}">
-                                    <TextBlock Text="Chưa có giao dịch công nợ nào được ghi nhận."
+                                    <TextBlock Text="{Binding Detail.SnapshotRongText}"
                                       Foreground="#61736E" FontSize="12" FontStyle="Italic" />
                                   </Border>
 
@@ -3625,19 +3696,108 @@
                                     <DataGrid ItemsSource="{Binding Detail.SnapshotCongNos}"
                                       AutoGenerateColumns="False" IsReadOnly="True"
                                       CanUserResizeColumns="True" GridLinesVisibility="Horizontal"
-                                      BorderThickness="0" MaxHeight="300" FontSize="12"
+                                      BorderThickness="0" MaxHeight="340" FontSize="12"
                                       HorizontalScrollBarVisibility="Auto"
                                       VerticalScrollBarVisibility="Auto">
                                       <DataGrid.Columns>
-                                        <DataGridTextColumn Header="Mã hóa đơn / phiếu thu" Binding="{Binding MaChungTu}" Width="170" />
-                                        <DataGridTextColumn Header="Thời gian" Binding="{Binding ThoiGianHienThi}" Width="140" />
-                                        <DataGridTextColumn Header="Loại" Binding="{Binding LoaiGiaoDichHienThi}" Width="100" />
+                                        <DataGridTextColumn Header="Thời gian" Binding="{Binding ThoiGianHienThi}" Width="135" />
+                                        <DataGridTextColumn Header="Mã hóa đơn / phiếu thu" Binding="{Binding MaChungTu}" Width="165" />
+                                        <DataGridTemplateColumn Header="Loại" Width="105">
+                                          <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate x:DataType="models:SnapshotCongNo">
+                                              <Border CornerRadius="6" Padding="8,3"
+                                                HorizontalAlignment="Left" VerticalAlignment="Center" Margin="6,0,0,0"
+                                                Classes.isHoaDon="{Binding LaHoaDon}"
+                                                Classes.isPhieuThu="{Binding LaPhieuThu}">
+                                                <Border.Styles>
+                                                  <Style Selector="Border">
+                                                    <Setter Property="Background" Value="#FEF3C7" />
+                                                  </Style>
+                                                  <Style Selector="Border.isHoaDon">
+                                                    <Setter Property="Background" Value="#E6F4F1" />
+                                                  </Style>
+                                                  <Style Selector="Border.isPhieuThu">
+                                                    <Setter Property="Background" Value="#ECFDF3" />
+                                                  </Style>
+                                                </Border.Styles>
+                                                <TextBlock Text="{Binding LoaiChungTuHienThi}" FontSize="11" FontWeight="SemiBold"
+                                                  Classes.isHoaDon="{Binding LaHoaDon}"
+                                                  Classes.isPhieuThu="{Binding LaPhieuThu}">
+                                                  <TextBlock.Styles>
+                                                    <Style Selector="TextBlock">
+                                                      <Setter Property="Foreground" Value="#B45309" />
+                                                    </Style>
+                                                    <Style Selector="TextBlock.isHoaDon">
+                                                      <Setter Property="Foreground" Value="#0B6A5C" />
+                                                    </Style>
+                                                    <Style Selector="TextBlock.isPhieuThu">
+                                                      <Setter Property="Foreground" Value="#027A48" />
+                                                    </Style>
+                                                  </TextBlock.Styles>
+                                                </TextBlock>
+                                              </Border>
+                                            </DataTemplate>
+                                          </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
                                         <DataGridTextColumn Header="Tổng tiền hóa đơn" Binding="{Binding TongTienHoaDonText}" Width="140" />
                                         <DataGridTextColumn Header="Số tiền thanh toán" Binding="{Binding SoTienThanhToanText}" Width="140" />
-                                        <DataGridTextColumn Header="Nợ phát sinh" Binding="{Binding GhiNoText}" Width="125" />
-                                        <DataGridTextColumn Header="Nợ giảm" Binding="{Binding GhiCoText}" Width="125" />
+                                        <DataGridTemplateColumn Header="Nợ phát sinh" Width="125">
+                                          <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate x:DataType="models:SnapshotCongNo">
+                                              <TextBlock Text="{Binding GhiNoText}" FontSize="12"
+                                                HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"
+                                                Classes.coGiaTri="{Binding CoGhiNo}">
+                                                <TextBlock.Styles>
+                                                  <Style Selector="TextBlock">
+                                                    <Setter Property="Foreground" Value="#98A2B3" />
+                                                  </Style>
+                                                  <Style Selector="TextBlock.coGiaTri">
+                                                    <Setter Property="Foreground" Value="#D64545" />
+                                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                                  </Style>
+                                                </TextBlock.Styles>
+                                              </TextBlock>
+                                            </DataTemplate>
+                                          </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTemplateColumn Header="Nợ giảm" Width="125">
+                                          <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate x:DataType="models:SnapshotCongNo">
+                                              <TextBlock Text="{Binding GhiCoText}" FontSize="12"
+                                                HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"
+                                                Classes.coGiaTri="{Binding CoGhiCo}">
+                                                <TextBlock.Styles>
+                                                  <Style Selector="TextBlock">
+                                                    <Setter Property="Foreground" Value="#98A2B3" />
+                                                  </Style>
+                                                  <Style Selector="TextBlock.coGiaTri">
+                                                    <Setter Property="Foreground" Value="#027A48" />
+                                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                                  </Style>
+                                                </TextBlock.Styles>
+                                              </TextBlock>
+                                            </DataTemplate>
+                                          </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
                                         <DataGridTextColumn Header="Nguồn tiền TT" Binding="{Binding NguonTienHienThi}" Width="135" />
-                                        <DataGridTextColumn Header="Số tiền còn nợ tại thời điểm tạo hóa đơn/thu nợ" Binding="{Binding CongNoSauText}" Width="210" />
+                                        <DataGridTemplateColumn Header="Còn nợ sau giao dịch" Width="160">
+                                          <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate x:DataType="models:SnapshotCongNo">
+                                              <TextBlock Text="{Binding CongNoSauText}" FontSize="12" FontWeight="SemiBold"
+                                                HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"
+                                                Classes.conNo="{Binding CoCongNoSau}">
+                                                <TextBlock.Styles>
+                                                  <Style Selector="TextBlock">
+                                                    <Setter Property="Foreground" Value="#087F6E" />
+                                                  </Style>
+                                                  <Style Selector="TextBlock.conNo">
+                                                    <Setter Property="Foreground" Value="#D64545" />
+                                                  </Style>
+                                                </TextBlock.Styles>
+                                              </TextBlock>
+                                            </DataTemplate>
+                                          </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
                                         <DataGridTextColumn Header="Số dư trả trước" Binding="{Binding SoDuTraTruocSauText}" Width="130" />
                                         <DataGridTemplateColumn Header="Thao tác" Width="110">
                                           <DataGridTemplateColumn.CellTemplate>
@@ -5135,45 +5295,211 @@
                                    </Border>
                                  </StackPanel>
 
-                                <TextBlock Text="Lịch sử công nợ và thanh toán" Foreground="#61736E"
-                                  FontSize="12" Margin="0,4,0,0" />
+                                <StackPanel Spacing="6" Margin="0,4,0,0">
+                                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                    <StackPanel VerticalAlignment="Center" Spacing="2">
+                                      <TextBlock Text="Lịch sử công nợ và thanh toán" FontWeight="Bold" FontSize="13" Foreground="#163F38" />
+                                      <TextBlock Text="Gộp phiếu nhập hàng và phiếu chi, sắp xếp theo dòng thời gian để theo dõi quá trình thanh toán và công nợ"
+                                        FontSize="11" Foreground="#61736E" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <WrapPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
+                                      <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,0,8,0" VerticalAlignment="Center">
+                                        <Button Content="Tất cả" Padding="9,5" CornerRadius="7" FontSize="11.5" BorderThickness="1" Cursor="Hand"
+                                          Classes.active="{Binding Detail.IsFilterTatCa}"
+                                          Command="{Binding ElementName=RootWindow, Path=DataContext.SupplierSnapshotLocLoaiCommand}"
+                                          CommandParameter="TAT_CA">
+                                          <Button.Styles>
+                                            <Style Selector="Button">
+                                              <Setter Property="Background" Value="White" />
+                                              <Setter Property="Foreground" Value="#344B45" />
+                                              <Setter Property="BorderBrush" Value="#D5E3DF" />
+                                            </Style>
+                                            <Style Selector="Button.active">
+                                              <Setter Property="Background" Value="#087F6E" />
+                                              <Setter Property="Foreground" Value="White" />
+                                              <Setter Property="BorderBrush" Value="#087F6E" />
+                                              <Setter Property="FontWeight" Value="SemiBold" />
+                                            </Style>
+                                          </Button.Styles>
+                                        </Button>
+                                        <Button Content="Phiếu nhập" Padding="9,5" CornerRadius="7" FontSize="11.5" BorderThickness="1" Cursor="Hand"
+                                          Classes.active="{Binding Detail.IsFilterPhieuNhap}"
+                                          Command="{Binding ElementName=RootWindow, Path=DataContext.SupplierSnapshotLocLoaiCommand}"
+                                          CommandParameter="PHIEU_NHAP">
+                                          <Button.Styles>
+                                            <Style Selector="Button">
+                                              <Setter Property="Background" Value="White" />
+                                              <Setter Property="Foreground" Value="#344B45" />
+                                              <Setter Property="BorderBrush" Value="#D5E3DF" />
+                                            </Style>
+                                            <Style Selector="Button.active">
+                                              <Setter Property="Background" Value="#087F6E" />
+                                              <Setter Property="Foreground" Value="White" />
+                                              <Setter Property="BorderBrush" Value="#087F6E" />
+                                              <Setter Property="FontWeight" Value="SemiBold" />
+                                            </Style>
+                                          </Button.Styles>
+                                        </Button>
+                                        <Button Content="Phiếu chi" Padding="9,5" CornerRadius="7" FontSize="11.5" BorderThickness="1" Cursor="Hand"
+                                          Classes.active="{Binding Detail.IsFilterPhieuChi}"
+                                          Command="{Binding ElementName=RootWindow, Path=DataContext.SupplierSnapshotLocLoaiCommand}"
+                                          CommandParameter="PHIEU_CHI">
+                                          <Button.Styles>
+                                            <Style Selector="Button">
+                                              <Setter Property="Background" Value="White" />
+                                              <Setter Property="Foreground" Value="#344B45" />
+                                              <Setter Property="BorderBrush" Value="#D5E3DF" />
+                                            </Style>
+                                            <Style Selector="Button.active">
+                                              <Setter Property="Background" Value="#027A48" />
+                                              <Setter Property="Foreground" Value="White" />
+                                              <Setter Property="BorderBrush" Value="#027A48" />
+                                              <Setter Property="FontWeight" Value="SemiBold" />
+                                            </Style>
+                                          </Button.Styles>
+                                        </Button>
+                                      </StackPanel>
 
-                                <TextBlock Text="{Binding Detail.LichSuCongNoRongText}"
-                                  IsVisible="{Binding !Detail.HasSnapshotCongNo}"
-                                  Foreground="#98A2B3" FontSize="13" Margin="0,4,0,0" />
+                                      <Button Content="{Binding Detail.SnapshotSortButtonText}"
+                                        Padding="10,6" CornerRadius="8" FontSize="11.5"
+                                        Background="#F3F8F6" Foreground="#163F38"
+                                        BorderBrush="#CFE1DB" BorderThickness="1"
+                                        Cursor="Hand"
+                                        ToolTip.Tip="Chuyển đổi thứ tự sắp xếp thời gian giữa Cũ → Mới và Mới → Cũ"
+                                        Command="{Binding ElementName=RootWindow, Path=DataContext.SupplierSnapshotDaoChieuSapXepCommand}" />
+                                    </WrapPanel>
+                                  </Grid>
 
-                                <Border Background="White" CornerRadius="8" BorderBrush="#E2ECE8"
-                                  BorderThickness="1" Padding="4"
-                                  IsVisible="{Binding Detail.HasSnapshotCongNo}">
-                                  <DataGrid ItemsSource="{Binding Detail.SnapshotCongNos}"
-                                    AutoGenerateColumns="False" IsReadOnly="True"
-                                    CanUserResizeColumns="True" GridLinesVisibility="Horizontal"
-                                    BorderThickness="0" MaxHeight="300" FontSize="12"
-                                    HorizontalScrollBarVisibility="Auto"
-                                    VerticalScrollBarVisibility="Auto">
-                                    <DataGrid.Columns>
-                                      <DataGridTextColumn Header="Mã hóa đơn / phiếu thanh toán" Binding="{Binding MaChungTu}" Width="180" />
-                                      <DataGridTextColumn Header="Thời gian" Binding="{Binding ThoiGianHienThi}" Width="140" />
-                                      <DataGridTextColumn Header="Loại" Binding="{Binding LoaiGiaoDichHienThi}" Width="105" />
-                                      <DataGridTextColumn Header="Tổng tiền hóa đơn" Binding="{Binding TongTienHoaDonText}" Width="140" />
-                                      <DataGridTextColumn Header="Số tiền thanh toán" Binding="{Binding SoTienThanhToanText}" Width="140" />
-                                      <DataGridTextColumn Header="Nguồn tiền TT" Binding="{Binding NguonTienHienThi}" Width="135" />
-                                      <DataGridTextColumn Header="Số tiền còn nợ tại thời điểm tạo phiếu/thanh toán" Binding="{Binding CongNoSauText}" Width="210" />
-                                      <DataGridTextColumn Header="Số dư trả trước" Binding="{Binding SoDuTraTruocSauText}" Width="130" />
-                                      <DataGridTemplateColumn Header="Thao tác" Width="110">
-                                        <DataGridTemplateColumn.CellTemplate>
-                                          <DataTemplate x:DataType="models:SnapshotCongNo">
-                                            <Button Content="Xem chi tiết" FontSize="11" Padding="6,3"
-                                              Background="#F3F8F6" Foreground="#087F6E"
-                                              BorderThickness="0" CornerRadius="6"
-                                              Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).XemChiTietSnapshotNhaCungCapCommand}"
-                                              CommandParameter="{Binding}" />
-                                          </DataTemplate>
-                                        </DataGridTemplateColumn.CellTemplate>
-                                      </DataGridTemplateColumn>
-                                    </DataGrid.Columns>
-                                  </DataGrid>
-                                </Border>
+                                  <Border Background="#F8FAFA" CornerRadius="8" Padding="12,10"
+                                    IsVisible="{Binding !Detail.HasSnapshotCongNo}">
+                                    <TextBlock Text="{Binding Detail.SnapshotRongText}"
+                                      Foreground="#61736E" FontSize="12" FontStyle="Italic" />
+                                  </Border>
+
+                                  <Border Background="White" CornerRadius="8" BorderBrush="#E2ECE8"
+                                    BorderThickness="1" Padding="4"
+                                    IsVisible="{Binding Detail.HasSnapshotCongNo}">
+                                    <DataGrid ItemsSource="{Binding Detail.SnapshotCongNos}"
+                                      AutoGenerateColumns="False" IsReadOnly="True"
+                                      CanUserResizeColumns="True" GridLinesVisibility="Horizontal"
+                                      BorderThickness="0" MaxHeight="340" FontSize="12"
+                                      HorizontalScrollBarVisibility="Auto"
+                                      VerticalScrollBarVisibility="Auto">
+                                      <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Thời gian" Binding="{Binding ThoiGianHienThi}" Width="135" />
+                                        <DataGridTextColumn Header="Mã phiếu nhập / phiếu chi" Binding="{Binding MaChungTu}" Width="175" />
+                                        <DataGridTemplateColumn Header="Loại" Width="105">
+                                          <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate x:DataType="models:SnapshotCongNo">
+                                              <Border CornerRadius="6" Padding="8,3"
+                                                HorizontalAlignment="Left" VerticalAlignment="Center" Margin="6,0,0,0"
+                                                Classes.isHoaDon="{Binding LaHoaDon}"
+                                                Classes.isPhieuThu="{Binding LaPhieuThu}">
+                                                <Border.Styles>
+                                                  <Style Selector="Border">
+                                                    <Setter Property="Background" Value="#FEF3C7" />
+                                                  </Style>
+                                                  <Style Selector="Border.isHoaDon">
+                                                    <Setter Property="Background" Value="#E6F4F1" />
+                                                  </Style>
+                                                  <Style Selector="Border.isPhieuThu">
+                                                    <Setter Property="Background" Value="#ECFDF3" />
+                                                  </Style>
+                                                </Border.Styles>
+                                                <TextBlock Text="{Binding LoaiChungTuHienThi}" FontSize="11" FontWeight="SemiBold"
+                                                  Classes.isHoaDon="{Binding LaHoaDon}"
+                                                  Classes.isPhieuThu="{Binding LaPhieuThu}">
+                                                  <TextBlock.Styles>
+                                                    <Style Selector="TextBlock">
+                                                      <Setter Property="Foreground" Value="#B45309" />
+                                                    </Style>
+                                                    <Style Selector="TextBlock.isHoaDon">
+                                                      <Setter Property="Foreground" Value="#0B6A5C" />
+                                                    </Style>
+                                                    <Style Selector="TextBlock.isPhieuThu">
+                                                      <Setter Property="Foreground" Value="#027A48" />
+                                                    </Style>
+                                                  </TextBlock.Styles>
+                                                </TextBlock>
+                                              </Border>
+                                            </DataTemplate>
+                                          </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTextColumn Header="Tổng tiền phiếu nhập" Binding="{Binding TongTienHoaDonText}" Width="145" />
+                                        <DataGridTextColumn Header="Số tiền thanh toán" Binding="{Binding SoTienThanhToanText}" Width="140" />
+                                        <DataGridTemplateColumn Header="Nợ phát sinh" Width="125">
+                                          <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate x:DataType="models:SnapshotCongNo">
+                                              <TextBlock Text="{Binding GhiNoText}" FontSize="12"
+                                                HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"
+                                                Classes.coGiaTri="{Binding CoGhiNo}">
+                                                <TextBlock.Styles>
+                                                  <Style Selector="TextBlock">
+                                                    <Setter Property="Foreground" Value="#98A2B3" />
+                                                  </Style>
+                                                  <Style Selector="TextBlock.coGiaTri">
+                                                    <Setter Property="Foreground" Value="#D64545" />
+                                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                                  </Style>
+                                                </TextBlock.Styles>
+                                              </TextBlock>
+                                            </DataTemplate>
+                                          </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTemplateColumn Header="Nợ giảm" Width="125">
+                                          <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate x:DataType="models:SnapshotCongNo">
+                                              <TextBlock Text="{Binding GhiCoText}" FontSize="12"
+                                                HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"
+                                                Classes.coGiaTri="{Binding CoGhiCo}">
+                                                <TextBlock.Styles>
+                                                  <Style Selector="TextBlock">
+                                                    <Setter Property="Foreground" Value="#98A2B3" />
+                                                  </Style>
+                                                  <Style Selector="TextBlock.coGiaTri">
+                                                    <Setter Property="Foreground" Value="#027A48" />
+                                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                                  </Style>
+                                                </TextBlock.Styles>
+                                              </TextBlock>
+                                            </DataTemplate>
+                                          </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTextColumn Header="Nguồn tiền TT" Binding="{Binding NguonTienHienThi}" Width="135" />
+                                        <DataGridTemplateColumn Header="Còn nợ sau giao dịch" Width="160">
+                                          <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate x:DataType="models:SnapshotCongNo">
+                                              <TextBlock Text="{Binding CongNoSauText}" FontSize="12" FontWeight="SemiBold"
+                                                HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"
+                                                Classes.conNo="{Binding CoCongNoSau}">
+                                                <TextBlock.Styles>
+                                                  <Style Selector="TextBlock">
+                                                    <Setter Property="Foreground" Value="#087F6E" />
+                                                  </Style>
+                                                  <Style Selector="TextBlock.conNo">
+                                                    <Setter Property="Foreground" Value="#D64545" />
+                                                  </Style>
+                                                </TextBlock.Styles>
+                                              </TextBlock>
+                                            </DataTemplate>
+                                          </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTextColumn Header="Số dư trả trước" Binding="{Binding SoDuTraTruocSauText}" Width="130" />
+                                        <DataGridTemplateColumn Header="Thao tác" Width="110">
+                                          <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate x:DataType="models:SnapshotCongNo">
+                                              <Button Content="Xem chi tiết" FontSize="11" Padding="6,3"
+                                                Background="#F3F8F6" Foreground="#087F6E"
+                                                BorderThickness="0" CornerRadius="6"
+                                                Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).XemChiTietSnapshotNhaCungCapCommand}"
+                                                CommandParameter="{Binding}" />
+                                            </DataTemplate>
+                                          </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                      </DataGrid.Columns>
+                                    </DataGrid>
+                                  </Border>
+                                </StackPanel>
 
                                 <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center"
                                   IsVisible="{Binding Detail.HasSnapshotCongNo}">
