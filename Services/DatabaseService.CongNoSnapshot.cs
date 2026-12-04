@@ -450,7 +450,8 @@ public sealed partial class DatabaseService
                    COALESCE(ghi_chu, '') AS GhiChu
             FROM lich_su_thanh_toan_cong_no_khach_hang
             WHERE khach_hang_id=@Id
-              AND COALESCE(trang_thai,'HOAN_THANH')='HOAN_THANH';
+              AND CONVERT(COALESCE(trang_thai,'HOAN_THANH') USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                  = _utf8mb4'HOAN_THANH' COLLATE utf8mb4_unicode_ci;
             """, new { Id = khachHangId }, transaction)).AsList();
 
         var maPhieuThuDaCo = new HashSet<string>(
@@ -490,11 +491,14 @@ public sealed partial class DatabaseService
                        COALESCE(pc.ghi_chu, pc.noi_dung, '') AS GhiChu
                 FROM phieu_chi pc
                 LEFT JOIN nhom_chi_phi ncp ON ncp.id = pc.nhom_chi_phi_id
-                WHERE pc.loai_phieu = 'THU'
-                  AND COALESCE(pc.trang_thai, 'HOAN_THANH') = 'HOAN_THANH'
+                WHERE CONVERT(pc.loai_phieu USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                          = CONVERT(CONCAT('T','HU') USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                  AND CONVERT(COALESCE(pc.trang_thai, 'HOAN_THANH') USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                          = _utf8mb4'HOAN_THANH' COLLATE utf8mb4_unicode_ci
                   AND CONVERT(TRIM(COALESCE(pc.nguoi_nop_nhan, '')) USING utf8mb4) COLLATE utf8mb4_unicode_ci
                       = CONVERT(@TenKhach USING utf8mb4) COLLATE utf8mb4_unicode_ci
-                  AND (ncp.ten_nhom IS NULL OR ncp.ten_nhom = 'Thu khách hàng');
+                  AND (ncp.ten_nhom IS NULL OR CONVERT(ncp.ten_nhom USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                          = CONVERT(CONCAT('Thu', ' khách hàng') USING utf8mb4) COLLATE utf8mb4_unicode_ci);
                 """,
                 new { TenKhach = tenKhach }, transaction)).AsList();
 
@@ -549,18 +553,24 @@ public sealed partial class DatabaseService
                        SELECT SUM(tt.so_tien)
                        FROM thanh_toan tt
                        WHERE tt.hoa_don_id = hd.id
-                         AND COALESCE(tt.trang_thai, 'HOAN_THANH') = 'HOAN_THANH'
+                         AND CONVERT(COALESCE(tt.trang_thai, 'HOAN_THANH') USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                               = _utf8mb4'HOAN_THANH' COLLATE utf8mb4_unicode_ci
                    ), 0) AS PhanBoPhieuThu,
                    COALESCE((
                        SELECT SUM(lt.so_tien)
                        FROM lich_su_tra_truoc_khach_hang lt
                        WHERE lt.khach_hang_id = hd.khach_hang_id
-                         AND lt.ma_chung_tu = hd.ma_hoa_don
-                         AND lt.loai_giao_dich = 'CAN_TRU_HOA_DON'
+                         AND CONVERT(lt.ma_chung_tu USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                               = CONVERT(hd.ma_hoa_don USING utf8mb4) COLLATE utf8mb4_unicode_ci
+              AND CONVERT(lt.loai_giao_dich USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                    = _utf8mb4'CAN_TRU_HOA_DON' COLLATE utf8mb4_unicode_ci
                    ), 0) AS CanTruTraTruoc
             FROM hoa_don_ban_hang hd
             WHERE hd.khach_hang_id=@Id
-              AND COALESCE(hd.trang_thai_hoa_don,'HOAN_THANH') NOT IN ('DA_HUY','HUY','LUU_TAM');
+              AND CONVERT(COALESCE(hd.trang_thai_hoa_don,'HOAN_THANH') USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                    NOT IN (CONVERT(CONCAT('DA', '_HUY') USING utf8mb4) COLLATE utf8mb4_unicode_ci,
+                            CONVERT('HUY' USING utf8mb4) COLLATE utf8mb4_unicode_ci,
+                            CONVERT('LUU_TAM' USING utf8mb4) COLLATE utf8mb4_unicode_ci);
             """, new { Id = khachHangId }, transaction)).AsList();
 
         var coPhieuQuyImportDocLap = phieuQuyDocLap.Count > 0;
