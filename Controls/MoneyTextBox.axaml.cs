@@ -167,8 +167,7 @@ public partial class MoneyTextBox : UserControl
         if (_isEditing || Input.IsFocused)
         {
             var currentText = Input.Text ?? string.Empty;
-            var caretOverride = NumericTextEdit.ConsumePendingCaretOverride(Input);
-            var effectiveCaret = caretOverride ?? Input.CaretIndex;
+            var effectiveCaret = Input.CaretIndex;
 
             var cleaned = new System.Text.StringBuilder(currentText.Length);
             var cleanedCaret = 0;
@@ -283,7 +282,8 @@ public partial class MoneyTextBox : UserControl
 
     private void SyncFromValue()
     {
-        if (_isEditing)
+        // Không ghi đè nội dung người dùng đang gõ, kể cả khi cờ GotFocus chưa kịp chạy.
+        if (_isEditing || Input.IsFocused)
             return;
 
         var formatted = MoneyInput.Format(Value);

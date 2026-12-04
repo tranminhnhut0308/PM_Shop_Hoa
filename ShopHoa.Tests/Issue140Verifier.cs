@@ -19,7 +19,7 @@ internal static class Issue140Verifier
     public static int RunPaymentInputOnly()
     {
         EnsureApp();
-        return VerifyPaymentAmount() ? 0 : 1;
+        return VerifyPaymentAmount() && VerifyPaymentAcceptance() ? 0 : 1;
     }
 
     public static bool Run()
@@ -35,7 +35,8 @@ internal static class Issue140Verifier
             || !VerifyDecimalQuantity()
             || !VerifyProductEditorNumbers()
             || !VerifyWindowsKeyDownAndTextInputAreNotDuplicated()
-            || !VerifyPaymentAmount())
+            || !VerifyPaymentAmount()
+            || !VerifyPaymentAcceptance())
         {
             return false;
         }
@@ -280,6 +281,108 @@ internal static class Issue140Verifier
         NumericTextEdit.Commit(tonKho);
         if (tonKho.Text != "123.456")
             return Fail($"Tồn kho sau rời ô phải là '123.456', thực tế '{tonKho.Text}'.");
+
+        return true;
+    }
+
+    private static (Window Window, MoneyTextBox Money, TextBox Input) TaoOThuNo()
+    {
+        var window = new ShopHoa.Views.ThuNoKhachHangWindow("KH", "Khách test", 2_000_000m, 100_000m);
+        window.Show();
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        var money = window.FindControl<MoneyTextBox>("TxtSoTienThu")!;
+        var input = money.FindControl<TextBox>("Input")!;
+        input.Focus();
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        return (window, money, input);
+    }
+
+    private static void GoSo(TextBox input, Key key, string text)
+    {
+        input.RaiseEvent(new KeyEventArgs
+        {
+            RoutedEvent = InputElement.KeyDownEvent,
+            Key = key,
+            KeyModifiers = KeyModifiers.None
+        });
+        input.RaiseEvent(new TextInputEventArgs
+        {
+            RoutedEvent = InputElement.TextInputEvent,
+            Text = text
+        });
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+    }
+
+    private static bool KiemTraO(string ten, MoneyTextBox money, TextBox input, string expectedText, decimal expectedValue)
+    {
+        if (input.Text != expectedText)
+            return Fail($"{ten}: text kỳ vọng '{expectedText}', thực tế '{input.Text}'.");
+        if (money.Value != expectedValue)
+            return Fail($"{ten}: Value kỳ vọng {expectedValue}, thực tế {money.Value}.");
+        return true;
+    }
+
+    private static bool VerifyPaymentAcceptance()
+    {
+        var (window, money, amount) = TaoOThuNo();
+
+        foreach (var digit in "1234")
+            GoSo(amount, Key.D0 + (digit - '0'), digit.ToString());
+        if (!KiemTraO("Nhập 1234", money, amount, "1.234", 1234m))
+            return false;
+
+        foreach (var digit in "567")
+            GoSo(amount, Key.D0 + (digit - '0'), digit.ToString());
+        if (!KiemTraO("Nhập 1234567", money, amount, "1.234.567", 1234567m))
+            return false;
+
+        var expectedBalance = $"{(2_000_000m - 1234567m).ToString("N0", CultureInfo.CurrentCulture)} đ";
+        if (window.FindControl<TextBlock>("TxtConNoSauThu")?.Text != expectedBalance)
+            return Fail($"Số dư sau thu kỳ vọng '{expectedBalance}', thực tế '{window.FindControl<TextBlock>("TxtConNoSauThu")?.Text}'.");
+
+        amount.CaretIndex = 4;
+        amount.SelectionStart = amount.CaretIndex;
+        amount.SelectionEnd = amount.CaretIndex;
+        amount.RaiseEvent(new KeyEventArgs
+        {
+            RoutedEvent = InputElement.KeyDownEvent,
+            Key = Key.Back,
+            KeyModifiers = KeyModifiers.None
+        });
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        if (!KiemTraO("Xóa số giữa chuỗi", money, amount, "124.567", 124567m))
+            return false;
+
+        DatText(amount, "1.234");
+        amount.CaretIndex = 2;
+        amount.SelectionStart = 2;
+        amount.SelectionEnd = 2;
+        GoSo(amount, Key.D9, "9");
+        if (!KiemTraO("Chèn số giữa chuỗi", money, amount, "19.234", 19234m))
+            return false;
+
+        DatText(amount, "1.234");
+        amount.SelectAll();
+        foreach (var digit in "250000")
+            GoSo(amount, Key.D0 + (digit - '0'), digit.ToString());
+        if (!KiemTraO("Ctrl+A thay thế", money, amount, "250.000", 250000m))
+            return false;
+
+        DatText(amount, "");
+        amount.RaiseEvent(new TextInputEventArgs
+        {
+            RoutedEvent = InputElement.TextInputEvent,
+            Text = " 1.234.900 ₫ "
+        });
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        if (!KiemTraO("Dán số tiền", money, amount, "1.234.900", 1234900m))
+            return false;
+
+        DatText(amount, "");
+        GoSo(amount, Key.D5, "\u0300");
+        GoSo(amount, Key.NumPad0, "0");
+        if (!KiemTraO("Bàn phím tiếng Việt/UniKey", money, amount, "50", 50m))
+            return false;
 
         return true;
     }

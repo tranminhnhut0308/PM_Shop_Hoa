@@ -19,6 +19,7 @@ namespace ShopHoa.Helpers;
 /// </summary>
 public static class NumericTextEdit
 {
+    private const long DigitKeyWindowMs = 80;
     private static readonly ConditionalWeakTable<TextBox, InputState> States = new();
 
     public static void ApDung(
@@ -90,6 +91,12 @@ public static class NumericTextEdit
             RoutingStrategies.Tunnel,
             // Win32/IME có thể đánh dấu KeyDown trước khi event tới TextBox.
             // Vẫn phải nhận event ở đây để bàn phím hàng số và Numpad không bị nuốt.
+            handledEventsToo: true);
+
+        textBox.AddHandler(
+            InputElement.TextInputEvent,
+            (_, e) => HandleNumericTextInput(textBox, state, e),
+            RoutingStrategies.Tunnel,
             handledEventsToo: true);
 
     }
@@ -243,10 +250,55 @@ public static class NumericTextEdit
             caret = cleanedCaret;
         }
 
-        // Ô số lượng cho phép dấu chấm thập phân; MoneyInput dùng dấu phẩy
-        // theo chuẩn vi-VN nên chuẩn hóa dấu trước khi tính lại caret.
-        if (state.DotIsDecimal && current.Contains('.') && !current.Contains(','))
-            current = current.Replace('.', ',');
+        // Ô số lượng dùng dấu chấm/phẩy thập phân, KHÔNG dùng dấu phân cách hàng nghìn
+        // lúc đang gõ. Định dạng nghìn ở đây sẽ biến "1234" thành "1,234" (1,234 thay vì
+        // 1234) và làm mất chữ số người dùng vừa nhập.
+        if (state.DotIsDecimal)
+        {
+            var normalized = new System.Text.StringBuilder(current.Length);
+            var hasDecimalSeparator = false;
+            var normalizedCaret = 0;
+            for (var index = 0; index < current.Length; index++)
+            {
+                var character = current[index];
+                if (character == ',' || (character == '.' && !hasDecimalSeparator))
+                {
+                    normalized.Append(',');
+                    hasDecimalSeparator = true;
+                }
+                else if (character is < '0' or > '9')
+                {
+                    continue;
+                }
+                else
+                {
+                    normalized.Append(character);
+                }
+
+                if (index < caret)
+                    normalizedCaret++;
+            }
+
+            var normalizedText = normalized.ToString();
+            if (normalizedText != textBox.Text)
+            {
+                state.Formatting = true;
+                try
+                {
+                    textBox.SetCurrentValue(TextBox.TextProperty, normalizedText);
+                    textBox.CaretIndex = Math.Clamp(normalizedCaret, 0, normalizedText.Length);
+                    textBox.SelectionStart = textBox.CaretIndex;
+                    textBox.SelectionEnd = textBox.CaretIndex;
+                }
+                finally
+                {
+                    state.Formatting = false;
+                }
+            }
+
+            state.OnChanged?.Invoke();
+            return;
+        }
 
         if (!MoneyInput.TryFormatEditingText(
                 current,
@@ -323,6 +375,17 @@ public static class NumericTextEdit
         if (textBox.IsReadOnly || !textBox.IsEnabled)
             return;
 
+        // Ghi nhận phím số để dùng làm phương án dự phòng khi bàn phím tiếng Việt/UniKey
+        // phát ra ký tự dấu thay vì chữ số ASCII. Không chèn ở KeyDown và không đánh dấu
+        // Handled: đường TextInput native vẫn là nguồn nhập chính, nên không nhân đôi chữ số.
+        if (e.KeyModifiers == KeyModifiers.None && TryMapDigitKey(e.Key, out var digit))
+        {
+            state.LastUnshiftedDigit = digit;
+            state.LastUnshiftedDigitTick = Environment.TickCount64;
+            state.UserInteractedSinceFocus = true;
+            return;
+        }
+
         if (e.Key is Key.Back or Key.Delete or Key.Left or Key.Right or Key.Home or Key.End
             or Key.Decimal or Key.OemComma or Key.OemPeriod)
         {
@@ -356,6 +419,55 @@ public static class NumericTextEdit
             }
         }
 
+    }
+
+    private static void HandleNumericTextInput(TextBox textBox, InputState state, TextInputEventArgs e)
+    {
+        if (textBox.IsReadOnly || !textBox.IsEnabled || string.IsNullOrEmpty(e.Text))
+            return;
+
+        state.UserInteractedSinceFocus = true;
+
+        if (!state.TryConsumeUnshiftedDigit(out var digit))
+            return;
+
+        // Bàn phím/IME phát đúng chữ số thì dùng nguyên dữ liệu native, không chèn thêm.
+        if (ContainsAsciiDigit(e.Text))
+            return;
+
+        // Layout tiếng Việt (0000042a), Telex/VNI của UniKey... có thể biến phím số
+        // thành dấu thanh/ký tự có dấu. Khi đó chữ số từ KeyDown là dữ liệu đúng duy nhất.
+        e.Handled = true;
+        ReplaceSelection(textBox, state, digit.ToString());
+    }
+
+    private static bool TryMapDigitKey(Key key, out char digit)
+    {
+        if (key is >= Key.D0 and <= Key.D9)
+        {
+            digit = (char)('0' + (key - Key.D0));
+            return true;
+        }
+
+        if (key is >= Key.NumPad0 and <= Key.NumPad9)
+        {
+            digit = (char)('0' + (key - Key.NumPad0));
+            return true;
+        }
+
+        digit = '\0';
+        return false;
+    }
+
+    private static bool ContainsAsciiDigit(string text)
+    {
+        foreach (var character in text)
+        {
+            if (character is >= '0' and <= '9')
+                return true;
+        }
+
+        return false;
     }
 
     private static void ReplaceSelection(TextBox textBox, InputState state, string insertText)
@@ -397,6 +509,8 @@ public static class NumericTextEdit
         public bool MouseDownAcquiringFocus;
         public bool SelectOnMouseUp;
         public bool UserInteractedSinceFocus;
+        public char LastUnshiftedDigit;
+        public long LastUnshiftedDigitTick;
         public decimal Maximum = MoneyInput.GiaTienToiDa;
         public bool Formatting;
         public bool TextFormattingAttached;
@@ -405,5 +519,20 @@ public static class NumericTextEdit
         public Action? OnChanged;
         public Action? OnCommit;
         public string FieldName = "Số liệu";
+
+        public bool TryConsumeUnshiftedDigit(out char digit)
+        {
+            if (LastUnshiftedDigit != '\0'
+                && Environment.TickCount64 - LastUnshiftedDigitTick <= DigitKeyWindowMs)
+            {
+                digit = LastUnshiftedDigit;
+                LastUnshiftedDigit = '\0';
+                return true;
+            }
+
+            LastUnshiftedDigit = '\0';
+            digit = '\0';
+            return false;
+        }
     }
 }
