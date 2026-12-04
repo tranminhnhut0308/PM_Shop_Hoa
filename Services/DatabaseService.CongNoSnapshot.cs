@@ -896,6 +896,173 @@ public sealed partial class DatabaseService
         return records;
     }
 
+    /// <summary>
+    /// Đọc toàn bộ lịch sử công nợ khách hàng thành một dòng thời gian duy nhất.
+    /// Snapshot được tính lại trước khi đọc để số dư lũy kế không phụ thuộc vào
+    /// bản ghi tổng hợp cũ. Các biến động trả trước và điều chỉnh ngoài snapshot
+    /// được bổ sung theo mã nguồn riêng, không sửa dữ liệu giao dịch gốc.
+    /// </summary>
+    public async Task<LichSuCongNoKhachHangPage> GetCustomerDebtTimelineAsync(
+        uint customerId,
+        DateTime? from,
+        DateTime? toExclusive,
+        string? keyword,
+        int page,
+        int pageSize)
+    {
+        if (customerId == 0)
+            return new LichSuCongNoKhachHangPage();
+
+        await RecalculateDebtSnapshotsAsync(true, customerId);
+
+        var snapshots = await GetDebtSnapshotsAsync(
+            true, customerId, null, null, null, 1, 1_000_000);
+        var rows = new List<LichSuCongNoKhachHangRow>(snapshots.Count + 16);
+
+        foreach (var item in snapshots)
+        {
+            var laHoaDon = item.LaHoaDon;
+            var laPhieuThu = !laHoaDon && item.NguonGiaoDich.Contains("PHIEU", StringComparison.OrdinalIgnoreCase);
+            var loai = item.LoaiGiaoDichHienThi;
+            var noiDung = string.IsNullOrWhiteSpace(item.GhiChu) ? loai : item.GhiChu;
+            if (item.TienTraTruocSuDung > 0)
+                noiDung += $" • Dùng trả trước {item.TienTraTruocSuDung:N0} đ";
+
+            rows.Add(new LichSuCongNoKhachHangRow
+            {
+                Id = item.GiaoDichId,
+                MaGiaoDich = item.MaChungTu,
+                ThoiGian = item.ThoiGian,
+                LoaiGiaoDich = loai,
+                NoiDung = noiDung,
+                TongTienHoaDon = item.TongTienHoaDon,
+                SoTienThanhToan = item.SoTienThanhToan,
+                NoPhatSinh = item.GhiNo,
+                NoGiam = item.GhiCo,
+                CongNoSau = item.CongNoSau,
+                SoDuTraTruocSau = item.SoDuTraTruocSau,
+                NguonTien = item.NguonTienHienThi,
+                NguonGiaoDich = item.NguonGiaoDich,
+                CoTheMoChiTiet = laHoaDon || laPhieuThu,
+                LaHoaDon = laHoaDon,
+                LaPhieuThu = laPhieuThu
+            });
+        }
+
+        await EnsureTraTruocSchemaAsync();
+        await using (var connection = await OpenAsync())
+        {
+            var events = await connection.QueryAsync<LichSuTraTruocItem>(
+                """
+                SELECT id AS Id, ma_giao_dich AS MaGiaoDich,
+                       loai_giao_dich AS LoaiGiaoDich, loai_chung_tu AS LoaiChungTu,
+                       ma_chung_tu AS MaChungTu, so_tien AS SoTien,
+                       so_du_truoc AS SoDuTruoc, so_du_sau AS SoDuSau,
+                       thoi_gian AS ThoiGian
+                FROM lich_su_tra_truoc_khach_hang
+                WHERE khach_hang_id=@Id
+                ORDER BY thoi_gian ASC, id ASC;
+                """, new { Id = customerId });
+
+            foreach (var item in events)
+            {
+                var type = item.LoaiGiaoDich ?? string.Empty;
+                // Cấn trừ hóa đơn và thanh toán dư đã được thể hiện trên dòng
+                // hóa đơn/phiếu thu tương ứng; không thêm lần nữa gây cộng trùng.
+                if (type.Contains("CAN_TRU", StringComparison.OrdinalIgnoreCase)
+                    || type.Equals("THANH_TOAN_DU", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                rows.Add(new LichSuCongNoKhachHangRow
+                {
+                    Id = item.Id,
+                    MaGiaoDich = string.IsNullOrWhiteSpace(item.MaGiaoDich)
+                        ? item.MaChungTu ?? $"TT-{item.Id}"
+                        : item.MaGiaoDich,
+                    ThoiGian = item.ThoiGian,
+                    LoaiGiaoDich = type.Contains("HOAN", StringComparison.OrdinalIgnoreCase)
+                        ? "Hoàn tác trả trước" : "Điều chỉnh trả trước",
+                    NoiDung = item.GhiChu ?? type,
+                    NoPhatSinh = 0,
+                    NoGiam = 0,
+                    CongNoSau = 0,
+                    SoDuTraTruocSau = Math.Max(0m, item.SoDuSau),
+                    NguonTien = "Số dư trả trước",
+                    NguonGiaoDich = "TRA_TRUOC",
+                    TrangThai = "HOAN_THANH"
+                });
+            }
+
+            var ledger = await connection.QueryAsync<DebtTimelineLedgerRow>(
+                """
+                SELECT id AS Id, COALESCE(loai_giao_dich,'') AS LoaiGiaoDich,
+                       COALESCE(loai_chung_tu,'') AS LoaiChungTu,
+                       COALESCE(ma_chung_tu,'') AS MaChungTu,
+                       COALESCE(ghi_no,0) AS GhiNo, COALESCE(ghi_co,0) AS GhiCo,
+                       COALESCE(so_du,0) AS SoDu, thoi_gian AS ThoiGian,
+                       COALESCE(ghi_chu,'') AS GhiChu
+                FROM lich_su_cong_no_khach_hang
+                WHERE khach_hang_id=@Id
+                  AND loai_giao_dich IN ('HUY_THANH_TOAN','DIEU_CHINH','GHI_NO','GHI_CO')
+                ORDER BY thoi_gian ASC, id ASC;
+                """, new { Id = customerId });
+
+            foreach (var item in ledger)
+            {
+                var isReversal = item.LoaiGiaoDich.Equals("HUY_THANH_TOAN", StringComparison.OrdinalIgnoreCase);
+                rows.Add(new LichSuCongNoKhachHangRow
+                {
+                    Id = item.Id,
+                    MaGiaoDich = string.IsNullOrWhiteSpace(item.MaChungTu)
+                        ? $"DC-{item.Id}" : item.MaChungTu,
+                    ThoiGian = item.ThoiGian,
+                    LoaiGiaoDich = isReversal ? "Hoàn tác phiếu thu" : "Điều chỉnh công nợ",
+                    NoiDung = item.GhiChu,
+                    NoPhatSinh = item.GhiNo,
+                    NoGiam = item.GhiCo,
+                    CongNoSau = Math.Max(0m, item.SoDu),
+                    NguonGiaoDich = "SO_CAI_CONG_NO",
+                    TrangThai = "HOAN_THANH"
+                });
+            }
+        }
+
+        var term = keyword?.Trim() ?? string.Empty;
+        var filtered = rows
+            .Where(x => !from.HasValue || x.ThoiGian >= from.Value.Date)
+            .Where(x => !toExclusive.HasValue || x.ThoiGian < toExclusive.Value.Date)
+            .Where(x => term.Length == 0
+                || x.MaGiaoDich.Contains(term, StringComparison.OrdinalIgnoreCase)
+                || x.LoaiGiaoDich.Contains(term, StringComparison.OrdinalIgnoreCase)
+                || x.NoiDung.Contains(term, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(x => x.ThoiGian)
+            .ThenBy(x => x.Id)
+            .ThenBy(x => x.NguonGiaoDich, StringComparer.Ordinal)
+            .ToList();
+
+        var summary = await GetDebtSnapshotSummaryAsync(true, customerId);
+        return new LichSuCongNoKhachHangPage
+        {
+            Rows = filtered.Skip(Math.Max(0, page - 1) * Math.Max(1, pageSize))
+                .Take(Math.Max(1, pageSize)).ToList(),
+            TotalCount = filtered.Count,
+            Summary = summary
+        };
+    }
+
+    private sealed class DebtTimelineLedgerRow
+    {
+        public ulong Id { get; set; }
+        public string LoaiGiaoDich { get; set; } = string.Empty;
+        public string LoaiChungTu { get; set; } = string.Empty;
+        public string MaChungTu { get; set; } = string.Empty;
+        public decimal GhiNo { get; set; }
+        public decimal GhiCo { get; set; }
+        public decimal SoDu { get; set; }
+        public DateTime ThoiGian { get; set; }
+        public string GhiChu { get; set; } = string.Empty;
+    }
+
     /// <summary>Đọc lịch sử công nợ gốc để không phụ thuộc dữ liệu snapshot đã tái dựng.</summary>
     public async Task<IReadOnlyList<SnapshotCongNo>> GetCustomerDebtLedgerHistoryAsync(
         uint customerId, int page, int pageSize)

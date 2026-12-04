@@ -1138,23 +1138,14 @@ public partial class MainWindowViewModel : ObservableObject
                 SafeLog.WriteError("Khong tinh lai duoc snapshot cong no khach hang", snapshotError);
             }
 
-            var itemsTask = _db.GetDebtSnapshotsAsync(
-                true, khachHangId.Value, null, null, null, page, detail.SnapshotPageSize);
-            var countTask = _db.CountDebtSnapshotsAsync(
-                true, khachHangId.Value, null, null, null);
-            await Task.WhenAll(itemsTask, countTask);
-
-            TongHopSnapshotCongNo? summary = null;
-            try
-            {
-                summary = await _db.GetDebtSnapshotSummaryAsync(true, khachHangId.Value);
-            }
-            catch (Exception summaryError)
-            {
-                SafeLog.WriteError("Khong tai duoc tong hop snapshot cong no khach hang", summaryError);
-            }
-
-            detail.NapSnapshotCongNo(await itemsTask, await countTask, page, detail.SnapshotPageSize, summary);
+            var timeline = await _db.GetCustomerDebtTimelineAsync(
+                khachHangId.Value, null, null, null, page, detail.SnapshotPageSize);
+            detail.NapTimeline(
+                timeline.Rows,
+                timeline.TotalCount,
+                page,
+                detail.SnapshotPageSize,
+                timeline.Summary);
         }
         catch (Exception ex)
         {
@@ -1219,6 +1210,35 @@ public partial class MainWindowViewModel : ObservableObject
         await new ConfirmationWindow(
                 "Chi tiết giao dịch công nợ khách hàng",
                 NoiDungChiTietSnapshot(snapshot, true),
+                "Đóng")
+            .ShowDialog(OwnerWindow);
+    }
+
+    [RelayCommand]
+    private async Task XemChiTietTimelineKhachHangAsync(LichSuCongNoKhachHangRow? row)
+    {
+        if (row is null || OwnerWindow is null || !row.CoTheMoChiTiet)
+            return;
+
+        if (row.LaHoaDon)
+        {
+            await XemHoaDonAsync(new HoaDon { MaHoaDon = row.MaGiaoDich });
+            return;
+        }
+
+        if (SelectedCustomerId is uint khachHangId)
+        {
+            var chiTiet = await _db.GetChiTietThanhToanKhachHangTheoMaAsync(row.MaGiaoDich, khachHangId);
+            if (chiTiet is not null)
+            {
+                await new ChiTietThanhToanKhachHangWindow(_db, chiTiet).ShowDialog(OwnerWindow);
+                return;
+            }
+        }
+
+        await new ConfirmationWindow(
+                "Chi tiết giao dịch công nợ khách hàng",
+                $"Mã giao dịch: {row.MaGiaoDich}\nLoại: {row.LoaiGiaoDich}\nNội dung: {row.NoiDung}",
                 "Đóng")
             .ShowDialog(OwnerWindow);
     }

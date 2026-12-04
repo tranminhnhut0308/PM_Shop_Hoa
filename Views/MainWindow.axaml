@@ -3604,14 +3604,14 @@
                                   </Grid>
 
                                   <Border Background="#F8FAFA" CornerRadius="8" Padding="12,10"
-                                    IsVisible="{Binding !Detail.HasSnapshotCongNo}">
+                                    IsVisible="{Binding !Detail.HasTimelineRows}">
                                     <TextBlock Text="Chưa có giao dịch công nợ nào được ghi nhận."
                                       Foreground="#61736E" FontSize="12" FontStyle="Italic" />
                                   </Border>
 
                                   <Border Background="White" CornerRadius="8" BorderBrush="#E2ECE8"
                                     BorderThickness="1" Padding="4"
-                                    IsVisible="{Binding Detail.HasSnapshotCongNo}">
+                                    IsVisible="False">
                                     <DataGrid ItemsSource="{Binding Detail.SnapshotCongNos}"
                                       AutoGenerateColumns="False" IsReadOnly="True"
                                       CanUserResizeColumns="True" GridLinesVisibility="Horizontal"
@@ -3644,7 +3644,7 @@
                                     </DataGrid>
                                   </Border>
 
-                                  <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+                                  <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center" IsVisible="False">
                                     <TextBlock Text="{Binding Detail.SnapshotRangeText}" FontSize="11"
                                       Foreground="#889893" VerticalAlignment="Center" />
                                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="5"
@@ -3672,7 +3672,7 @@
                                 </StackPanel>
 
                                 <!-- Lịch sử sử dụng tiền trả trước -->
-                                <StackPanel IsVisible="{Binding Detail.HasLichSuTraTruoc}" Spacing="6" Margin="0,4,0,0">
+                                <StackPanel IsVisible="False" Spacing="6" Margin="0,4,0,0">
                                   <TextBlock Text="Lịch sử sử dụng tiền trả trước" FontWeight="Bold" FontSize="13" Foreground="#163F38" />
                                   <Border Background="White" CornerRadius="8" BorderBrush="#E2ECE8" BorderThickness="1" Padding="10">
                                     <ItemsControl ItemsSource="{Binding Detail.LichSuTraTruocs}">
@@ -3690,6 +3690,60 @@
                                     </ItemsControl>
                                   </Border>
                                 </StackPanel>
+
+                                <Border Background="White" CornerRadius="8" BorderBrush="#E2ECE8" BorderThickness="1"
+                                  Padding="4" IsVisible="{Binding Detail.HasTimelineRows}">
+                                  <DataGrid ItemsSource="{Binding Detail.TimelineRows}"
+                                    AutoGenerateColumns="False" IsReadOnly="True"
+                                    CanUserResizeColumns="True" GridLinesVisibility="Horizontal"
+                                    BorderThickness="0" MaxHeight="360" FontSize="12"
+                                    HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                                    <DataGrid.Columns>
+                                      <DataGridTextColumn Header="STT" Binding="{Binding DisplayIndex}" Width="55" />
+                                      <DataGridTextColumn Header="Ngày giờ giao dịch" Binding="{Binding ThoiGianText}" Width="145" />
+                                      <DataGridTextColumn Header="Mã hóa đơn / phiếu thu" Binding="{Binding MaGiaoDich}" Width="175" />
+                                      <DataGridTextColumn Header="Loại giao dịch" Binding="{Binding LoaiGiaoDich}" Width="145" />
+                                      <DataGridTextColumn Header="Nội dung giao dịch" Binding="{Binding NoiDung}" Width="*" />
+                                      <DataGridTextColumn Header="Nợ phát sinh" Binding="{Binding NoPhatSinhText}" Width="120" />
+                                      <DataGridTextColumn Header="Đã thanh toán" Binding="{Binding SoTienThanhToanText}" Width="125" />
+                                      <DataGridTextColumn Header="Nợ giảm" Binding="{Binding NoGiamText}" Width="110" />
+                                      <DataGridTextColumn Header="Còn nợ sau giao dịch" Binding="{Binding CongNoSauText}" Width="145" />
+                                      <DataGridTextColumn Header="Số dư trả trước" Binding="{Binding SoDuTraTruocSauText}" Width="130" />
+                                      <DataGridTextColumn Header="Nguồn tiền" Binding="{Binding NguonTien}" Width="130" />
+                                      <DataGridTemplateColumn Header="Thao tác" Width="105">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                          <DataTemplate>
+                                            <Button Content="Chi tiết" FontSize="11" Padding="6,3"
+                                              IsEnabled="{Binding CoTheMoChiTiet}"
+                                              Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).XemChiTietTimelineKhachHangCommand}"
+                                              CommandParameter="{Binding}" />
+                                          </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                      </DataGridTemplateColumn>
+                                    </DataGrid.Columns>
+                                  </DataGrid>
+                                </Border>
+
+                                <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+                                  <TextBlock Text="{Binding Detail.SnapshotRangeText}" FontSize="11"
+                                    Foreground="#889893" VerticalAlignment="Center" />
+                                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="5">
+                                    <TextBlock Text="{Binding Detail.SnapshotPageText}" FontSize="11"
+                                      Foreground="#61736E" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                    <Button Content="«" Width="28" Height="26" Padding="0"
+                                      IsEnabled="{Binding Detail.CanSnapshotTrangTruoc}"
+                                      Command="{Binding ElementName=RootWindow, Path=DataContext.CustomerSnapshotTrangDauCommand}" />
+                                    <Button Content="‹" Width="28" Height="26" Padding="0"
+                                      IsEnabled="{Binding Detail.CanSnapshotTrangTruoc}"
+                                      Command="{Binding ElementName=RootWindow, Path=DataContext.CustomerSnapshotTrangTruocCommand}" />
+                                    <Button Content="›" Width="28" Height="26" Padding="0"
+                                      IsEnabled="{Binding Detail.CanSnapshotTrangSau}"
+                                      Command="{Binding ElementName=RootWindow, Path=DataContext.CustomerSnapshotTrangSauCommand}" />
+                                    <Button Content="»" Width="28" Height="26" Padding="0"
+                                      IsEnabled="{Binding Detail.CanSnapshotTrangSau}"
+                                      Command="{Binding ElementName=RootWindow, Path=DataContext.CustomerSnapshotTrangCuoiCommand}" />
+                                  </StackPanel>
+                                </Grid>
 
                               </StackPanel>
 

@@ -80,6 +80,10 @@ public sealed partial class KhachHangDetailViewModel : ObservableObject
 
     public ObservableCollection<SnapshotCongNo> SnapshotCongNos { get; } = new();
 
+    public ObservableCollection<LichSuCongNoKhachHangRow> TimelineRows { get; } = new();
+
+    public bool HasTimelineRows => TimelineRows.Count > 0;
+
     public bool HasSnapshotCongNo => SnapshotCongNos.Count > 0;
 
     public int SnapshotPage { get; private set; } = 1;
@@ -127,6 +131,42 @@ public sealed partial class KhachHangDetailViewModel : ObservableObject
             SnapshotTongHop = tongHop;
 
         OnPropertyChanged(nameof(HasSnapshotCongNo));
+        OnPropertyChanged(nameof(SnapshotPage));
+        OnPropertyChanged(nameof(SnapshotTotalCount));
+        OnPropertyChanged(nameof(SnapshotTotalPages));
+        OnPropertyChanged(nameof(CanSnapshotTrangTruoc));
+        OnPropertyChanged(nameof(CanSnapshotTrangSau));
+        OnPropertyChanged(nameof(SnapshotPageText));
+        OnPropertyChanged(nameof(SnapshotRangeText));
+        OnPropertyChanged(nameof(HasCongNoData));
+        OnPropertyChanged(nameof(TongTienDaMuaText));
+        OnPropertyChanged(nameof(TongDaThanhToanText));
+        OnPropertyChanged(nameof(TongCongNoText));
+        OnPropertyChanged(nameof(SoDuTraTruocText));
+        OnPropertyChanged(nameof(NguonCongNoText));
+        OnPropertyChanged(nameof(CongNoDuong));
+    }
+
+    public void NapTimeline(
+        IReadOnlyList<LichSuCongNoKhachHangRow> items,
+        int totalCount,
+        int page,
+        int pageSize,
+        TongHopSnapshotCongNo? summary)
+    {
+        TimelineRows.Clear();
+        var firstIndex = Math.Max(0, page - 1) * Math.Max(1, pageSize);
+        for (var i = 0; i < items.Count; i++)
+        {
+            items[i].DisplayIndex = firstIndex + i + 1;
+            TimelineRows.Add(items[i]);
+        }
+
+        SnapshotPage = page;
+        SnapshotPageSize = pageSize;
+        SnapshotTotalCount = totalCount;
+        SnapshotTongHop = summary;
+        OnPropertyChanged(nameof(HasTimelineRows));
         OnPropertyChanged(nameof(SnapshotPage));
         OnPropertyChanged(nameof(SnapshotTotalCount));
         OnPropertyChanged(nameof(SnapshotTotalPages));
