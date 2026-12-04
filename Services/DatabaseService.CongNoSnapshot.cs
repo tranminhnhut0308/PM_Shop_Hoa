@@ -492,7 +492,8 @@ public sealed partial class DatabaseService
                 LEFT JOIN nhom_chi_phi ncp ON ncp.id = pc.nhom_chi_phi_id
                 WHERE pc.loai_phieu = 'THU'
                   AND COALESCE(pc.trang_thai, 'HOAN_THANH') = 'HOAN_THANH'
-                  AND TRIM(COALESCE(pc.nguoi_nop_nhan, '')) = @TenKhach
+                  AND CONVERT(TRIM(COALESCE(pc.nguoi_nop_nhan, '')) USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                      = CONVERT(@TenKhach USING utf8mb4) COLLATE utf8mb4_unicode_ci
                   AND (ncp.ten_nhom IS NULL OR ncp.ten_nhom = 'Thu khách hàng');
                 """,
                 new { TenKhach = tenKhach }, transaction)).AsList();
@@ -913,10 +914,36 @@ public sealed partial class DatabaseService
         if (customerId == 0)
             return new LichSuCongNoKhachHangPage();
 
-        await RecalculateDebtSnapshotsAsync(true, customerId);
+        IReadOnlyList<SnapshotCongNo> snapshots = Array.Empty<SnapshotCongNo>();
+        KetQuaTinhSnapshotCongNo? directCalculation = null;
+        try
+        {
+            // Snapshot là dữ liệu tổng hợp/cache. Timeline phải đọc lại các bảng
+            // nghiệp vụ để vẫn hiển thị hóa đơn cũ chưa từng được ghi vào snapshot.
+            directCalculation = await TinhLaiCongNoKhachHangTrucTiepAsync(customerId);
+            snapshots = directCalculation?.TatCaSnapshot ?? Array.Empty<SnapshotCongNo>();
+        }
+        catch (Exception ex)
+        {
+            // Giữ khả năng xem lịch sử snapshot nếu một bảng nghiệp vụ cũ không
+            // còn đủ cột, nhưng không để lỗi tái tính làm timeline thành rỗng.
+            System.Diagnostics.Debug.WriteLine($"Không thể tính timeline trực tiếp cho KH#{customerId}: {ex.Message}");
+        }
 
-        var snapshots = await GetDebtSnapshotsAsync(
-            true, customerId, null, null, null, 1, 1_000_000);
+        if (snapshots.Count == 0)
+        {
+            try
+            {
+                await RecalculateDebtSnapshotsAsync(true, customerId);
+                snapshots = await GetDebtSnapshotsAsync(
+                    true, customerId, null, null, null, 1, 1_000_000);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Không thể đọc snapshot công nợ KH#{customerId}: {ex.Message}");
+            }
+        }
+
         var rows = new List<LichSuCongNoKhachHangRow>(snapshots.Count + 16);
 
         foreach (var item in snapshots)
@@ -1040,7 +1067,19 @@ public sealed partial class DatabaseService
             .ThenBy(x => x.NguonGiaoDich, StringComparer.Ordinal)
             .ToList();
 
-        var summary = await GetDebtSnapshotSummaryAsync(true, customerId);
+        var summary = directCalculation is not null && snapshots.Count > 0
+            ? new TongHopSnapshotCongNo
+            {
+                TongSoGiaoDich = directCalculation.TatCaSnapshot.Count,
+                SoDuNoDauKy = directCalculation.SoDuNoDauKy,
+                SoDuTraTruocDauKy = directCalculation.SoDuTraTruocDauKy,
+                TongTienDaMua = directCalculation.TongTienDaMua,
+                TongTienDaThanhToan = directCalculation.TongTienDaThanhToanThucTe,
+                TongTienSuDungTraTruoc = directCalculation.TongTienSuDungTraTruoc,
+                CongNoHienTai = directCalculation.CongNoCuoi,
+                SoDuTraTruoc = directCalculation.SoDuTraTruocCuoi
+            }
+            : await GetDebtSnapshotSummaryAsync(true, customerId);
         return new LichSuCongNoKhachHangPage
         {
             Rows = filtered.Skip(Math.Max(0, page - 1) * Math.Max(1, pageSize))
@@ -1048,6 +1087,50 @@ public sealed partial class DatabaseService
             TotalCount = filtered.Count,
             Summary = summary
         };
+    }
+
+    private async Task<KetQuaTinhSnapshotCongNo?> TinhLaiCongNoKhachHangTrucTiepAsync(uint customerId)
+    {
+        await using var connection = await OpenAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+        try
+        {
+            var duLieu = await DocDuLieuCongNoKhachHangAsync(connection, transaction, customerId);
+            if (duLieu is null)
+                return null;
+
+            var suKienTraTruoc = await DocSuKienTraTruocAsync(connection, transaction, true, customerId);
+            var coSuKienNgoaiLuong = suKienTraTruoc.Any(x =>
+                !string.Equals(x.LoaiGiaoDich, "THANH_TOAN_DU", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(x.LoaiGiaoDich, "CAN_TRU_HOA_DON", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(x.LoaiGiaoDich, "CAN_TRU_PHIEU_NHAP", StringComparison.OrdinalIgnoreCase));
+
+            if (coSuKienNgoaiLuong)
+            {
+                var soDuTheoChungTu = DebtSnapshotCalculator.TinhSoDuTraTruocTheoLichSu(
+                    suKienTraTruoc, duLieu.GiaoDichs);
+                foreach (var giaoDich in duLieu.GiaoDichs)
+                {
+                    if (soDuTheoChungTu.TryGetValue(giaoDich.MaChungTu, out var soDu))
+                        giaoDich.SoDuTraTruocTaiThoiDiem = soDu;
+                }
+            }
+
+            var result = DebtSnapshotCalculator.TinhLai(
+                duLieu.GiaoDichs,
+                soDuNoDauKy: duLieu.SoDuNoDauKy,
+                soDuTraTruocDauKy: duLieu.SoDuTraTruocDauKy,
+                loaiDoiTac: LoaiDoiTacCongNo.KhachHang,
+                doiTacId: customerId);
+
+            await transaction.RollbackAsync();
+            return result;
+        }
+        catch
+        {
+            await transaction.RollbackAsync();
+            throw;
+        }
     }
 
     private sealed class DebtTimelineLedgerRow
