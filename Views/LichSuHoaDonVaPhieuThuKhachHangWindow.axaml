@@ -1,0 +1,45 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="ShopHoa.Views.LichSuHoaDonVaPhieuThuKhachHangWindow"
+        x:CompileBindings="False"
+        Title="Lịch sử công nợ và thanh toán khách hàng"
+        Width="1560" Height="820" MinWidth="1100" MinHeight="600"
+        WindowStartupLocation="CenterOwner" Background="#F4F7F6">
+  <Window.Styles>
+    <Style Selector="DataGrid"><Setter Property="Background" Value="White"/><Setter Property="BorderBrush" Value="#D8E5E0"/><Setter Property="BorderThickness" Value="1"/><Setter Property="GridLinesVisibility" Value="Horizontal"/><Setter Property="RowHeight" Value="42"/></Style>
+    <Style Selector="DataGridColumnHeader"><Setter Property="Background" Value="#EAF5F2"/><Setter Property="Foreground" Value="#31534B"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Padding" Value="8,8"/></Style>
+  </Window.Styles>
+  <Border Background="White" Margin="14" Padding="18" CornerRadius="12" BorderBrush="#D8E5E0" BorderThickness="1">
+    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="12">
+      <Grid ColumnDefinitions="*,Auto"><StackPanel><TextBlock Text="LỊCH SỬ CÔNG NỢ VÀ THANH TOÁN" FontSize="22" FontWeight="Bold" Foreground="#163F38"/><TextBlock x:Name="CustomerLabel" Margin="0,4,0,0" Foreground="#61736E"/></StackPanel><Button Grid.Column="1" Content="Đóng" Padding="18,8" Click="OnCloseClick"/></Grid>
+      <Grid Grid.Row="1" ColumnDefinitions="*,*,*,*" ColumnSpacing="10">
+        <Border Background="#F0F9F6" Padding="12" CornerRadius="8"><StackPanel><TextBlock Text="TỔNG TIỀN ĐÃ MUA"/><TextBlock x:Name="TotalPurchased" FontSize="18" FontWeight="Bold" Foreground="#163F38"/></StackPanel></Border>
+        <Border Grid.Column="1" Background="#F0F9F6" Padding="12" CornerRadius="8"><StackPanel><TextBlock Text="TỔNG ĐÃ THANH TOÁN"/><TextBlock x:Name="TotalPaid" FontSize="18" FontWeight="Bold" Foreground="#087F6E"/></StackPanel></Border>
+        <Border Grid.Column="2" Background="#FFF5F5" Padding="12" CornerRadius="8"><StackPanel><TextBlock Text="CÔNG NỢ HIỆN TẠI"/><TextBlock x:Name="CurrentDebt" FontSize="18" FontWeight="Bold" Foreground="#D64545"/></StackPanel></Border>
+        <Border Grid.Column="3" Background="#FFF9E8" Padding="12" CornerRadius="8"><StackPanel><TextBlock Text="SỐ DƯ TRẢ TRƯỚC"/><TextBlock x:Name="PrepaidBalance" FontSize="18" FontWeight="Bold" Foreground="#A15C00"/></StackPanel></Border>
+      </Grid>
+      <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto,*,*,Auto" ColumnSpacing="8"><TextBlock Text="Từ" VerticalAlignment="Center"/><DatePicker x:Name="StartDate" Grid.Column="1"/><TextBlock Grid.Column="2" Text="Đến" VerticalAlignment="Center"/><DatePicker x:Name="EndDate" Grid.Column="3"/><TextBox x:Name="SearchBox" Grid.Column="4" Watermark="Tìm mã, loại hoặc nội dung giao dịch" VerticalContentAlignment="Center"/><Button Grid.Column="5" Content="Lọc" Padding="18,6" Click="OnFilterClick"/></Grid>
+      <Grid Grid.Row="3" RowDefinitions="*,Auto">
+        <DataGrid x:Name="TimelineGrid" IsReadOnly="True" AutoGenerateColumns="False" GridLinesVisibility="Horizontal" DoubleTapped="OnRowDoubleTapped">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="STT" Binding="{Binding DisplayIndex}" Width="55"/><DataGridTextColumn Header="Ngày giờ giao dịch" Binding="{Binding ThoiGianText}" Width="155"/><DataGridTextColumn Header="Mã hóa đơn / phiếu thu" Binding="{Binding MaGiaoDich}" Width="175"/><DataGridTextColumn Header="Loại giao dịch" Binding="{Binding LoaiGiaoDich}" Width="155"/><DataGridTextColumn Header="Nội dung giao dịch" Binding="{Binding NoiDung}" Width="*"/><DataGridTextColumn Header="Nợ phát sinh" Binding="{Binding NoPhatSinhText}" Width="125"/><DataGridTextColumn Header="Đã thanh toán" Binding="{Binding SoTienThanhToanText}" Width="125"/><DataGridTextColumn Header="Nợ giảm" Binding="{Binding NoGiamText}" Width="110"/><DataGridTextColumn Header="Còn nợ sau giao dịch" Binding="{Binding CongNoSauText}" Width="145"/><DataGridTextColumn Header="Số dư trả trước" Binding="{Binding SoDuTraTruocSauText}" Width="135"/><DataGridTextColumn Header="Nguồn tiền" Binding="{Binding NguonTien}" Width="135"/>
+            <DataGridTemplateColumn Header="Thao tác" Width="105"><DataGridTemplateColumn.CellTemplate><DataTemplate><Button Content="Chi tiết" Padding="7,4" IsEnabled="{Binding CoTheMoChiTiet}" Click="OnDetailClick"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+          </DataGrid.Columns>
+        </DataGrid>
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,8,0,0" VerticalAlignment="Center">
+          <TextBlock x:Name="RangeText" VerticalAlignment="Center" Foreground="#61736E"/>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <TextBlock Text="Số dòng:" VerticalAlignment="Center" Foreground="#61736E"/>
+            <ComboBox x:Name="PageSizeCombo" Width="74" Height="30" VerticalContentAlignment="Center" SelectionChanged="OnPageSizeChanged"/>
+            <Button x:Name="BtnFirstPage" Content="«" Width="30" Height="28" Padding="0" ToolTip.Tip="Trang đầu" Click="OnFirstPage"/>
+            <Button x:Name="BtnPrevPage" Content="‹" Width="30" Height="28" Padding="0" ToolTip.Tip="Trang trước" Click="OnPreviousPage"/>
+            <TextBlock x:Name="PageText" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="#31534B" Margin="4,0"/>
+            <Button x:Name="BtnNextPage" Content="›" Width="30" Height="28" Padding="0" ToolTip.Tip="Trang sau" Click="OnNextPage"/>
+            <Button x:Name="BtnLastPage" Content="»" Width="30" Height="28" Padding="0" ToolTip.Tip="Trang cuối" Click="OnLastPage"/>
+          </StackPanel>
+        </Grid>
+      </Grid>
+      <TextBlock x:Name="StatusText" Grid.Row="4" Foreground="#61736E"/>
+    </Grid>
+  </Border>
+</Window>

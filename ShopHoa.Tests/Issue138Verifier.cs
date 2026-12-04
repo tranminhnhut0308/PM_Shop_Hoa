@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -185,6 +186,38 @@ internal static class Issue138Verifier
         applyMethod!.Invoke(window, new object[] { oSoLuong, "50" });
         KiemTra(oSoLuong.Text == "50" && dong.SoLuong == 50m,
             $"ApplyLiveImportQuantityText không được ghi đè ô số lượng về rỗng, thực tế text='{oSoLuong.Text}'.");
+        KiemTra(oSoLuong.CaretIndex == 2,
+            $"Sau khi ApplyLiveImportQuantityText cập nhật từ rỗng sang '50', CaretIndex phải là 2, thực tế {oSoLuong.CaretIndex}.");
+
+        // Hồi quy: gõ '20' khi IME phát preedit '2' trước khi commit không được biến thành '202'.
+        var presenter = oSoLuong.GetVisualDescendants().OfType<TextPresenter>().FirstOrDefault();
+        KiemTra(presenter is not null, "Không tìm thấy TextPresenter của ô số lượng.");
+        oSoLuong.SetCurrentValue(TextBox.TextProperty, "");
+        oSoLuong.CaretIndex = 0;
+        oSoLuong.SelectionStart = 0;
+        oSoLuong.SelectionEnd = 0;
+        ChayJobs(40);
+        presenter!.SetValue(TextPresenter.PreeditTextProperty, "2");
+        ChayJobs(40);
+        presenter.SetValue(TextPresenter.PreeditTextProperty, null);
+        GoKyTuThucTe(oSoLuong, Key.D2, "2");
+        GoKyTuThucTe(oSoLuong, Key.D0, "0");
+        ChayJobs(40);
+        KiemTra(oSoLuong.Text == "20" && dong.SoLuong == 20m,
+            $"Gõ '20' với IME preedit khi ô trống phải ra '20' (không phải '202'), thực tế text='{oSoLuong.Text}', SL={dong.SoLuong}.");
+
+        // Gõ '20' khi ô đang chọn toàn bộ '1' và IME có preedit '2'.
+        dong.SoLuong = 1m;
+        ChayJobs(40);
+        oSoLuong.SelectAll();
+        presenter.SetValue(TextPresenter.PreeditTextProperty, "2");
+        ChayJobs(40);
+        presenter.SetValue(TextPresenter.PreeditTextProperty, null);
+        GoKyTuThucTe(oSoLuong, Key.D2, "2");
+        GoKyTuThucTe(oSoLuong, Key.D0, "0");
+        ChayJobs(40);
+        KiemTra(oSoLuong.Text == "20" && dong.SoLuong == 20m,
+            $"Gõ '20' với IME preedit khi bôi đen '1' phải ra '20' (không phải '202'), thực tế text='{oSoLuong.Text}', SL={dong.SoLuong}.");
 
         Console.WriteLine("PASSED");
     }

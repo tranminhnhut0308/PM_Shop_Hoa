@@ -173,6 +173,50 @@ public sealed class SnapshotCongNo
     }
 }
 
+/// <summary>
+/// Một dòng lịch sử công nợ hợp nhất của khách hàng. Dòng này dùng chung cho
+/// hóa đơn, phiếu thu, hoàn tác, điều chỉnh và biến động tiền trả trước.
+/// </summary>
+public sealed class LichSuCongNoKhachHangRow
+{
+    public int DisplayIndex { get; set; }
+    public ulong Id { get; set; }
+    public string MaGiaoDich { get; set; } = string.Empty;
+    public DateTime ThoiGian { get; set; }
+    public string LoaiGiaoDich { get; set; } = string.Empty;
+    public string NoiDung { get; set; } = string.Empty;
+    public decimal TongTienHoaDon { get; set; }
+    public decimal SoTienThanhToan { get; set; }
+    public decimal NoPhatSinh { get; set; }
+    public decimal NoGiam { get; set; }
+    public decimal CongNoSau { get; set; }
+    public decimal SoDuTraTruocSau { get; set; }
+    public string NguonTien { get; set; } = string.Empty;
+    public string TrangThai { get; set; } = "HOAN_THANH";
+    public string NguonGiaoDich { get; set; } = string.Empty;
+    public bool CoTheMoChiTiet { get; set; }
+    public bool LaHoaDon { get; set; }
+    public bool LaPhieuThu { get; set; }
+
+    public string ThoiGianText => ThoiGian.ToString("dd/MM/yyyy HH:mm");
+    public string TongTienHoaDonText => TongTienHoaDon > 0 ? $"{TongTienHoaDon:N0} đ" : "—";
+    public string SoTienThanhToanText => SoTienThanhToan > 0 ? $"{SoTienThanhToan:N0} đ" : "—";
+    public string NoPhatSinhText => NoPhatSinh > 0 ? $"{NoPhatSinh:N0} đ" : "—";
+    public string NoGiamText => NoGiam > 0 ? $"{NoGiam:N0} đ" : "—";
+    public string CongNoSauText => $"{CongNoSau:N0} đ";
+    public string SoDuTraTruocSauText => $"{SoDuTraTruocSau:N0} đ";
+    public string TrangThaiHienThi => TrangThai.Equals("HUY", StringComparison.OrdinalIgnoreCase)
+        ? "Đã hủy"
+        : "Hoàn thành";
+}
+
+public sealed class LichSuCongNoKhachHangPage
+{
+    public IReadOnlyList<LichSuCongNoKhachHangRow> Rows { get; init; } = [];
+    public int TotalCount { get; init; }
+    public TongHopSnapshotCongNo Summary { get; init; } = new();
+}
+
 public sealed class KetQuaTinhSnapshotCongNo
 {
     public decimal SoDuNoDauKy { get; set; }

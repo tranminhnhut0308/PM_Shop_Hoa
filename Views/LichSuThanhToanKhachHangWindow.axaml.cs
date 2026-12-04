@@ -332,11 +332,11 @@ public partial class LichSuThanhToanKhachHangWindow : Window
         if (LichSuGrid.SelectedItem is not ThanhToanCongNoKhachHang record)
             return;
 
-        if (record.DaHuy)
+        if (!record.CoTheHuy)
         {
             var dialogBao = new ConfirmationWindow(
                 "Không thể hủy phiếu",
-                $"Phiếu thanh toán {record.MaGiaoDich} đã được hủy trước đó vào lúc {record.ThoiGianHuyText}.",
+                record.ToolTipHuy,
                 "Đóng");
             await dialogBao.ShowDialog<bool>(this);
             return;

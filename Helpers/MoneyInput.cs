@@ -317,7 +317,15 @@ public static class MoneyInput
                 continue;
 
             if (++seen == digitCount)
-                return index + 1;
+            {
+                // Khi caret nằm ngay sau chữ số tạo thành nhóm 3, đặt nó
+                // phía sau dấu chấm mới chèn để lần gõ/xóa tiếp theo tiếp tục
+                // ở cùng vị trí logic (không bị kẹt trước separator).
+                var caret = index + 1;
+                if (caret < text.Length && text[caret] == '.')
+                    caret++;
+                return caret;
+            }
         }
 
         return text.Length;

@@ -50,10 +50,15 @@ public sealed class ThanhToanCongNoNhaCungCap
     public string? GhiChu { get; set; }
 
     public string TrangThai { get; set; } = "HOAN_THANH";
+    public bool TuSoQuyPhieuChi { get; set; }
     public bool DaHuy => TrangThai.Equals("HUY", StringComparison.OrdinalIgnoreCase);
     public string TrangThaiHienThi => DaHuy ? "Đã hủy" : "Hoàn thành";
-    public bool CoTheHuy => !DaHuy;
-    public string ToolTipHuy => DaHuy ? "Giao dịch này đã bị hủy, không thể hủy lại." : "Hủy giao dịch thanh toán này và hoàn tác công nợ";
+    public bool CoTheHuy => !DaHuy && !TuSoQuyPhieuChi;
+    public string ToolTipHuy => DaHuy
+        ? "Giao dịch này đã bị hủy, không thể hủy lại."
+        : TuSoQuyPhieuChi
+            ? "Phiếu chi gắn phiếu nhập / sổ quỹ được hủy trực tiếp từ Phiếu nhập hoặc Sổ quỹ."
+            : "Hủy giao dịch thanh toán này và hoàn tác công nợ";
     public double OpacityNutHuy => DaHuy ? 0.35 : 1.0;
 
     public string? NguoiHuy { get; set; }

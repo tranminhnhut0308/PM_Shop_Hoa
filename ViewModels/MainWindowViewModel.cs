@@ -1108,7 +1108,7 @@ public partial class MainWindowViewModel : ObservableObject
             detail.NapLichSuMuaHang(await historyTask);
             detail.NapLichSuTraTruoc(await traTruocTask);
             detail.ThongKe = await statsTask;
-            await TaiSnapshotCongNoKhachHangAsync(1);
+            await TaiSnapshotCongNoKhachHangAsync(1, allowSyncCheck: true);
             detail.IsLoading = false;
 
             StatusMessage = full.TenKhachHang;
@@ -1120,15 +1120,35 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
+<<<<<<< HEAD
     private async Task TaiSnapshotCongNoKhachHangAsync(int page, bool tinhLaiSnapshot = true)
+=======
+    private int _customerDebtLoadVersion;
+
+    public Task DoiKichThuocTrangCongNoKhachHangAsync(int pageSize)
+    {
+        var chuan = pageSize is 20 or 50 or 100 ? pageSize : 20;
+        return TaiSnapshotCongNoKhachHangAsync(1, allowSyncCheck: false, overridePageSize: chuan);
+    }
+
+    private async Task TaiSnapshotCongNoKhachHangAsync(
+        int page,
+        bool allowSyncCheck = false,
+        int? overridePageSize = null)
+>>>>>>> ab46f0c3ad9d44f9fcdf513ed1e772905d454d4c
     {
         var detail = SelectedCustomer?.Detail;
         var khachHangId = SelectedCustomerId;
         if (detail is null || khachHangId is null || khachHangId.Value == 0)
             return;
 
+        var loadVersion = ++_customerDebtLoadVersion;
+        var pageSize = overridePageSize ?? (detail.SnapshotPageSize > 0 ? detail.SnapshotPageSize : 20);
+        var requestedPage = Math.Max(1, page);
+
         try
         {
+<<<<<<< HEAD
             if (tinhLaiSnapshot)
             {
                 try
@@ -1173,14 +1193,58 @@ public partial class MainWindowViewModel : ObservableObject
                 catch (Exception summaryError)
                 {
                     SafeLog.WriteError("Khong tai duoc tong hop snapshot cong no khach hang", summaryError);
+=======
+            var timeline = await _db.GetCustomerDebtTimelineAsync(
+                khachHangId.Value,
+                null,
+                null,
+                null,
+                requestedPage,
+                pageSize,
+                allowSyncCheck: allowSyncCheck);
+
+            if (loadVersion != _customerDebtLoadVersion
+                || SelectedCustomerId != khachHangId.Value
+                || !ReferenceEquals(SelectedCustomer?.Detail, detail))
+            {
+                return;
+            }
+
+            var totalPages = Math.Max(1, (int)Math.Ceiling(timeline.TotalCount / (double)Math.Max(1, pageSize)));
+            if (requestedPage > totalPages)
+            {
+                requestedPage = totalPages;
+                timeline = await _db.GetCustomerDebtTimelineAsync(
+                    khachHangId.Value,
+                    null,
+                    null,
+                    null,
+                    requestedPage,
+                    pageSize,
+                    allowSyncCheck: false);
+
+                if (loadVersion != _customerDebtLoadVersion
+                    || SelectedCustomerId != khachHangId.Value
+                    || !ReferenceEquals(SelectedCustomer?.Detail, detail))
+                {
+                    return;
+>>>>>>> ab46f0c3ad9d44f9fcdf513ed1e772905d454d4c
                 }
             }
 
-            detail.NapSnapshotCongNo(await itemsTask, await countTask, page, detail.SnapshotPageSize, summary);
+            detail.NapTimeline(
+                timeline.Rows,
+                timeline.TotalCount,
+                requestedPage,
+                pageSize,
+                timeline.Summary);
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Không tải được lịch sử công nợ: {ex.Message}";
+            if (loadVersion == _customerDebtLoadVersion && SelectedCustomerId == khachHangId.Value)
+            {
+                StatusMessage = $"Không tải được lịch sử công nợ: {ex.Message}";
+            }
             SafeLog.WriteError("Loi tai snapshot cong no khach hang", ex);
         }
     }
@@ -1265,6 +1329,41 @@ public partial class MainWindowViewModel : ObservableObject
         await new ConfirmationWindow(
                 "Chi tiết giao dịch công nợ khách hàng",
                 NoiDungChiTietSnapshot(snapshot, true),
+                "Đóng")
+            .ShowDialog(OwnerWindow);
+    }
+
+    [RelayCommand]
+    private async Task XemChiTietTimelineKhachHangAsync(LichSuCongNoKhachHangRow? row)
+    {
+        if (row is null || OwnerWindow is null || !row.CoTheMoChiTiet)
+            return;
+
+        if (row.LaHoaDon)
+        {
+            await XemHoaDonAsync(new HoaDon { MaHoaDon = row.MaGiaoDich });
+            return;
+        }
+
+        if (SelectedCustomerId is uint khachHangId)
+        {
+            var chiTiet = await _db.GetChiTietThanhToanKhachHangTheoMaAsync(row.MaGiaoDich, khachHangId);
+            if (chiTiet is not null)
+            {
+                await new ChiTietThanhToanKhachHangWindow(_db, chiTiet).ShowDialog(OwnerWindow);
+                return;
+            }
+        }
+
+        await new ConfirmationWindow(
+                "Chi tiết giao dịch công nợ khách hàng",
+                $"Mã giao dịch: {row.MaGiaoDich}\n"
+                + $"Thời gian: {row.ThoiGianText}\n"
+                + $"Loại: {row.LoaiGiaoDich}\n"
+                + $"Nội dung: {row.NoiDung}\n"
+                + $"Đã thanh toán: {row.SoTienThanhToanText}\n"
+                + $"Còn nợ sau giao dịch: {row.CongNoSauText}\n"
+                + $"Số dư trả trước sau giao dịch: {row.SoDuTraTruocSauText}",
                 "Đóng")
             .ShowDialog(OwnerWindow);
     }
@@ -8370,7 +8469,7 @@ public partial class MainWindowViewModel : ObservableObject
         var tabVuaThanhToan = ActiveSaleCartTab;
         if (tabVuaThanhToan is not null)
         {
-            DongTabSauKhiThanhToan(tabVuaThanhToan, receipt.HoaDonId);
+            await DongTabSauKhiThanhToanAsync(tabVuaThanhToan, receipt.HoaDonId);
         }
         else
         {
@@ -8378,6 +8477,18 @@ public partial class MainWindowViewModel : ObservableObject
         }
 
         _invoicesLoaded = false;
+
+        // Hóa đơn đã commit thành công nên danh sách trên màn hình phải phản ánh
+        // ngay chứng từ mới, không chờ đến lần chuyển sang menu Hóa đơn tiếp theo.
+        try
+        {
+            await LoadInvoicesAsync();
+        }
+        catch (Exception ex)
+        {
+            // Không đảo ngược giao dịch đã lưu chỉ vì lỗi làm mới giao diện.
+            SafeLog.WriteError("Loi lam moi danh sach hoa don sau khi thanh toan", ex);
+        }
 
         // Dashboard phải thấy ngay hóa đơn vừa tạo (doanh thu, số hóa đơn,
         // hoạt động gần đây, top hàng bán chạy, top khách hàng).

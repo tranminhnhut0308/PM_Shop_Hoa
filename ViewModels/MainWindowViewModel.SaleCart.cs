@@ -619,11 +619,24 @@ public sealed partial class MainWindowViewModel
     /// Sau khi thanh toán thành công: chỉ đóng đúng giỏ hàng vừa hoàn tất.
     /// Các giỏ hàng khác giữ nguyên 100%. Nếu không còn giỏ nào thì mở một giỏ trống mới.
     /// </summary>
-    public void DongTabSauKhiThanhToan(SaleCartTab tab, uint hoaDonId)
+    public async Task DongTabSauKhiThanhToanAsync(SaleCartTab tab, uint hoaDonId)
     {
         _saleCartDaGhiSeq[tab.CartId] = long.MaxValue;
         HuyAutoSaveSaleCart();
-        _ = _db.ChuyenDonBanNhapSangHoanTatAsync(tab.CartId, hoaDonId);
+
+        // Chờ cập nhật bản nháp trước khi chuyển sang giỏ mới. Nếu để chạy nền,
+        // lượt tự lưu đang chờ có thể hoàn tất sau khi thanh toán và khôi phục lại
+        // đúng giỏ hàng vừa thanh toán khi người dùng mở lại màn bán hàng.
+        try
+        {
+            await _db.ChuyenDonBanNhapSangHoanTatAsync(tab.CartId, hoaDonId);
+        }
+        catch (Exception ex)
+        {
+            // Đây là dữ liệu nháp phụ trợ; không được làm người dùng mất trạng
+            // thái bán hàng mới sau khi hóa đơn đã commit thành công.
+            SafeLog.WriteError("Lỗi hoàn tất đơn bán nháp sau khi thanh toán", ex);
+        }
 
         var index = Math.Max(0, SaleCartTabs.IndexOf(tab));
         SaleCartTabs.Remove(tab);

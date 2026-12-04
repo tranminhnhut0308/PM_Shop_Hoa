@@ -122,10 +122,30 @@ public partial class MainWindow : Window
         };
 
         WindowsImeTextInputFix.EffectiveTextChanged += OnWindowsImeEffectiveTextChanged;
+        WindowsImeTextInputFix.CompositionEnded += OnWindowsImeCompositionEnded;
         Closed += (_, _) =>
         {
             WindowsImeTextInputFix.EffectiveTextChanged -= OnWindowsImeEffectiveTextChanged;
+            WindowsImeTextInputFix.CompositionEnded -= OnWindowsImeCompositionEnded;
         };
+    }
+
+    private void OnWindowsImeCompositionEnded(TextBox textBox)
+    {
+        if (!textBox.Classes.Contains("cartQuantityBox") && !textBox.Classes.Contains("importQuantityBox"))
+            return;
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (WindowsImeTextInputFix.IsComposing(textBox))
+                return;
+
+            NumericTextEdit.RecoverDigitAfterComposition(textBox);
+            if (textBox.Classes.Contains("cartQuantityBox"))
+                ApplyLiveCartQuantityText(textBox, textBox.Text ?? string.Empty);
+            else if (textBox.Classes.Contains("importQuantityBox"))
+                ApplyLiveImportQuantityText(textBox, textBox.Text ?? string.Empty);
+        }, DispatcherPriority.Input);
     }
 
     private void OnWindowsImeEffectiveTextChanged(TextBox textBox, string text)
@@ -148,11 +168,13 @@ public partial class MainWindow : Window
         }
         else if (textBox.Classes.Contains("cartQuantityBox"))
         {
-            ApplyLiveCartQuantityText(textBox, text);
+            if (!WindowsImeTextInputFix.IsComposing(textBox))
+                ApplyLiveCartQuantityText(textBox, text);
         }
         else if (textBox.Classes.Contains("importQuantityBox"))
         {
-            ApplyLiveImportQuantityText(textBox, text);
+            if (!WindowsImeTextInputFix.IsComposing(textBox))
+                ApplyLiveImportQuantityText(textBox, text);
         }
     }
 
@@ -448,6 +470,22 @@ public partial class MainWindow : Window
         // Mở đúng tab của vùng chi tiết đang mở
         viewModel.SelectedCustomer?.Detail?.ChonTabCommand.Execute(
             tab == "congno" ? "congno" : "lichsu");
+    }
+
+    private async void OnCustomerDebtPageSizeSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel
+            || sender is not ComboBox combo
+            || combo.SelectedItem is not int pageSize)
+        {
+            return;
+        }
+
+        var detail = viewModel.SelectedCustomer?.Detail;
+        if (detail is null || detail.SnapshotPageSize == pageSize)
+            return;
+
+        await viewModel.DoiKichThuocTrangCongNoKhachHangAsync(pageSize);
     }
 
     /// <summary>
@@ -1979,7 +2017,7 @@ public partial class MainWindow : Window
 
     private void OnCartQuantityTextChanged(object? sender, TextChangedEventArgs e)
     {
-        if (sender is not TextBox tb)
+        if (sender is not TextBox tb || WindowsImeTextInputFix.IsComposing(tb))
             return;
 
         ApplyLiveCartQuantityText(tb, WindowsImeTextInputFix.GetEffectiveText(tb));
@@ -1987,6 +2025,9 @@ public partial class MainWindow : Window
 
     private void ApplyLiveCartQuantityText(TextBox tb, string effectiveText)
     {
+        if (WindowsImeTextInputFix.IsComposing(tb))
+            return;
+
         if (_suppressQuantityTextChanged && ReferenceEquals(_suppressQuantityBox, tb))
             return;
 
@@ -2215,7 +2256,7 @@ public partial class MainWindow : Window
 
     private void OnImportQuantityTextChanged(object? sender, TextChangedEventArgs e)
     {
-        if (sender is not TextBox tb)
+        if (sender is not TextBox tb || WindowsImeTextInputFix.IsComposing(tb))
             return;
 
         EnsureQuantityBoxBehavior(tb);
@@ -2225,6 +2266,9 @@ public partial class MainWindow : Window
 
     private void ApplyLiveImportQuantityText(TextBox tb, string effectiveText)
     {
+        if (WindowsImeTextInputFix.IsComposing(tb))
+            return;
+
         if (_suppressQuantityTextChanged && ReferenceEquals(_suppressQuantityBox, tb))
             return;
 
@@ -2265,8 +2309,10 @@ public partial class MainWindow : Window
             viewModel.RecalculatePhieuNhapTongTienHang();
 
             if (tb.Text != displayText)
-            {
                 tb.SetCurrentValue(TextBox.TextProperty, displayText);
+
+            if (caretOverride.HasValue || tb.Text != currentText)
+            {
                 tb.CaretIndex = Math.Clamp(caret, 0, displayText.Length);
                 tb.SelectionStart = Math.Clamp(selStart, 0, displayText.Length);
                 tb.SelectionEnd = Math.Clamp(selEnd, 0, displayText.Length);

@@ -4,6 +4,7 @@
   xmlns:models="using:ShopHoa.Models"
   xmlns:converters="using:ShopHoa.Converters"
   xmlns:controls="using:ShopHoa.Controls"
+  xmlns:helpers="using:ShopHoa.Helpers"
   xmlns:views="using:ShopHoa.Views"
   x:Class="ShopHoa.Views.MainWindow"
   x:Name="RootWindow"
@@ -3099,7 +3100,11 @@
             </Grid>
 
             <!-- 3. BẢNG KHÁCH HÀNG (DÒNG MỞ RỘNG NGAY DƯỚI DÒNG ĐÃ CHỌN) -->
-            <Border Grid.Row="2" Classes="card" Padding="0" Margin="0">
+            <ScrollViewer Grid.Row="2"
+              VerticalScrollBarVisibility="Auto"
+              HorizontalScrollBarVisibility="Disabled"
+              Classes="customerContentScroll">
+            <Border Classes="card" Padding="0" Margin="0">
               <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
 
                 <!--
@@ -3157,7 +3162,7 @@
                   VerticalScrollBarVisibility="Visible" giữ chiều rộng vùng cuộn luôn
                   cố định 13px nên tiêu đề không bị lệch cột.
                 -->
-                <ScrollViewer Grid.Row="3" Classes="listScroll"
+                <StackPanel Grid.Row="3"
                   IsVisible="{Binding HasCustomerRows}">
 
                   <ItemsControl ItemsSource="{Binding CustomerRows}">
@@ -3411,14 +3416,8 @@
                                         ToolTip.Tip="Nhập số tiền khách trả, hệ thống tự trừ vào các hóa đơn còn nợ"
                                         Command="{Binding ElementName=RootWindow, Path=DataContext.ThuNoKhachHangCommand}"
                                         CommandParameter="{Binding}" />
-                                <Button Content="🧾 Lịch sử thanh toán"
-                                        Padding="14,8"
-                                        CornerRadius="8"
-                                        Background="White"
-                                        Foreground="#087F6E"
-                                        BorderBrush="#087F6E"
-                                        BorderThickness="1"
-                                        Cursor="Hand"
+                                <Button Classes="debt-secondary"
+                                        Content="Lịch sử thanh toán"
                                         ToolTip.Tip="Xem toàn bộ lịch sử thanh toán công nợ của khách hàng"
                                         Command="{Binding ElementName=RootWindow, Path=DataContext.XemLichSuThanhToanKhachHangCommand}"
                                         CommandParameter="{Binding}" />
@@ -3685,14 +3684,19 @@
                                   </Grid>
 
                                   <Border Background="#F8FAFA" CornerRadius="8" Padding="12,10"
+<<<<<<< HEAD
                                     IsVisible="{Binding !Detail.HasSnapshotCongNo}">
                                     <TextBlock Text="{Binding Detail.SnapshotRongText}"
+=======
+                                    IsVisible="{Binding !Detail.HasTimelineRows}">
+                                    <TextBlock Text="Chưa có giao dịch công nợ nào được ghi nhận."
+>>>>>>> ab46f0c3ad9d44f9fcdf513ed1e772905d454d4c
                                       Foreground="#61736E" FontSize="12" FontStyle="Italic" />
                                   </Border>
 
                                   <Border Background="White" CornerRadius="8" BorderBrush="#E2ECE8"
                                     BorderThickness="1" Padding="4"
-                                    IsVisible="{Binding Detail.HasSnapshotCongNo}">
+                                    IsVisible="False">
                                     <DataGrid ItemsSource="{Binding Detail.SnapshotCongNos}"
                                       AutoGenerateColumns="False" IsReadOnly="True"
                                       CanUserResizeColumns="True" GridLinesVisibility="Horizontal"
@@ -3814,7 +3818,7 @@
                                     </DataGrid>
                                   </Border>
 
-                                  <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+                                  <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center" IsVisible="False">
                                     <TextBlock Text="{Binding Detail.SnapshotRangeText}" FontSize="11"
                                       Foreground="#889893" VerticalAlignment="Center" />
                                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="5"
@@ -3842,7 +3846,7 @@
                                 </StackPanel>
 
                                 <!-- Lịch sử sử dụng tiền trả trước -->
-                                <StackPanel IsVisible="{Binding Detail.HasLichSuTraTruoc}" Spacing="6" Margin="0,4,0,0">
+                                <StackPanel IsVisible="False" Spacing="6" Margin="0,4,0,0">
                                   <TextBlock Text="Lịch sử sử dụng tiền trả trước" FontWeight="Bold" FontSize="13" Foreground="#163F38" />
                                   <Border Background="White" CornerRadius="8" BorderBrush="#E2ECE8" BorderThickness="1" Padding="10">
                                     <ItemsControl ItemsSource="{Binding Detail.LichSuTraTruocs}">
@@ -3861,6 +3865,73 @@
                                   </Border>
                                 </StackPanel>
 
+                                <Border Background="White" CornerRadius="8" BorderBrush="#E2ECE8" BorderThickness="1"
+                                  Padding="4" IsVisible="{Binding Detail.HasTimelineRows}">
+                                  <DataGrid ItemsSource="{Binding Detail.TimelineRows}"
+                                    AutoGenerateColumns="False" IsReadOnly="True"
+                                    CanUserResizeColumns="True" GridLinesVisibility="Horizontal"
+                                    BorderThickness="0" MaxHeight="520" FontSize="12"
+                                    HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                                    <DataGrid.Columns>
+                                      <DataGridTextColumn Header="STT" Binding="{Binding DisplayIndex}" Width="55" />
+                                      <DataGridTextColumn Header="Ngày giờ giao dịch" Binding="{Binding ThoiGianText}" Width="145" />
+                                      <DataGridTextColumn Header="Mã hóa đơn / phiếu thu" Binding="{Binding MaGiaoDich}" Width="175" />
+                                      <DataGridTextColumn Header="Loại giao dịch" Binding="{Binding LoaiGiaoDich}" Width="145" />
+                                      <DataGridTextColumn Header="Nội dung giao dịch" Binding="{Binding NoiDung}" Width="*" />
+                                      <DataGridTextColumn Header="Nợ phát sinh" Binding="{Binding NoPhatSinhText}" Width="120" />
+                                      <DataGridTextColumn Header="Đã thanh toán" Binding="{Binding SoTienThanhToanText}" Width="125" />
+                                      <DataGridTextColumn Header="Nợ giảm" Binding="{Binding NoGiamText}" Width="110" />
+                                      <DataGridTextColumn Header="Còn nợ sau giao dịch" Binding="{Binding CongNoSauText}" Width="145" />
+                                      <DataGridTextColumn Header="Số dư trả trước" Binding="{Binding SoDuTraTruocSauText}" Width="130" />
+                                      <DataGridTextColumn Header="Nguồn tiền" Binding="{Binding NguonTien}" Width="130" />
+                                      <DataGridTemplateColumn Header="Thao tác" Width="105">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                          <DataTemplate>
+                                            <Button Content="Chi tiết" FontSize="11" Padding="6,3"
+                                              IsEnabled="{Binding CoTheMoChiTiet}"
+                                              Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).XemChiTietTimelineKhachHangCommand}"
+                                              CommandParameter="{Binding}" />
+                                          </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                      </DataGridTemplateColumn>
+                                    </DataGrid.Columns>
+                                  </DataGrid>
+                                </Border>
+
+                                <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center"
+                                  IsVisible="{Binding Detail.HasTimelineRows}">
+                                  <TextBlock Text="{Binding Detail.SnapshotRangeText}" FontSize="11"
+                                    Foreground="#889893" VerticalAlignment="Center" />
+                                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="5"
+                                    VerticalAlignment="Center">
+                                    <TextBlock Text="Số dòng:" FontSize="11"
+                                      Foreground="#61736E" VerticalAlignment="Center" />
+                                    <ComboBox ItemsSource="{Binding Detail.SnapshotPageSizeOptions}"
+                                      SelectedItem="{Binding Detail.SnapshotPageSize, Mode=OneWay}"
+                                      Width="70" Height="28" FontSize="11"
+                                      VerticalContentAlignment="Center"
+                                      SelectionChanged="OnCustomerDebtPageSizeSelectionChanged" />
+                                    <TextBlock Text="{Binding Detail.SnapshotPageText}" FontSize="11"
+                                      Foreground="#61736E" VerticalAlignment="Center" Margin="6,0,6,0" />
+                                    <Button Content="«" Width="28" Height="26" Padding="0"
+                                      ToolTip.Tip="Trang đầu"
+                                      IsEnabled="{Binding Detail.CanSnapshotTrangTruoc}"
+                                      Command="{Binding ElementName=RootWindow, Path=DataContext.CustomerSnapshotTrangDauCommand}" />
+                                    <Button Content="‹" Width="28" Height="26" Padding="0"
+                                      ToolTip.Tip="Trang trước"
+                                      IsEnabled="{Binding Detail.CanSnapshotTrangTruoc}"
+                                      Command="{Binding ElementName=RootWindow, Path=DataContext.CustomerSnapshotTrangTruocCommand}" />
+                                    <Button Content="›" Width="28" Height="26" Padding="0"
+                                      ToolTip.Tip="Trang sau"
+                                      IsEnabled="{Binding Detail.CanSnapshotTrangSau}"
+                                      Command="{Binding ElementName=RootWindow, Path=DataContext.CustomerSnapshotTrangSauCommand}" />
+                                    <Button Content="»" Width="28" Height="26" Padding="0"
+                                      ToolTip.Tip="Trang cuối"
+                                      IsEnabled="{Binding Detail.CanSnapshotTrangSau}"
+                                      Command="{Binding ElementName=RootWindow, Path=DataContext.CustomerSnapshotTrangCuoiCommand}" />
+                                  </StackPanel>
+                                </Grid>
+
                               </StackPanel>
 
                             </StackPanel>
@@ -3874,7 +3945,7 @@
                   </ItemsControl.ItemTemplate>
                   </ItemsControl>
 
-                </ScrollViewer>
+                </StackPanel>
 
                 <!-- PHÂN TRANG -->
                 <Border Grid.Row="4" Padding="16,12" BorderBrush="#E2ECE8" BorderThickness="0,1,0,0">
@@ -3924,6 +3995,7 @@
 
               </Grid>
             </Border>
+            </ScrollViewer>
 
           </Grid>
         </TabItem>
@@ -4207,6 +4279,8 @@
                     Foreground="#4F6861" />
                   <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <TextBox Text="{Binding InvoiceFilterMinTotal, Mode=TwoWay}"
+                      helpers:MoneyTextBoxBehavior.IsEnabled="True"
+                      helpers:MoneyTextBoxBehavior.FieldName="Từ tiền"
                       Width="220" MinWidth="160"
                       Watermark="Từ 0 đ"
                       Height="36" FontSize="12"
@@ -4215,6 +4289,8 @@
                     <TextBlock Text="–" Margin="10,0" FontSize="14" FontWeight="Bold"
                       Foreground="#61736E" VerticalAlignment="Center" />
                     <TextBox Text="{Binding InvoiceFilterMaxTotal, Mode=TwoWay}"
+                      helpers:MoneyTextBoxBehavior.IsEnabled="True"
+                      helpers:MoneyTextBoxBehavior.FieldName="Đến tiền"
                       Width="220" MinWidth="160"
                       Watermark="Đến không giới hạn"
                       Height="36" FontSize="12"
@@ -6901,6 +6977,8 @@
                       <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="6">
                         <TextBox Grid.Column="0"
                           Classes="sq-input"
+                          helpers:MoneyTextBoxBehavior.IsEnabled="True"
+                          helpers:MoneyTextBoxBehavior.FieldName="Từ số tiền"
                           FontSize="12"
                           Watermark="Từ số tiền"
                           Text="{Binding SoQuyLocTienTuText, Mode=TwoWay}" />
@@ -6913,6 +6991,8 @@
 
                         <TextBox Grid.Column="2"
                           Classes="sq-input"
+                          helpers:MoneyTextBoxBehavior.IsEnabled="True"
+                          helpers:MoneyTextBoxBehavior.FieldName="Đến số tiền"
                           FontSize="12"
                           Watermark="Đến số tiền"
                           Text="{Binding SoQuyLocTienDenText, Mode=TwoWay}" />
