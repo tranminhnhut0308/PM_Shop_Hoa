@@ -3404,8 +3404,28 @@ public sealed partial class DatabaseService
         if (!coCotKiotViet)
             return ($"GREATEST(0, {tienNoiBo})", tienBanNoiBo, tienBanTruTraNoiBo);
 
+        // Số liệu KiotViet là tổng hợp của dữ liệu cũ. Khi đã có hóa đơn nội bộ
+        // hợp lệ, không cộng tổng nợ import thêm lần nữa vào sổ cái nội bộ.
+        var coHoaDonNoiBo = $"""
+            EXISTS (
+                SELECT 1
+                FROM hoa_don_ban_hang hd_noi_bo
+                WHERE hd_noi_bo.khach_hang_id = {idExpression}
+                  AND COALESCE(hd_noi_bo.trang_thai_hoa_don, 'HOAN_THANH') = 'HOAN_THANH'
+            )
+            OR EXISTS (
+                SELECT 1
+                FROM lich_su_cong_no_khach_hang ls_noi_bo
+                WHERE ls_noi_bo.khach_hang_id = {idExpression}
+                  AND (
+                      UPPER(COALESCE(ls_noi_bo.loai_giao_dich, '')) LIKE '%BAN_HANG%'
+                      OR UPPER(COALESCE(ls_noi_bo.loai_chung_tu, '')) LIKE '%HOA_DON%'
+                  )
+            )
+            """;
+
         return (
-            $"GREATEST(0, CASE WHEN (kh.co_du_lieu_kiotviet = 1 OR COALESCE(kh.no_can_thu_hien_tai, 0) > 0) THEN (COALESCE(kh.no_can_thu_hien_tai, 0) + {tienNoiBo}) ELSE {tienNoiBo} END)",
+            $"GREATEST(0, CASE WHEN {coHoaDonNoiBo} THEN {tienNoiBo} WHEN (kh.co_du_lieu_kiotviet = 1 OR COALESCE(kh.no_can_thu_hien_tai, 0) > 0) THEN (COALESCE(kh.no_can_thu_hien_tai, 0) + {tienNoiBo}) ELSE {tienNoiBo} END)",
             $"CASE WHEN (kh.co_du_lieu_kiotviet = 1 OR COALESCE(kh.tong_ban, 0) > 0) THEN (COALESCE(kh.tong_ban, 0) + {tienBanNoiBo}) ELSE {tienBanNoiBo} END",
             $"CASE WHEN (kh.co_du_lieu_kiotviet = 1 OR COALESCE(kh.tong_ban_tru_tra_hang, 0) > 0) THEN (COALESCE(kh.tong_ban_tru_tra_hang, 0) + {tienBanTruTraNoiBo}) ELSE {tienBanTruTraNoiBo} END");
     }
@@ -3887,7 +3907,11 @@ public sealed partial class DatabaseService
     /// </summary>
     public async Task<IReadOnlyList<HoaDon>> GetLichSuMuaHangCuaKhachHangAsync(
         uint customerId,
-        int gioiHan = 50)
+        int gioiHan = 50,
+        int boQua = 0,
+        DateTime? tuNgay = null,
+        DateTime? denNgayExclusive = null,
+        string? tuKhoa = null)
     {
         var limit = gioiHan is < 1 or > 200 ? 50 : gioiHan;
 
@@ -3910,8 +3934,11 @@ public sealed partial class DatabaseService
         LEFT JOIN khach_hang kh
             ON kh.id = hd.khach_hang_id
         WHERE hd.khach_hang_id = @Id
+          AND (@TuNgay IS NULL OR hd.thoi_gian_ban >= @TuNgay)
+          AND (@DenNgayExclusive IS NULL OR hd.thoi_gian_ban < @DenNgayExclusive)
+          AND (@TuKhoa IS NULL OR hd.ma_hoa_don LIKE CONCAT('%', @TuKhoa, '%'))
         ORDER BY hd.thoi_gian_ban DESC, hd.id DESC
-        LIMIT @Limit;
+        LIMIT @Limit OFFSET @Offset;
         """;
 
         await using var connection = await OpenAsync();
@@ -3922,9 +3949,37 @@ public sealed partial class DatabaseService
                 new
                 {
                     Id = customerId,
-                    Limit = limit
+                    Limit = limit,
+                    Offset = Math.Max(0, boQua),
+                    TuNgay = tuNgay,
+                    DenNgayExclusive = denNgayExclusive,
+                    TuKhoa = string.IsNullOrWhiteSpace(tuKhoa) ? null : tuKhoa.Trim()
                 })
         ).AsList();
+    }
+
+    public async Task<int> CountLichSuMuaHangCuaKhachHangAsync(
+        uint customerId,
+        DateTime? tuNgay = null,
+        DateTime? denNgayExclusive = null,
+        string? tuKhoa = null)
+    {
+        const string sql = """
+        SELECT COUNT(*)
+        FROM hoa_don_ban_hang hd
+        WHERE hd.khach_hang_id = @Id
+          AND (@TuNgay IS NULL OR hd.thoi_gian_ban >= @TuNgay)
+          AND (@DenNgayExclusive IS NULL OR hd.thoi_gian_ban < @DenNgayExclusive)
+          AND (@TuKhoa IS NULL OR hd.ma_hoa_don LIKE CONCAT('%', @TuKhoa, '%'));
+        """;
+        await using var connection = await OpenAsync();
+        return await connection.ExecuteScalarAsync<int>(sql, new
+        {
+            Id = customerId,
+            TuNgay = tuNgay,
+            DenNgayExclusive = denNgayExclusive,
+            TuKhoa = string.IsNullOrWhiteSpace(tuKhoa) ? null : tuKhoa.Trim()
+        });
     }
 
     /// <summary>

@@ -3412,17 +3412,6 @@
                                         ToolTip.Tip="Nhập số tiền khách trả, hệ thống tự trừ vào các hóa đơn còn nợ"
                                         Command="{Binding ElementName=RootWindow, Path=DataContext.ThuNoKhachHangCommand}"
                                         CommandParameter="{Binding}" />
-                                <Button Content="🧾 Lịch sử thanh toán"
-                                        Padding="14,8"
-                                        CornerRadius="8"
-                                        Background="White"
-                                        Foreground="#087F6E"
-                                        BorderBrush="#087F6E"
-                                        BorderThickness="1"
-                                        Cursor="Hand"
-                                        ToolTip.Tip="Xem toàn bộ lịch sử thanh toán công nợ của khách hàng"
-                                        Command="{Binding ElementName=RootWindow, Path=DataContext.XemLichSuThanhToanKhachHangCommand}"
-                                        CommandParameter="{Binding}" />
                               </StackPanel>
                             </Grid>
 

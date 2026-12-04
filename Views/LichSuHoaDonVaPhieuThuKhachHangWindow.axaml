@@ -1,0 +1,71 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="using:ShopHoa.Controls"
+        x:Class="ShopHoa.Views.LichSuHoaDonVaPhieuThuKhachHangWindow"
+        x:CompileBindings="False"
+        Title="Lịch sử hóa đơn và phiếu thu khách hàng"
+        Width="1320" Height="760" MinWidth="960" MinHeight="560"
+        WindowStartupLocation="CenterOwner" Background="#F4F7F6">
+  <Border Background="White" Margin="14" Padding="18" CornerRadius="12" BorderBrush="#D8E5E0" BorderThickness="1">
+    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="12">
+      <StackPanel>
+        <TextBlock Text="Lịch sử hóa đơn và phiếu thu" FontSize="22" FontWeight="Bold" Foreground="#163F38" />
+        <TextBlock x:Name="CustomerLabel" Margin="0,4,0,0" Foreground="#61736E" />
+      </StackPanel>
+      <Grid Grid.Row="1" ColumnDefinitions="*,*,*,*" ColumnSpacing="10">
+        <Border Background="#F0F9F6" Padding="12" CornerRadius="8"><StackPanel><TextBlock Text="TỔNG TIỀN HÓA ĐƠN"/><TextBlock x:Name="TotalInvoices" FontSize="18" FontWeight="Bold" Foreground="#163F38"/></StackPanel></Border>
+        <Border Grid.Column="1" Background="#F0F9F6" Padding="12" CornerRadius="8"><StackPanel><TextBlock Text="ĐÃ THANH TOÁN"/><TextBlock x:Name="TotalPaid" FontSize="18" FontWeight="Bold" Foreground="#087F6E"/></StackPanel></Border>
+        <Border Grid.Column="2" Background="#F0F9F6" Padding="12" CornerRadius="8"><StackPanel><TextBlock Text="THU QUA PHIẾU THU"/><TextBlock x:Name="TotalReceipts" FontSize="18" FontWeight="Bold" Foreground="#087F6E"/></StackPanel></Border>
+        <Border Grid.Column="3" Background="#FFF5F5" Padding="12" CornerRadius="8"><StackPanel><TextBlock Text="CÔNG NỢ HIỆN TẠI"/><TextBlock x:Name="CurrentDebt" FontSize="18" FontWeight="Bold" Foreground="#D64545"/></StackPanel></Border>
+      </Grid>
+      <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto,*,Auto,Auto" ColumnSpacing="8">
+        <TextBlock Text="Từ" VerticalAlignment="Center"/><controls:DateEntryBox x:Name="StartDate" Grid.Column="1" Watermark="dd/MM/yyyy"/>
+        <TextBlock Grid.Column="2" Text="Đến" VerticalAlignment="Center"/><controls:DateEntryBox x:Name="EndDate" Grid.Column="3" Watermark="dd/MM/yyyy"/>
+        <TextBox x:Name="SearchBox" Grid.Column="4" Width="220" Watermark="Tìm mã hóa đơn / phiếu thu" VerticalContentAlignment="Center"/>
+        <Button Grid.Column="5" Content="Lọc" Padding="18,6" Click="OnFilterClick"/>
+      </Grid>
+      <TabControl x:Name="HistoryTabs" Grid.Row="3" SelectionChanged="OnTabChanged">
+        <TabItem Header="Lịch sử hóa đơn">
+          <Grid RowDefinitions="*,Auto" RowSpacing="6">
+            <DataGrid x:Name="InvoiceGrid" IsReadOnly="True" AutoGenerateColumns="False" GridLinesVisibility="Horizontal" DoubleTapped="OnInvoiceDoubleTapped">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Mã hóa đơn" Binding="{Binding MaHoaDon}" Width="150"/>
+                <DataGridTextColumn Header="Ngày lập" Binding="{Binding ThoiGianBanText}" Width="150"/>
+                <DataGridTextColumn Header="Tổng tiền" Binding="{Binding KhachCanTra, StringFormat='{}{0:N0} đ'}" Width="150"/>
+                <DataGridTextColumn Header="Đã thanh toán" Binding="{Binding KhachDaThanhToan, StringFormat='{}{0:N0} đ'}" Width="150"/>
+                <DataGridTextColumn Header="Còn nợ" Binding="{Binding ConNo, StringFormat='{}{0:N0} đ'}" Width="150"/>
+                <DataGridTextColumn Header="Trạng thái" Binding="{Binding TrangThaiHienThi}" Width="150"/>
+              </DataGrid.Columns>
+            </DataGrid>
+            <TextBlock x:Name="InvoiceEmpty" Grid.Row="0" Text="Không có hóa đơn phù hợp." HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#98A2B3" IsVisible="False"/>
+            <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+              <TextBlock x:Name="InvoicePageText" VerticalAlignment="Center"/><Button Content="‹" Click="OnPreviousPage"/><Button Content="›" Click="OnNextPage"/>
+            </StackPanel>
+          </Grid>
+        </TabItem>
+        <TabItem Header="Lịch sử phiếu thu">
+          <Grid RowDefinitions="*,Auto" RowSpacing="6">
+            <DataGrid x:Name="ReceiptGrid" IsReadOnly="True" AutoGenerateColumns="False" GridLinesVisibility="Horizontal" DoubleTapped="OnReceiptDoubleTapped">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Mã phiếu thu" Binding="{Binding MaGiaoDich}" Width="150"/>
+                <DataGridTextColumn Header="Ngày thu" Binding="{Binding ThoiGianText}" Width="150"/>
+                <DataGridTextColumn Header="Số tiền" Binding="{Binding SoTienText}" Width="140"/>
+                <DataGridTextColumn Header="Hình thức" Binding="{Binding PhuongThucHienThi}" Width="150"/>
+                <DataGridTextColumn Header="Nội dung" Binding="{Binding NoiDungThanhToan}" Width="*"/>
+                <DataGridTextColumn Header="Người thực hiện" Binding="{Binding NguoiThucHien}" Width="160"/>
+              </DataGrid.Columns>
+            </DataGrid>
+            <TextBlock x:Name="ReceiptEmpty" Grid.Row="0" Text="Khách hàng chưa có phiếu thu công nợ." HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#98A2B3" IsVisible="False"/>
+            <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
+              <TextBlock Text="Nhấn đúp phiếu thu để xem chi tiết, phân bổ hóa đơn và ghi chú." FontSize="11" Foreground="#61736E" VerticalAlignment="Center"/>
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                <TextBlock x:Name="ReceiptPageText" VerticalAlignment="Center"/><Button Content="‹" Click="OnPreviousPage"/><Button Content="›" Click="OnNextPage"/>
+              </StackPanel>
+            </Grid>
+          </Grid>
+        </TabItem>
+      </TabControl>
+      <TextBlock x:Name="StatusText" Grid.Row="4" Foreground="#61736E"/>
+    </Grid>
+  </Border>
+</Window>

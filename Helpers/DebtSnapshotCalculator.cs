@@ -182,6 +182,13 @@ public static class DebtSnapshotCalculator
                 CongNoSau = congNo,
                 SoDuTraTruocTruoc = traTruocTruoc,
                 SoDuTraTruocSau = traTruoc,
+                // Giữ cùng quy ước với sổ cái: hóa đơn ghi nợ, thanh toán ghi có.
+                // Thanh toán tại quầy của hóa đơn chỉ được ghi ở dòng hóa đơn,
+                // không tạo thêm một khoản thanh toán thứ hai.
+                GhiNo = laPhatSinhNo ? Math.Max(0m, giaoDich.TongTienHoaDon) : 0m,
+                GhiCo = laPhatSinhNo
+                    ? Math.Min(Math.Max(0m, giaoDich.TongTienHoaDon), tienThucTe + tienTraTruocSuDung)
+                    : Math.Min(Math.Max(0m, giaoDich.SoTienThanhToan), congNoTruoc),
                 GhiChu = giaoDich.GhiChu
             };
 

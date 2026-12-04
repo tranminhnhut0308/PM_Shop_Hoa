@@ -1138,9 +1138,10 @@ public partial class MainWindowViewModel : ObservableObject
                 SafeLog.WriteError("Khong tinh lai duoc snapshot cong no khach hang", snapshotError);
             }
 
-            var itemsTask = _db.GetCustomerDebtLedgerHistoryAsync(
-                khachHangId.Value, page, detail.SnapshotPageSize);
-            var countTask = _db.CountCustomerDebtLedgerHistoryAsync(khachHangId.Value);
+            var itemsTask = _db.GetDebtSnapshotsAsync(
+                true, khachHangId.Value, null, null, null, page, detail.SnapshotPageSize);
+            var countTask = _db.CountDebtSnapshotsAsync(
+                true, khachHangId.Value, null, null, null);
             await Task.WhenAll(itemsTask, countTask);
 
             TongHopSnapshotCongNo? summary = null;
@@ -8309,7 +8310,7 @@ public partial class MainWindowViewModel : ObservableObject
         var tabVuaThanhToan = ActiveSaleCartTab;
         if (tabVuaThanhToan is not null)
         {
-            DongTabSauKhiThanhToan(tabVuaThanhToan, receipt.HoaDonId);
+            await DongTabSauKhiThanhToanAsync(tabVuaThanhToan, receipt.HoaDonId);
         }
         else
         {
@@ -8317,6 +8318,18 @@ public partial class MainWindowViewModel : ObservableObject
         }
 
         _invoicesLoaded = false;
+
+        // Hóa đơn đã commit thành công nên danh sách trên màn hình phải phản ánh
+        // ngay chứng từ mới, không chờ đến lần chuyển sang menu Hóa đơn tiếp theo.
+        try
+        {
+            await LoadInvoicesAsync();
+        }
+        catch (Exception ex)
+        {
+            // Không đảo ngược giao dịch đã lưu chỉ vì lỗi làm mới giao diện.
+            SafeLog.WriteError("Loi lam moi danh sach hoa don sau khi thanh toan", ex);
+        }
 
         // Dashboard phải thấy ngay hóa đơn vừa tạo (doanh thu, số hóa đơn,
         // hoạt động gần đây, top hàng bán chạy, top khách hàng).

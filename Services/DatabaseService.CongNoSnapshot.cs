@@ -880,7 +880,20 @@ public sealed partial class DatabaseService
                 BoQua = Math.Max(0, (page - 1) * Math.Max(1, pageSize))
             });
 
-        return rows.AsList();
+        var records = rows.AsList();
+        // Bảng snapshot lưu số dư chạy và số tiền thanh toán, còn hai cột
+        // "Nợ phát sinh/Nợ giảm" là cách trình bày sổ cái nên được suy ra từ
+        // chính dòng snapshot để không phụ thuộc dữ liệu lịch sử cũ đã thiếu
+        // hai cột này.
+        foreach (var record in records)
+        {
+            record.GhiNo = record.LaHoaDon ? Math.Max(0m, record.TongTienHoaDon) : 0m;
+            record.GhiCo = record.LaHoaDon
+                ? Math.Min(record.TongTienHoaDon, record.SoTienThanhToan)
+                : Math.Min(record.SoTienThanhToan, record.CongNoTruoc);
+        }
+
+        return records;
     }
 
     /// <summary>Đọc lịch sử công nợ gốc để không phụ thuộc dữ liệu snapshot đã tái dựng.</summary>

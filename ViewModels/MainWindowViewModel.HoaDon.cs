@@ -195,6 +195,36 @@ public sealed partial class MainWindowViewModel
         }
     }
 
+    [RelayCommand]
+    private async Task XemLichSuHoaDonVaPhieuThuKhachHangAsync(KhachHangRowViewModel? row)
+    {
+        if (row is null || OwnerWindow is null)
+            return;
+
+        try
+        {
+            var window = new LichSuHoaDonVaPhieuThuKhachHangWindow(
+                _db,
+                row.CustomerId,
+                row.MaKhachHang,
+                row.TenKhachHang,
+                hoaDon => XemHoaDonAsync(hoaDon),
+                async giaoDich =>
+                {
+                    var detail = await _db.GetChiTietThanhToanKhachHangTheoMaAsync(
+                        giaoDich.MaGiaoDich, row.CustomerId);
+                    if (detail is not null && OwnerWindow is not null)
+                        await new ChiTietThanhToanKhachHangWindow(_db, detail).ShowDialog(OwnerWindow);
+                });
+            await window.ShowDialog(OwnerWindow);
+        }
+        catch (Exception ex)
+        {
+            await ShowMessageAsync("Không mở được lịch sử hóa đơn và phiếu thu", ex.Message);
+            SafeLog.WriteError("Loi mo lich su hoa don va phieu thu khach hang", ex);
+        }
+    }
+
     /// <summary>
     /// Nhập hóa đơn từ file Excel/CSV có sẵn của người dùng: đọc dòng tiêu đề để
     /// tự đối chiếu cột, chỉ mở màn hình ánh xạ khi còn cột chưa khớp, cho xem
