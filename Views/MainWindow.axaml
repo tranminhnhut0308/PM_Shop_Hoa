@@ -3100,7 +3100,11 @@
             </Grid>
 
             <!-- 3. BẢNG KHÁCH HÀNG (DÒNG MỞ RỘNG NGAY DƯỚI DÒNG ĐÃ CHỌN) -->
-            <Border Grid.Row="2" Classes="card" Padding="0" Margin="0">
+            <ScrollViewer Grid.Row="2"
+              VerticalScrollBarVisibility="Auto"
+              HorizontalScrollBarVisibility="Disabled"
+              Classes="customerContentScroll">
+            <Border Classes="card" Padding="0" Margin="0">
               <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
 
                 <!--
@@ -3158,7 +3162,7 @@
                   VerticalScrollBarVisibility="Visible" giữ chiều rộng vùng cuộn luôn
                   cố định 13px nên tiêu đề không bị lệch cột.
                 -->
-                <ScrollViewer Grid.Row="3" Classes="listScroll"
+                <StackPanel Grid.Row="3"
                   IsVisible="{Binding HasCustomerRows}">
 
                   <ItemsControl ItemsSource="{Binding CustomerRows}">
@@ -3758,7 +3762,7 @@
                   </ItemsControl.ItemTemplate>
                   </ItemsControl>
 
-                </ScrollViewer>
+                </StackPanel>
 
                 <!-- PHÂN TRANG -->
                 <Border Grid.Row="4" Padding="16,12" BorderBrush="#E2ECE8" BorderThickness="0,1,0,0">
@@ -3808,6 +3812,7 @@
 
               </Grid>
             </Border>
+            </ScrollViewer>
 
           </Grid>
         </TabItem>
