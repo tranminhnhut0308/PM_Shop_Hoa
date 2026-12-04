@@ -3700,7 +3700,7 @@
                                   <DataGrid ItemsSource="{Binding Detail.TimelineRows}"
                                     AutoGenerateColumns="False" IsReadOnly="True"
                                     CanUserResizeColumns="True" GridLinesVisibility="Horizontal"
-                                    BorderThickness="0" MaxHeight="360" FontSize="12"
+                                    BorderThickness="0" MaxHeight="520" FontSize="12"
                                     HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
                                     <DataGrid.Columns>
                                       <DataGridTextColumn Header="STT" Binding="{Binding DisplayIndex}" Width="55" />
@@ -3728,22 +3728,35 @@
                                   </DataGrid>
                                 </Border>
 
-                                <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+                                <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center"
+                                  IsVisible="{Binding Detail.HasTimelineRows}">
                                   <TextBlock Text="{Binding Detail.SnapshotRangeText}" FontSize="11"
                                     Foreground="#889893" VerticalAlignment="Center" />
-                                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="5">
+                                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="5"
+                                    VerticalAlignment="Center">
+                                    <TextBlock Text="Số dòng:" FontSize="11"
+                                      Foreground="#61736E" VerticalAlignment="Center" />
+                                    <ComboBox ItemsSource="{Binding Detail.SnapshotPageSizeOptions}"
+                                      SelectedItem="{Binding Detail.SnapshotPageSize, Mode=OneWay}"
+                                      Width="70" Height="28" FontSize="11"
+                                      VerticalContentAlignment="Center"
+                                      SelectionChanged="OnCustomerDebtPageSizeSelectionChanged" />
                                     <TextBlock Text="{Binding Detail.SnapshotPageText}" FontSize="11"
-                                      Foreground="#61736E" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                      Foreground="#61736E" VerticalAlignment="Center" Margin="6,0,6,0" />
                                     <Button Content="«" Width="28" Height="26" Padding="0"
+                                      ToolTip.Tip="Trang đầu"
                                       IsEnabled="{Binding Detail.CanSnapshotTrangTruoc}"
                                       Command="{Binding ElementName=RootWindow, Path=DataContext.CustomerSnapshotTrangDauCommand}" />
                                     <Button Content="‹" Width="28" Height="26" Padding="0"
+                                      ToolTip.Tip="Trang trước"
                                       IsEnabled="{Binding Detail.CanSnapshotTrangTruoc}"
                                       Command="{Binding ElementName=RootWindow, Path=DataContext.CustomerSnapshotTrangTruocCommand}" />
                                     <Button Content="›" Width="28" Height="26" Padding="0"
+                                      ToolTip.Tip="Trang sau"
                                       IsEnabled="{Binding Detail.CanSnapshotTrangSau}"
                                       Command="{Binding ElementName=RootWindow, Path=DataContext.CustomerSnapshotTrangSauCommand}" />
                                     <Button Content="»" Width="28" Height="26" Padding="0"
+                                      ToolTip.Tip="Trang cuối"
                                       IsEnabled="{Binding Detail.CanSnapshotTrangSau}"
                                       Command="{Binding ElementName=RootWindow, Path=DataContext.CustomerSnapshotTrangCuoiCommand}" />
                                   </StackPanel>

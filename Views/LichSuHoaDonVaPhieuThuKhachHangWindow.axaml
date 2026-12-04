@@ -26,7 +26,18 @@
             <DataGridTemplateColumn Header="Thao tác" Width="105"><DataGridTemplateColumn.CellTemplate><DataTemplate><Button Content="Chi tiết" Padding="7,4" IsEnabled="{Binding CoTheMoChiTiet}" Click="OnDetailClick"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
           </DataGrid.Columns>
         </DataGrid>
-        <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,8,0,0"><TextBlock x:Name="PageText" VerticalAlignment="Center"/><Button Content="‹" Click="OnPreviousPage"/><Button Content="›" Click="OnNextPage"/></StackPanel>
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,8,0,0" VerticalAlignment="Center">
+          <TextBlock x:Name="RangeText" VerticalAlignment="Center" Foreground="#61736E"/>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <TextBlock Text="Số dòng:" VerticalAlignment="Center" Foreground="#61736E"/>
+            <ComboBox x:Name="PageSizeCombo" Width="74" Height="30" VerticalContentAlignment="Center" SelectionChanged="OnPageSizeChanged"/>
+            <Button x:Name="BtnFirstPage" Content="«" Width="30" Height="28" Padding="0" ToolTip.Tip="Trang đầu" Click="OnFirstPage"/>
+            <Button x:Name="BtnPrevPage" Content="‹" Width="30" Height="28" Padding="0" ToolTip.Tip="Trang trước" Click="OnPreviousPage"/>
+            <TextBlock x:Name="PageText" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="#31534B" Margin="4,0"/>
+            <Button x:Name="BtnNextPage" Content="›" Width="30" Height="28" Padding="0" ToolTip.Tip="Trang sau" Click="OnNextPage"/>
+            <Button x:Name="BtnLastPage" Content="»" Width="30" Height="28" Padding="0" ToolTip.Tip="Trang cuối" Click="OnLastPage"/>
+          </StackPanel>
+        </Grid>
       </Grid>
       <TextBlock x:Name="StatusText" Grid.Row="4" Foreground="#61736E"/>
     </Grid>

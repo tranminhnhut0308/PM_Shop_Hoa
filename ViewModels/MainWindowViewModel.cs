@@ -1108,7 +1108,7 @@ public partial class MainWindowViewModel : ObservableObject
             detail.NapLichSuMuaHang(await historyTask);
             detail.NapLichSuTraTruoc(await traTruocTask);
             detail.ThongKe = await statsTask;
-            await TaiSnapshotCongNoKhachHangAsync(1);
+            await TaiSnapshotCongNoKhachHangAsync(1, allowSyncCheck: true);
             detail.IsLoading = false;
 
             StatusMessage = full.TenKhachHang;
@@ -1120,36 +1120,80 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    private async Task TaiSnapshotCongNoKhachHangAsync(int page)
+    private int _customerDebtLoadVersion;
+
+    public Task DoiKichThuocTrangCongNoKhachHangAsync(int pageSize)
+    {
+        var chuan = pageSize is 20 or 50 or 100 ? pageSize : 20;
+        return TaiSnapshotCongNoKhachHangAsync(1, allowSyncCheck: false, overridePageSize: chuan);
+    }
+
+    private async Task TaiSnapshotCongNoKhachHangAsync(
+        int page,
+        bool allowSyncCheck = false,
+        int? overridePageSize = null)
     {
         var detail = SelectedCustomer?.Detail;
         var khachHangId = SelectedCustomerId;
         if (detail is null || khachHangId is null || khachHangId.Value == 0)
             return;
 
+        var loadVersion = ++_customerDebtLoadVersion;
+        var pageSize = overridePageSize ?? (detail.SnapshotPageSize > 0 ? detail.SnapshotPageSize : 20);
+        var requestedPage = Math.Max(1, page);
+
         try
         {
-            try
+            var timeline = await _db.GetCustomerDebtTimelineAsync(
+                khachHangId.Value,
+                null,
+                null,
+                null,
+                requestedPage,
+                pageSize,
+                allowSyncCheck: allowSyncCheck);
+
+            if (loadVersion != _customerDebtLoadVersion
+                || SelectedCustomerId != khachHangId.Value
+                || !ReferenceEquals(SelectedCustomer?.Detail, detail))
             {
-                await _db.RecalculateDebtSnapshotsAsync(true, khachHangId.Value, null);
-            }
-            catch (Exception snapshotError)
-            {
-                SafeLog.WriteError("Khong tinh lai duoc snapshot cong no khach hang", snapshotError);
+                return;
             }
 
-            var timeline = await _db.GetCustomerDebtTimelineAsync(
-                khachHangId.Value, null, null, null, page, detail.SnapshotPageSize);
+            var totalPages = Math.Max(1, (int)Math.Ceiling(timeline.TotalCount / (double)Math.Max(1, pageSize)));
+            if (requestedPage > totalPages)
+            {
+                requestedPage = totalPages;
+                timeline = await _db.GetCustomerDebtTimelineAsync(
+                    khachHangId.Value,
+                    null,
+                    null,
+                    null,
+                    requestedPage,
+                    pageSize,
+                    allowSyncCheck: false);
+
+                if (loadVersion != _customerDebtLoadVersion
+                    || SelectedCustomerId != khachHangId.Value
+                    || !ReferenceEquals(SelectedCustomer?.Detail, detail))
+                {
+                    return;
+                }
+            }
+
             detail.NapTimeline(
                 timeline.Rows,
                 timeline.TotalCount,
-                page,
-                detail.SnapshotPageSize,
+                requestedPage,
+                pageSize,
                 timeline.Summary);
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Không tải được lịch sử công nợ: {ex.Message}";
+            if (loadVersion == _customerDebtLoadVersion && SelectedCustomerId == khachHangId.Value)
+            {
+                StatusMessage = $"Không tải được lịch sử công nợ: {ex.Message}";
+            }
             SafeLog.WriteError("Loi tai snapshot cong no khach hang", ex);
         }
     }
@@ -1238,7 +1282,13 @@ public partial class MainWindowViewModel : ObservableObject
 
         await new ConfirmationWindow(
                 "Chi tiết giao dịch công nợ khách hàng",
-                $"Mã giao dịch: {row.MaGiaoDich}\nLoại: {row.LoaiGiaoDich}\nNội dung: {row.NoiDung}",
+                $"Mã giao dịch: {row.MaGiaoDich}\n"
+                + $"Thời gian: {row.ThoiGianText}\n"
+                + $"Loại: {row.LoaiGiaoDich}\n"
+                + $"Nội dung: {row.NoiDung}\n"
+                + $"Đã thanh toán: {row.SoTienThanhToanText}\n"
+                + $"Còn nợ sau giao dịch: {row.CongNoSauText}\n"
+                + $"Số dư trả trước sau giao dịch: {row.SoDuTraTruocSauText}",
                 "Đóng")
             .ShowDialog(OwnerWindow);
     }

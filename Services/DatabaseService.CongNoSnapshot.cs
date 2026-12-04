@@ -78,6 +78,7 @@ public sealed partial class DatabaseService
                 await EnsureColumnExistsAsync(connection, bang, "tien_thanh_toan_thuc_te", "DECIMAL(15,2) NOT NULL DEFAULT 0.00");
                 await EnsureColumnExistsAsync(connection, bang, "tien_tra_truoc_su_dung", "DECIMAL(15,2) NOT NULL DEFAULT 0.00");
                 await EnsureColumnExistsAsync(connection, bang, "so_du_tra_truoc_truoc", "DECIMAL(15,2) NOT NULL DEFAULT 0.00");
+                await EnsureColumnExistsAsync(connection, bang, "ghi_chu", "TEXT NULL");
             }
 
             // Bảng truy vết phân bổ số dư trả trước vào từng hóa đơn / phiếu nhập cụ thể.
@@ -258,11 +259,11 @@ public sealed partial class DatabaseService
                 INSERT INTO {bangSnapshot}
                   ({cotDoiTac}, thu_tu_tinh, giao_dich_id, nguon_giao_dich, ma_chung_tu, loai_giao_dich, thoi_gian,
                    tong_tien_hoa_don, so_tien_thanh_toan, tien_thanh_toan_thuc_te, tien_tra_truoc_su_dung,
-                   nguon_tien_tt, cong_no_truoc, cong_no_sau, so_du_tra_truoc_truoc, so_du_tra_truoc_sau)
+                   nguon_tien_tt, cong_no_truoc, cong_no_sau, so_du_tra_truoc_truoc, so_du_tra_truoc_sau, ghi_chu)
                 VALUES
                   (@Id, @ThuTu, @GdId, @NguonGd, @Ma, @Loai, @ThoiGian,
                    @Tong, @DaTra, @ThucTe, @TraTruocDung,
-                   @Nguon, @NoTruoc, @NoSau, @TraTruocTruoc, @TraTruocSau)
+                   @Nguon, @NoTruoc, @NoSau, @TraTruocTruoc, @TraTruocSau, @GhiChu)
                 ON DUPLICATE KEY UPDATE
                   thu_tu_tinh = VALUES(thu_tu_tinh),
                   giao_dich_id = VALUES(giao_dich_id),
@@ -277,7 +278,8 @@ public sealed partial class DatabaseService
                   cong_no_truoc = VALUES(cong_no_truoc),
                   cong_no_sau = VALUES(cong_no_sau),
                   so_du_tra_truoc_truoc = VALUES(so_du_tra_truoc_truoc),
-                  so_du_tra_truoc_sau = VALUES(so_du_tra_truoc_sau);
+                  so_du_tra_truoc_sau = VALUES(so_du_tra_truoc_sau),
+                  ghi_chu = VALUES(ghi_chu);
                 """,
                 new
                 {
@@ -296,7 +298,8 @@ public sealed partial class DatabaseService
                     NoTruoc = snapshot.CongNoTruoc,
                     NoSau = snapshot.CongNoSau,
                     TraTruocTruoc = snapshot.SoDuTraTruocTruoc,
-                    TraTruocSau = snapshot.SoDuTraTruocSau
+                    TraTruocSau = snapshot.SoDuTraTruocSau,
+                    snapshot.GhiChu
                 }, transaction);
         }
 
@@ -471,70 +474,74 @@ public sealed partial class DatabaseService
         var maHoaDonCoTthd = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var tenKhach = (khach.TenKhachHang ?? string.Empty).Trim();
 
-        if (!string.IsNullOrEmpty(tenKhach))
+        var pcRows = (await connection.QueryAsync<(
+            ulong Id,
+            string MaPhieu,
+            DateTime ThoiGian,
+            decimal SoTien,
+            uint? HoaDonId,
+            string? MaHoaDon,
+            string? GhiChu)>(
+            """
+            SELECT pc.id AS Id,
+                   pc.ma_phieu_chi AS MaPhieu,
+                   pc.thoi_gian_chi AS ThoiGian,
+                   pc.so_tien AS SoTien,
+                   pc.hoa_don_ban_hang_id AS HoaDonId,
+                   pc.ma_hoa_don AS MaHoaDon,
+                   COALESCE(pc.ghi_chu, pc.noi_dung, '') AS GhiChu
+            FROM phieu_chi pc
+            LEFT JOIN nhom_chi_phi ncp ON ncp.id = pc.nhom_chi_phi_id
+            WHERE (CONVERT(COALESCE(pc.loai_phieu, '') USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                      = CONVERT(CONCAT('T','HU') USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                   OR (CONVERT(COALESCE(pc.loai_phieu, '') USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                          = _utf8mb4'' COLLATE utf8mb4_unicode_ci
+                       AND CONVERT(COALESCE(ncp.ten_nhom, '') USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                          = CONVERT(CONCAT('Thu', ' khách hàng') USING utf8mb4) COLLATE utf8mb4_unicode_ci))
+              AND CONVERT(COALESCE(pc.trang_thai, 'HOAN_THANH') USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                      = _utf8mb4'HOAN_THANH' COLLATE utf8mb4_unicode_ci
+              AND (pc.khach_hang_id = @Id
+                   OR ((pc.khach_hang_id IS NULL OR pc.khach_hang_id = 0)
+                       AND @TenKhach <> ''
+                       AND CONVERT(TRIM(COALESCE(pc.nguoi_nop_nhan, '')) USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                           = CONVERT(@TenKhach USING utf8mb4) COLLATE utf8mb4_unicode_ci))
+              AND (ncp.ten_nhom IS NULL OR CONVERT(ncp.ten_nhom USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                      = CONVERT(CONCAT('Thu', ' khách hàng') USING utf8mb4) COLLATE utf8mb4_unicode_ci);
+            """,
+            new { Id = khachHangId, TenKhach = tenKhach }, transaction)).AsList();
+
+        foreach (var pc in pcRows)
         {
-            var pcRows = (await connection.QueryAsync<(
-                ulong Id,
-                string MaPhieu,
-                DateTime ThoiGian,
-                decimal SoTien,
-                uint? HoaDonId,
-                string? MaHoaDon,
-                string? GhiChu)>(
-                """
-                SELECT pc.id AS Id,
-                       pc.ma_phieu_chi AS MaPhieu,
-                       pc.thoi_gian_chi AS ThoiGian,
-                       pc.so_tien AS SoTien,
-                       pc.hoa_don_ban_hang_id AS HoaDonId,
-                       pc.ma_hoa_don AS MaHoaDon,
-                       COALESCE(pc.ghi_chu, pc.noi_dung, '') AS GhiChu
-                FROM phieu_chi pc
-                LEFT JOIN nhom_chi_phi ncp ON ncp.id = pc.nhom_chi_phi_id
-                WHERE CONVERT(pc.loai_phieu USING utf8mb4) COLLATE utf8mb4_unicode_ci
-                          = CONVERT(CONCAT('T','HU') USING utf8mb4) COLLATE utf8mb4_unicode_ci
-                  AND CONVERT(COALESCE(pc.trang_thai, 'HOAN_THANH') USING utf8mb4) COLLATE utf8mb4_unicode_ci
-                          = _utf8mb4'HOAN_THANH' COLLATE utf8mb4_unicode_ci
-                  AND CONVERT(TRIM(COALESCE(pc.nguoi_nop_nhan, '')) USING utf8mb4) COLLATE utf8mb4_unicode_ci
-                      = CONVERT(@TenKhach USING utf8mb4) COLLATE utf8mb4_unicode_ci
-                  AND (ncp.ten_nhom IS NULL OR CONVERT(ncp.ten_nhom USING utf8mb4) COLLATE utf8mb4_unicode_ci
-                          = CONVERT(CONCAT('Thu', ' khách hàng') USING utf8mb4) COLLATE utf8mb4_unicode_ci);
-                """,
-                new { TenKhach = tenKhach }, transaction)).AsList();
-
-            foreach (var pc in pcRows)
+            if (pc.MaPhieu.StartsWith("TTHD", StringComparison.OrdinalIgnoreCase))
             {
-                if (pc.MaPhieu.StartsWith("TTHD", StringComparison.OrdinalIgnoreCase))
-                {
-                    // Phiếu thu thanh toán ngay theo hóa đơn (VD TTHD086165 -> HD086165):
-                    // đã nằm trong cột khach_da_thanh_toan của hóa đơn, chỉ ghi nhận để nhận diện.
-                    var maHd = pc.MaPhieu.Substring(2);
-                    maHoaDonCoTthd.Add(maHd);
-                    continue;
-                }
-
-                if (pc.HoaDonId.HasValue || !string.IsNullOrWhiteSpace(pc.MaHoaDon))
-                {
-                    if (!string.IsNullOrWhiteSpace(pc.MaHoaDon))
-                        maHoaDonCoTthd.Add(pc.MaHoaDon.Trim());
-                    continue;
-                }
-
-                if (maPhieuThuDaCo.Contains(pc.MaPhieu))
-                    continue;
-
-                maPhieuThuDaCo.Add(pc.MaPhieu);
-                phieuQuyDocLap.Add(new GiaoDichCongNo
-                {
-                    Id = pc.Id,
-                    NguonGiaoDich = "PHIEU_QUY_THU",
-                    MaChungTu = pc.MaPhieu,
-                    Loai = LoaiGiaoDichCongNo.ThuNo,
-                    ThoiGian = pc.ThoiGian,
-                    SoTienThanhToan = pc.SoTien,
-                    GhiChu = pc.GhiChu ?? string.Empty
-                });
+                // Phiếu thu thanh toán ngay theo hóa đơn (VD TTHD086165 -> HD086165):
+                // đã nằm trong cột khach_da_thanh_toan của hóa đơn, chỉ ghi nhận để nhận diện.
+                var maHd = pc.MaPhieu.Substring(2);
+                maHoaDonCoTthd.Add(maHd);
+                continue;
             }
+
+            if (pc.HoaDonId.HasValue || !string.IsNullOrWhiteSpace(pc.MaHoaDon))
+            {
+                if (!string.IsNullOrWhiteSpace(pc.MaHoaDon))
+                    maHoaDonCoTthd.Add(pc.MaHoaDon.Trim());
+                continue;
+            }
+
+            if (maPhieuThuDaCo.Contains(pc.MaPhieu))
+                continue;
+
+            maPhieuThuDaCo.Add(pc.MaPhieu);
+            phieuQuyDocLap.Add(new GiaoDichCongNo
+            {
+                Id = pc.Id,
+                NguonGiaoDich = "PHIEU_QUY_THU",
+                MaChungTu = pc.MaPhieu,
+                Loai = LoaiGiaoDichCongNo.ThuNo,
+                ThoiGian = pc.ThoiGian,
+                SoTienThanhToan = pc.SoTien,
+                GhiChu = pc.GhiChu ?? string.Empty
+            });
         }
 
         foreach (var pq in phieuQuyDocLap)
@@ -671,7 +678,8 @@ public sealed partial class DatabaseService
                    COALESCE(ghi_chu, '') AS GhiChu
             FROM lich_su_thanh_toan_cong_no_nha_cung_cap
             WHERE nha_cung_cap_id=@Id
-              AND COALESCE(trang_thai,'HOAN_THANH')='HOAN_THANH';
+              AND CONVERT(COALESCE(trang_thai,'HOAN_THANH') USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                  = _utf8mb4'HOAN_THANH' COLLATE utf8mb4_unicode_ci;
             """, new { Id = nhaCungCapId }, transaction)).AsList();
 
         var maThanhToanDaCo = new HashSet<string>(
@@ -710,10 +718,14 @@ public sealed partial class DatabaseService
                        COALESCE(pc.ghi_chu, pc.noi_dung, '') AS GhiChu
                 FROM phieu_chi pc
                 LEFT JOIN nhom_chi_phi ncp ON ncp.id = pc.nhom_chi_phi_id
-                WHERE pc.loai_phieu = 'CHI'
-                  AND COALESCE(pc.trang_thai, 'HOAN_THANH') = 'HOAN_THANH'
-                  AND TRIM(COALESCE(pc.nguoi_nop_nhan, '')) = @TenNcc
-                  AND (ncp.ten_nhom IS NULL OR ncp.ten_nhom = 'Chi nhà cung cấp');
+                WHERE CONVERT(COALESCE(pc.loai_phieu, '') USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                          = _utf8mb4'CHI' COLLATE utf8mb4_unicode_ci
+                  AND CONVERT(COALESCE(pc.trang_thai, 'HOAN_THANH') USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                          = _utf8mb4'HOAN_THANH' COLLATE utf8mb4_unicode_ci
+                  AND CONVERT(TRIM(COALESCE(pc.nguoi_nop_nhan, '')) USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                          = CONVERT(@TenNcc USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                  AND (ncp.ten_nhom IS NULL OR CONVERT(ncp.ten_nhom USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                          = _utf8mb4'Chi nhà cung cấp' COLLATE utf8mb4_unicode_ci);
                 """,
                 new { TenNcc = tenNcc }, transaction)).AsList();
 
@@ -765,19 +777,26 @@ public sealed partial class DatabaseService
                        SELECT SUM(tt.so_tien)
                        FROM thanh_toan_nha_cung_cap tt
                        WHERE tt.phieu_nhap_id = pn.id
-                         AND COALESCE(tt.trang_thai, 'HOAN_THANH') = 'HOAN_THANH'
-                         AND COALESCE(tt.phuong_thuc, '') <> 'CAN_TRU'
+                         AND CONVERT(COALESCE(tt.trang_thai, 'HOAN_THANH') USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                               = _utf8mb4'HOAN_THANH' COLLATE utf8mb4_unicode_ci
+                         AND CONVERT(COALESCE(tt.phuong_thuc, '') USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                               <> _utf8mb4'CAN_TRU' COLLATE utf8mb4_unicode_ci
                    ), 0) AS PhanBoThanhToanNcc,
                    COALESCE((
                        SELECT SUM(lt.so_tien)
                        FROM lich_su_tra_truoc_ncc lt
                        WHERE lt.nha_cung_cap_id = pn.nha_cung_cap_id
-                         AND lt.ma_chung_tu = pn.ma_phieu_nhap
-                         AND lt.loai_giao_dich = 'CAN_TRU_PHIEU_NHAP'
+                         AND CONVERT(lt.ma_chung_tu USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                               = CONVERT(pn.ma_phieu_nhap USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                         AND CONVERT(lt.loai_giao_dich USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                               = _utf8mb4'CAN_TRU_PHIEU_NHAP' COLLATE utf8mb4_unicode_ci
                    ), 0) AS CanTruTraTruoc
             FROM phieu_nhap_hang pn
             WHERE pn.nha_cung_cap_id=@Id
-              AND COALESCE(pn.trang_thai,'DA_NHAP_HANG') NOT IN ('DA_HUY','HUY','LUU_TAM');
+              AND CONVERT(COALESCE(pn.trang_thai,'DA_NHAP_HANG') USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                  NOT IN (_utf8mb4'DA_HUY' COLLATE utf8mb4_unicode_ci,
+                          _utf8mb4'HUY' COLLATE utf8mb4_unicode_ci,
+                          _utf8mb4'LUU_TAM' COLLATE utf8mb4_unicode_ci);
             """, new { Id = nhaCungCapId }, transaction)).AsList();
 
         var coPhieuChiImportDocLap = phieuChiDocLap.Count > 0;
@@ -872,7 +891,8 @@ public sealed partial class DatabaseService
                    cong_no_truoc AS CongNoTruoc,
                    cong_no_sau AS CongNoSau,
                    so_du_tra_truoc_truoc AS SoDuTraTruocTruoc,
-                   so_du_tra_truoc_sau AS SoDuTraTruocSau
+                   so_du_tra_truoc_sau AS SoDuTraTruocSau,
+                   COALESCE(ghi_chu, '') AS GhiChu
             FROM {bang}
             WHERE {cot}=@Id
               AND (@Tu IS NULL OR thoi_gian >= @Tu)
@@ -908,10 +928,8 @@ public sealed partial class DatabaseService
     }
 
     /// <summary>
-    /// Đọc toàn bộ lịch sử công nợ khách hàng thành một dòng thời gian duy nhất.
-    /// Snapshot được tính lại trước khi đọc để số dư lũy kế không phụ thuộc vào
-    /// bản ghi tổng hợp cũ. Các biến động trả trước và điều chỉnh ngoài snapshot
-    /// được bổ sung theo mã nguồn riêng, không sửa dữ liệu giao dịch gốc.
+    /// Đọc lịch sử công nợ khách hàng theo dòng thời gian hợp nhất bằng truy vấn SQL phân trang.
+    /// Chỉ tải đúng trang hiện tại (LIMIT/OFFSET) vào RAM, không tải toàn bộ lịch sử.
     /// </summary>
     public async Task<LichSuCongNoKhachHangPage> GetCustomerDebtTimelineAsync(
         uint customerId,
@@ -919,184 +937,423 @@ public sealed partial class DatabaseService
         DateTime? toExclusive,
         string? keyword,
         int page,
-        int pageSize)
+        int pageSize,
+        bool allowSyncCheck = true)
     {
         if (customerId == 0)
             return new LichSuCongNoKhachHangPage();
 
-        IReadOnlyList<SnapshotCongNo> snapshots = Array.Empty<SnapshotCongNo>();
-        KetQuaTinhSnapshotCongNo? directCalculation = null;
+        await EnsureDebtSnapshotSchemaAsync();
+        await EnsureTraTruocSchemaAsync();
+        await EnsureHoaDonTrackingColumnsAsync();
+        await EnsurePhieuQuyHoaDonColumnsAsync();
+        await EnsurePhieuQuyLoaiPhieuColumnAsync();
+        await EnsurePhieuQuyCancelColumnsAsync();
+        await EnsureBangLichSuThanhToanKhachHangAsync();
+
         try
         {
-            // Snapshot là dữ liệu tổng hợp/cache. Timeline phải đọc lại các bảng
-            // nghiệp vụ để vẫn hiển thị hóa đơn cũ chưa từng được ghi vào snapshot.
-            directCalculation = await TinhLaiCongNoKhachHangTrucTiepAsync(customerId);
-            snapshots = directCalculation?.TatCaSnapshot ?? Array.Empty<SnapshotCongNo>();
+            await EnsureCustomerSnapshotsSyncedIfNeededAsync(customerId, checkSourceCount: allowSyncCheck);
         }
         catch (Exception ex)
         {
-            // Giữ khả năng xem lịch sử snapshot nếu một bảng nghiệp vụ cũ không
-            // còn đủ cột, nhưng không để lỗi tái tính làm timeline thành rỗng.
-            System.Diagnostics.Debug.WriteLine($"Không thể tính timeline trực tiếp cho KH#{customerId}: {ex.Message}");
+            System.Diagnostics.Debug.WriteLine($"Không thể đồng bộ snapshot cho KH#{customerId}: {ex.Message}");
         }
 
-        if (snapshots.Count == 0)
+        var coBangTraHang = await HasBangTraHangAsync();
+        var tu = from?.Date;
+        var denKeTiep = toExclusive?.Date;
+        var term = keyword?.Trim() ?? string.Empty;
+        var safePageSize = Math.Max(1, pageSize);
+        var safePage = Math.Max(1, page);
+        var offset = (safePage - 1) * safePageSize;
+
+        var traHangUnionSql = coBangTraHang
+            ? """
+              UNION ALL
+              SELECT
+                  pth.id AS Id,
+                  3 AS NguonThuTu,
+                  0 AS ThuTuTinh,
+                  CAST(pth.ma_phieu_tra AS CHAR(100)) COLLATE utf8mb4_unicode_ci AS MaGiaoDich,
+                  pth.thoi_gian_tra AS ThoiGian,
+                  CAST('Trả hàng' AS CHAR(100)) COLLATE utf8mb4_unicode_ci AS LoaiGiaoDich,
+                  CAST(COALESCE(NULLIF(TRIM(pth.ly_do), ''), CONCAT('Trả hàng ', pth.ma_phieu_tra)) AS CHAR(1000)) COLLATE utf8mb4_unicode_ci AS NoiDung,
+                  0 AS TongTienHoaDon,
+                  COALESCE(pth.tien_hoan, 0) AS SoTienThanhToan,
+                  0 AS NoPhatSinh,
+                  GREATEST(0, COALESCE(pth.tong_tien_tra, 0) - COALESCE(pth.tien_hoan, 0)) AS NoGiam,
+                  COALESCE((
+                      SELECT sx.cong_no_sau
+                      FROM lich_su_snapshot_cong_no_khach_hang sx
+                      WHERE sx.khach_hang_id = pth.khach_hang_id AND sx.thoi_gian <= pth.thoi_gian_tra
+                      ORDER BY sx.thoi_gian DESC, sx.thu_tu_tinh DESC, sx.id DESC
+                      LIMIT 1
+                  ), 0) AS CongNoSau,
+                  COALESCE((
+                      SELECT sx.so_du_tra_truoc_sau
+                      FROM lich_su_snapshot_cong_no_khach_hang sx
+                      WHERE sx.khach_hang_id = pth.khach_hang_id AND sx.thoi_gian <= pth.thoi_gian_tra
+                      ORDER BY sx.thoi_gian DESC, sx.thu_tu_tinh DESC, sx.id DESC
+                      LIMIT 1
+                  ), 0) AS SoDuTraTruocSau,
+                  CAST('KHACH_HANG' AS CHAR(50)) COLLATE utf8mb4_unicode_ci AS NguonTienCode,
+                  CAST('TRA_HANG' AS CHAR(50)) COLLATE utf8mb4_unicode_ci AS NguonGiaoDich,
+                  CAST('TRA_HANG' AS CHAR(30)) COLLATE utf8mb4_unicode_ci AS LoaiCode
+              FROM phieu_tra_hang pth
+              WHERE pth.khach_hang_id = @Id
+                AND CONVERT(COALESCE(pth.trang_thai, 'HOAN_THANH') USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                    = _utf8mb4'HOAN_THANH' COLLATE utf8mb4_unicode_ci
+                AND NOT EXISTS (
+                    SELECT 1
+                    FROM lich_su_cong_no_khach_hang lsx
+                    WHERE lsx.khach_hang_id = pth.khach_hang_id
+                      AND CONVERT(COALESCE(lsx.ma_chung_tu, '') USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                          = CONVERT(pth.ma_phieu_tra USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                )
+              """
+            : string.Empty;
+
+        var unionSql = $"""
+            SELECT
+                s.giao_dich_id AS Id,
+                0 AS NguonThuTu,
+                s.thu_tu_tinh AS ThuTuTinh,
+                CAST(s.ma_chung_tu AS CHAR(100)) COLLATE utf8mb4_unicode_ci AS MaGiaoDich,
+                s.thoi_gian AS ThoiGian,
+                CAST(CASE s.loai_giao_dich
+                    WHEN 'BanHang' THEN 'Bán hàng'
+                    WHEN 'ThuNo' THEN 'Phiếu thu'
+                    WHEN 'NhapHang' THEN 'Phiếu nhập'
+                    WHEN 'ThanhToan' THEN 'Thanh toán'
+                    ELSE s.loai_giao_dich
+                END AS CHAR(100)) COLLATE utf8mb4_unicode_ci AS LoaiGiaoDich,
+                CAST(CASE
+                    WHEN s.tien_tra_truoc_su_dung > 0 THEN CONCAT(
+                        COALESCE(NULLIF(TRIM(s.ghi_chu), ''),
+                            CASE s.loai_giao_dich WHEN 'BanHang' THEN 'Bán hàng' WHEN 'ThuNo' THEN 'Phiếu thu' ELSE s.loai_giao_dich END),
+                        ' • Dùng trả trước ',
+                        REPLACE(FORMAT(s.tien_tra_truoc_su_dung, 0), ',', '.'),
+                        ' đ')
+                    ELSE COALESCE(NULLIF(TRIM(s.ghi_chu), ''),
+                        CASE s.loai_giao_dich WHEN 'BanHang' THEN 'Bán hàng' WHEN 'ThuNo' THEN 'Phiếu thu' ELSE s.loai_giao_dich END)
+                END AS CHAR(1000)) COLLATE utf8mb4_unicode_ci AS NoiDung,
+                CASE WHEN s.loai_giao_dich IN ('BanHang', 'NhapHang') THEN s.tong_tien_hoa_don ELSE 0 END AS TongTienHoaDon,
+                s.so_tien_thanh_toan AS SoTienThanhToan,
+                CASE WHEN s.loai_giao_dich IN ('BanHang', 'NhapHang') THEN GREATEST(0, s.tong_tien_hoa_don) ELSE 0 END AS NoPhatSinh,
+                CASE WHEN s.loai_giao_dich IN ('BanHang', 'NhapHang')
+                     THEN LEAST(GREATEST(0, s.tong_tien_hoa_don), s.so_tien_thanh_toan)
+                     ELSE LEAST(s.so_tien_thanh_toan, s.cong_no_truoc)
+                END AS NoGiam,
+                s.cong_no_sau AS CongNoSau,
+                s.so_du_tra_truoc_sau AS SoDuTraTruocSau,
+                CAST(COALESCE(s.nguon_tien_tt, '') AS CHAR(50)) COLLATE utf8mb4_unicode_ci AS NguonTienCode,
+                CAST(COALESCE(s.nguon_giao_dich, '') AS CHAR(50)) COLLATE utf8mb4_unicode_ci AS NguonGiaoDich,
+                CAST(s.loai_giao_dich AS CHAR(30)) COLLATE utf8mb4_unicode_ci AS LoaiCode
+            FROM lich_su_snapshot_cong_no_khach_hang s
+            WHERE s.khach_hang_id = @Id
+            UNION ALL
+            SELECT
+                lt.id AS Id,
+                1 AS NguonThuTu,
+                0 AS ThuTuTinh,
+                CAST(COALESCE(NULLIF(TRIM(lt.ma_giao_dich), ''), NULLIF(TRIM(lt.ma_chung_tu), ''), CONCAT('TT-', lt.id)) AS CHAR(100)) COLLATE utf8mb4_unicode_ci AS MaGiaoDich,
+                lt.thoi_gian AS ThoiGian,
+                CAST(CASE
+                    WHEN UPPER(CONVERT(COALESCE(lt.loai_giao_dich, '') USING utf8mb4) COLLATE utf8mb4_unicode_ci) LIKE '%HOAN%' THEN 'Hoàn tác trả trước'
+                    WHEN UPPER(CONVERT(COALESCE(lt.loai_giao_dich, '') USING utf8mb4) COLLATE utf8mb4_unicode_ci) LIKE '%CAN_TRU%' THEN 'Cấn trừ trả trước'
+                    WHEN UPPER(CONVERT(COALESCE(lt.loai_giao_dich, '') USING utf8mb4) COLLATE utf8mb4_unicode_ci) = _utf8mb4'THANH_TOAN_DU' COLLATE utf8mb4_unicode_ci THEN 'Nộp dư trả trước'
+                    ELSE 'Điều chỉnh trả trước'
+                END AS CHAR(100)) COLLATE utf8mb4_unicode_ci AS LoaiGiaoDich,
+                CAST(COALESCE(NULLIF(TRIM(lt.ghi_chu), ''), lt.loai_giao_dich, '') AS CHAR(1000)) COLLATE utf8mb4_unicode_ci AS NoiDung,
+                0 AS TongTienHoaDon,
+                CASE WHEN UPPER(CONVERT(COALESCE(lt.loai_giao_dich, '') USING utf8mb4) COLLATE utf8mb4_unicode_ci) = _utf8mb4'THANH_TOAN_DU' COLLATE utf8mb4_unicode_ci THEN COALESCE(lt.so_tien, 0) ELSE 0 END AS SoTienThanhToan,
+                0 AS NoPhatSinh,
+                0 AS NoGiam,
+                COALESCE((
+                    SELECT sx.cong_no_sau
+                    FROM lich_su_snapshot_cong_no_khach_hang sx
+                    WHERE sx.khach_hang_id = lt.khach_hang_id AND sx.thoi_gian <= lt.thoi_gian
+                    ORDER BY sx.thoi_gian DESC, sx.thu_tu_tinh DESC, sx.id DESC
+                    LIMIT 1
+                ), 0) AS CongNoSau,
+                GREATEST(0, COALESCE(lt.so_du_sau, 0)) AS SoDuTraTruocSau,
+                CAST('SO_DU_TRA_TRUOC' AS CHAR(50)) COLLATE utf8mb4_unicode_ci AS NguonTienCode,
+                CAST('TRA_TRUOC' AS CHAR(50)) COLLATE utf8mb4_unicode_ci AS NguonGiaoDich,
+                CAST(COALESCE(lt.loai_giao_dich, '') AS CHAR(30)) COLLATE utf8mb4_unicode_ci AS LoaiCode
+            FROM lich_su_tra_truoc_khach_hang lt
+            WHERE lt.khach_hang_id = @Id
+              AND (
+                  (UPPER(CONVERT(COALESCE(lt.loai_giao_dich, '') USING utf8mb4) COLLATE utf8mb4_unicode_ci) NOT LIKE '%CAN_TRU%'
+                   AND UPPER(CONVERT(COALESCE(lt.loai_giao_dich, '') USING utf8mb4) COLLATE utf8mb4_unicode_ci) <> _utf8mb4'THANH_TOAN_DU' COLLATE utf8mb4_unicode_ci)
+                  OR NOT EXISTS (
+                      SELECT 1
+                      FROM lich_su_snapshot_cong_no_khach_hang sx
+                      WHERE sx.khach_hang_id = lt.khach_hang_id
+                        AND CONVERT(sx.ma_chung_tu USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                            = CONVERT(COALESCE(lt.ma_chung_tu, '') USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                  )
+              )
+            UNION ALL
+            SELECT
+                ls.id AS Id,
+                2 AS NguonThuTu,
+                0 AS ThuTuTinh,
+                CAST(COALESCE(NULLIF(TRIM(ls.ma_chung_tu), ''), CONCAT('DC-', ls.id)) AS CHAR(100)) COLLATE utf8mb4_unicode_ci AS MaGiaoDich,
+                ls.thoi_gian AS ThoiGian,
+                CAST(CASE
+                    WHEN UPPER(CONVERT(COALESCE(ls.loai_giao_dich, '') USING utf8mb4) COLLATE utf8mb4_unicode_ci) = _utf8mb4'HUY_THANH_TOAN' COLLATE utf8mb4_unicode_ci THEN 'Hoàn tác phiếu thu'
+                    WHEN UPPER(CONVERT(COALESCE(ls.loai_giao_dich, '') USING utf8mb4) COLLATE utf8mb4_unicode_ci) = _utf8mb4'HUY_HOA_DON' COLLATE utf8mb4_unicode_ci THEN 'Hoàn tác hóa đơn'
+                    WHEN UPPER(CONVERT(COALESCE(ls.loai_giao_dich, '') USING utf8mb4) COLLATE utf8mb4_unicode_ci) = _utf8mb4'HOAN_TAC' COLLATE utf8mb4_unicode_ci THEN 'Hoàn tác công nợ'
+                    WHEN UPPER(CONVERT(COALESCE(ls.loai_giao_dich, '') USING utf8mb4) COLLATE utf8mb4_unicode_ci) = _utf8mb4'KHACH_TRA_TRUOC' COLLATE utf8mb4_unicode_ci THEN 'Chuyển tiền trả trước'
+                    WHEN UPPER(CONVERT(COALESCE(ls.loai_giao_dich, '') USING utf8mb4) COLLATE utf8mb4_unicode_ci) IN (_utf8mb4'GHI_NO_DAU_KY' COLLATE utf8mb4_unicode_ci, _utf8mb4'SO_DU_DAU_KY' COLLATE utf8mb4_unicode_ci) THEN 'Công nợ đầu kỳ'
+                    WHEN UPPER(CONVERT(COALESCE(ls.loai_giao_dich, '') USING utf8mb4) COLLATE utf8mb4_unicode_ci) = _utf8mb4'TRA_HANG' COLLATE utf8mb4_unicode_ci THEN 'Trả hàng'
+                    ELSE 'Điều chỉnh công nợ'
+                END AS CHAR(100)) COLLATE utf8mb4_unicode_ci AS LoaiGiaoDich,
+                CAST(COALESCE(NULLIF(TRIM(ls.ghi_chu), ''), ls.loai_giao_dich, '') AS CHAR(1000)) COLLATE utf8mb4_unicode_ci AS NoiDung,
+                0 AS TongTienHoaDon,
+                0 AS SoTienThanhToan,
+                COALESCE(ls.ghi_no, 0) AS NoPhatSinh,
+                COALESCE(ls.ghi_co, 0) AS NoGiam,
+                GREATEST(0, COALESCE(ls.so_du, 0)) AS CongNoSau,
+                COALESCE((
+                    SELECT sx.so_du_tra_truoc_sau
+                    FROM lich_su_snapshot_cong_no_khach_hang sx
+                    WHERE sx.khach_hang_id = ls.khach_hang_id AND sx.thoi_gian <= ls.thoi_gian
+                    ORDER BY sx.thoi_gian DESC, sx.thu_tu_tinh DESC, sx.id DESC
+                    LIMIT 1
+                ), 0) AS SoDuTraTruocSau,
+                CAST('' AS CHAR(50)) COLLATE utf8mb4_unicode_ci AS NguonTienCode,
+                CAST('SO_CAI_CONG_NO' AS CHAR(50)) COLLATE utf8mb4_unicode_ci AS NguonGiaoDich,
+                CAST(COALESCE(ls.loai_giao_dich, '') AS CHAR(30)) COLLATE utf8mb4_unicode_ci AS LoaiCode
+            FROM lich_su_cong_no_khach_hang ls
+            WHERE ls.khach_hang_id = @Id
+              AND CONVERT(COALESCE(ls.loai_giao_dich, '') USING utf8mb4) COLLATE utf8mb4_unicode_ci IN (
+                  _utf8mb4'HUY_THANH_TOAN' COLLATE utf8mb4_unicode_ci,
+                  _utf8mb4'DIEU_CHINH' COLLATE utf8mb4_unicode_ci,
+                  _utf8mb4'GHI_NO' COLLATE utf8mb4_unicode_ci,
+                  _utf8mb4'GHI_CO' COLLATE utf8mb4_unicode_ci,
+                  _utf8mb4'HUY_HOA_DON' COLLATE utf8mb4_unicode_ci,
+                  _utf8mb4'KHACH_TRA_TRUOC' COLLATE utf8mb4_unicode_ci,
+                  _utf8mb4'HOAN_TAC' COLLATE utf8mb4_unicode_ci,
+                  _utf8mb4'TRA_HANG' COLLATE utf8mb4_unicode_ci,
+                  _utf8mb4'GHI_NO_DAU_KY' COLLATE utf8mb4_unicode_ci,
+                  _utf8mb4'SO_DU_DAU_KY' COLLATE utf8mb4_unicode_ci
+              )
+            {traHangUnionSql}
+            """;
+
+        const string filterWhere = """
+            WHERE (@From IS NULL OR timeline.ThoiGian >= @From)
+              AND (@ToExclusive IS NULL OR timeline.ThoiGian < @ToExclusive)
+              AND (@Keyword = ''
+                   OR timeline.MaGiaoDich LIKE CONCAT('%', @Keyword, '%')
+                   OR timeline.LoaiGiaoDich LIKE CONCAT('%', @Keyword, '%')
+                   OR timeline.NoiDung LIKE CONCAT('%', @Keyword, '%'))
+            """;
+
+        var queryParams = new
         {
-            try
-            {
-                await RecalculateDebtSnapshotsAsync(true, customerId);
-                snapshots = await GetDebtSnapshotsAsync(
-                    true, customerId, null, null, null, 1, 1_000_000);
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"Không thể đọc snapshot công nợ KH#{customerId}: {ex.Message}");
-            }
-        }
+            Id = customerId,
+            From = tu,
+            ToExclusive = denKeTiep,
+            Keyword = term,
+            Limit = safePageSize,
+            Offset = offset
+        };
 
-        var rows = new List<LichSuCongNoKhachHangRow>(snapshots.Count + 16);
+        await using var connection = await OpenAsync();
 
-        foreach (var item in snapshots)
+        var totalCount = await connection.ExecuteScalarAsync<int>(
+            $"""
+            SELECT COUNT(*)
+            FROM (
+                {unionSql}
+            ) timeline
+            {filterWhere};
+            """,
+            queryParams);
+
+        var hasFilter = tu.HasValue || denKeTiep.HasValue || term.Length > 0;
+        var unfilteredTotalCount = hasFilter
+            ? await connection.ExecuteScalarAsync<int>(
+                $"""
+                SELECT COUNT(*)
+                FROM (
+                    {unionSql}
+                ) timeline;
+                """,
+                new { Id = customerId })
+            : totalCount;
+
+        var pageRows = (await connection.QueryAsync<TimelineQueryRow>(
+            $"""
+            SELECT timeline.*
+            FROM (
+                {unionSql}
+            ) timeline
+            {filterWhere}
+            ORDER BY timeline.ThoiGian ASC,
+                     timeline.NguonThuTu ASC,
+                     timeline.ThuTuTinh ASC,
+                     timeline.MaGiaoDich ASC,
+                     timeline.Id ASC
+            LIMIT @Limit OFFSET @Offset;
+            """,
+            queryParams)).AsList();
+
+        var rows = pageRows.Select(item =>
         {
-            var laHoaDon = item.LaHoaDon;
-            var laPhieuThu = !laHoaDon && item.NguonGiaoDich.Contains("PHIEU", StringComparison.OrdinalIgnoreCase);
-            var loai = item.LoaiGiaoDichHienThi;
-            var noiDung = string.IsNullOrWhiteSpace(item.GhiChu) ? loai : item.GhiChu;
-            if (item.TienTraTruocSuDung > 0)
-                noiDung += $" • Dùng trả trước {item.TienTraTruocSuDung:N0} đ";
+            var isSnapshot = item.NguonThuTu == 0;
+            var laHoaDon = isSnapshot && (item.LoaiCode == "BanHang" || item.LoaiCode == "NhapHang");
+            var laPhieuThu = isSnapshot && !laHoaDon && item.NguonGiaoDich.Contains("PHIEU", StringComparison.OrdinalIgnoreCase);
 
-            rows.Add(new LichSuCongNoKhachHangRow
+            var nguonTien = item.NguonTienCode switch
             {
-                Id = item.GiaoDichId,
-                MaGiaoDich = item.MaChungTu,
+                "SO_DU_TRA_TRUOC" => "Số dư trả trước",
+                "KHACH_HANG" => "KH",
+                "NHA_CUNG_CAP" => "NCC",
+                "KET_HOP" => "KH + Số dư trả trước",
+                _ => string.Empty
+            };
+
+            return new LichSuCongNoKhachHangRow
+            {
+                Id = item.Id,
+                MaGiaoDich = item.MaGiaoDich,
                 ThoiGian = item.ThoiGian,
-                LoaiGiaoDich = loai,
-                NoiDung = noiDung,
+                LoaiGiaoDich = item.LoaiGiaoDich,
+                NoiDung = item.NoiDung,
                 TongTienHoaDon = item.TongTienHoaDon,
                 SoTienThanhToan = item.SoTienThanhToan,
-                NoPhatSinh = item.GhiNo,
-                NoGiam = item.GhiCo,
+                NoPhatSinh = item.NoPhatSinh,
+                NoGiam = item.NoGiam,
                 CongNoSau = item.CongNoSau,
                 SoDuTraTruocSau = item.SoDuTraTruocSau,
-                NguonTien = item.NguonTienHienThi,
+                NguonTien = nguonTien,
                 NguonGiaoDich = item.NguonGiaoDich,
                 CoTheMoChiTiet = laHoaDon || laPhieuThu,
                 LaHoaDon = laHoaDon,
-                LaPhieuThu = laPhieuThu
-            });
-        }
+                LaPhieuThu = laPhieuThu,
+                TrangThai = "HOAN_THANH"
+            };
+        }).ToList();
 
-        await EnsureTraTruocSchemaAsync();
-        await using (var connection = await OpenAsync())
-        {
-            var events = await connection.QueryAsync<LichSuTraTruocItem>(
-                """
-                SELECT id AS Id, ma_giao_dich AS MaGiaoDich,
-                       loai_giao_dich AS LoaiGiaoDich, loai_chung_tu AS LoaiChungTu,
-                       ma_chung_tu AS MaChungTu, so_tien AS SoTien,
-                       so_du_truoc AS SoDuTruoc, so_du_sau AS SoDuSau,
-                       thoi_gian AS ThoiGian
-                FROM lich_su_tra_truoc_khach_hang
-                WHERE khach_hang_id=@Id
-                ORDER BY thoi_gian ASC, id ASC;
-                """, new { Id = customerId });
+        var summary = await GetDebtSnapshotSummaryAsync(true, customerId);
+        summary.TongSoGiaoDich = unfilteredTotalCount;
 
-            foreach (var item in events)
-            {
-                var type = item.LoaiGiaoDich ?? string.Empty;
-                // Cấn trừ hóa đơn và thanh toán dư đã được thể hiện trên dòng
-                // hóa đơn/phiếu thu tương ứng; không thêm lần nữa gây cộng trùng.
-                if (type.Contains("CAN_TRU", StringComparison.OrdinalIgnoreCase)
-                    || type.Equals("THANH_TOAN_DU", StringComparison.OrdinalIgnoreCase))
-                    continue;
-
-                rows.Add(new LichSuCongNoKhachHangRow
-                {
-                    Id = item.Id,
-                    MaGiaoDich = string.IsNullOrWhiteSpace(item.MaGiaoDich)
-                        ? item.MaChungTu ?? $"TT-{item.Id}"
-                        : item.MaGiaoDich,
-                    ThoiGian = item.ThoiGian,
-                    LoaiGiaoDich = type.Contains("HOAN", StringComparison.OrdinalIgnoreCase)
-                        ? "Hoàn tác trả trước" : "Điều chỉnh trả trước",
-                    NoiDung = item.GhiChu ?? type,
-                    NoPhatSinh = 0,
-                    NoGiam = 0,
-                    CongNoSau = 0,
-                    SoDuTraTruocSau = Math.Max(0m, item.SoDuSau),
-                    NguonTien = "Số dư trả trước",
-                    NguonGiaoDich = "TRA_TRUOC",
-                    TrangThai = "HOAN_THANH"
-                });
-            }
-
-            var ledger = await connection.QueryAsync<DebtTimelineLedgerRow>(
-                """
-                SELECT id AS Id, COALESCE(loai_giao_dich,'') AS LoaiGiaoDich,
-                       COALESCE(loai_chung_tu,'') AS LoaiChungTu,
-                       COALESCE(ma_chung_tu,'') AS MaChungTu,
-                       COALESCE(ghi_no,0) AS GhiNo, COALESCE(ghi_co,0) AS GhiCo,
-                       COALESCE(so_du,0) AS SoDu, thoi_gian AS ThoiGian,
-                       COALESCE(ghi_chu,'') AS GhiChu
-                FROM lich_su_cong_no_khach_hang
-                WHERE khach_hang_id=@Id
-                  AND loai_giao_dich IN ('HUY_THANH_TOAN','DIEU_CHINH','GHI_NO','GHI_CO')
-                ORDER BY thoi_gian ASC, id ASC;
-                """, new { Id = customerId });
-
-            foreach (var item in ledger)
-            {
-                var isReversal = item.LoaiGiaoDich.Equals("HUY_THANH_TOAN", StringComparison.OrdinalIgnoreCase);
-                rows.Add(new LichSuCongNoKhachHangRow
-                {
-                    Id = item.Id,
-                    MaGiaoDich = string.IsNullOrWhiteSpace(item.MaChungTu)
-                        ? $"DC-{item.Id}" : item.MaChungTu,
-                    ThoiGian = item.ThoiGian,
-                    LoaiGiaoDich = isReversal ? "Hoàn tác phiếu thu" : "Điều chỉnh công nợ",
-                    NoiDung = item.GhiChu,
-                    NoPhatSinh = item.GhiNo,
-                    NoGiam = item.GhiCo,
-                    CongNoSau = Math.Max(0m, item.SoDu),
-                    NguonGiaoDich = "SO_CAI_CONG_NO",
-                    TrangThai = "HOAN_THANH"
-                });
-            }
-        }
-
-        var term = keyword?.Trim() ?? string.Empty;
-        var filtered = rows
-            .Where(x => !from.HasValue || x.ThoiGian >= from.Value.Date)
-            .Where(x => !toExclusive.HasValue || x.ThoiGian < toExclusive.Value.Date)
-            .Where(x => term.Length == 0
-                || x.MaGiaoDich.Contains(term, StringComparison.OrdinalIgnoreCase)
-                || x.LoaiGiaoDich.Contains(term, StringComparison.OrdinalIgnoreCase)
-                || x.NoiDung.Contains(term, StringComparison.OrdinalIgnoreCase))
-            .OrderBy(x => x.ThoiGian)
-            .ThenBy(x => x.Id)
-            .ThenBy(x => x.NguonGiaoDich, StringComparer.Ordinal)
-            .ToList();
-
-        var summary = directCalculation is not null && snapshots.Count > 0
-            ? new TongHopSnapshotCongNo
-            {
-                TongSoGiaoDich = directCalculation.TatCaSnapshot.Count,
-                SoDuNoDauKy = directCalculation.SoDuNoDauKy,
-                SoDuTraTruocDauKy = directCalculation.SoDuTraTruocDauKy,
-                TongTienDaMua = directCalculation.TongTienDaMua,
-                TongTienDaThanhToan = directCalculation.TongTienDaThanhToanThucTe,
-                TongTienSuDungTraTruoc = directCalculation.TongTienSuDungTraTruoc,
-                CongNoHienTai = directCalculation.CongNoCuoi,
-                SoDuTraTruoc = directCalculation.SoDuTraTruocCuoi
-            }
-            : await GetDebtSnapshotSummaryAsync(true, customerId);
         return new LichSuCongNoKhachHangPage
         {
-            Rows = filtered.Skip(Math.Max(0, page - 1) * Math.Max(1, pageSize))
-                .Take(Math.Max(1, pageSize)).ToList(),
-            TotalCount = filtered.Count,
+            Rows = rows,
+            TotalCount = totalCount,
             Summary = summary
         };
+    }
+
+    private async Task EnsureCustomerSnapshotsSyncedIfNeededAsync(uint customerId, bool checkSourceCount)
+    {
+        if (customerId == 0)
+            return;
+
+        await using var connection = await OpenAsync();
+
+        var snapStats = await connection.QueryFirstOrDefaultAsync<(int Count, int MinThuTu)>(
+            """
+            SELECT COUNT(*) AS Count, COALESCE(MIN(thu_tu_tinh), 0) AS MinThuTu
+            FROM lich_su_snapshot_cong_no_khach_hang
+            WHERE khach_hang_id = @Id;
+            """,
+            new { Id = customerId });
+
+        if (snapStats.Count > 0 && snapStats.MinThuTu > 0 && !checkSourceCount)
+            return;
+
+        var tenKhach = (await connection.ExecuteScalarAsync<string?>(
+            "SELECT ten_khach_hang FROM khach_hang WHERE id = @Id LIMIT 1;",
+            new { Id = customerId }) ?? string.Empty).Trim();
+
+        var hdCount = await connection.ExecuteScalarAsync<int>(
+            """
+            SELECT COUNT(*)
+            FROM hoa_don_ban_hang
+            WHERE khach_hang_id = @Id
+              AND CONVERT(COALESCE(trang_thai_hoa_don, 'HOAN_THANH') USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                  NOT IN (_utf8mb4'DA_HUY' COLLATE utf8mb4_unicode_ci,
+                          _utf8mb4'HUY' COLLATE utf8mb4_unicode_ci,
+                          _utf8mb4'LUU_TAM' COLLATE utf8mb4_unicode_ci);
+            """,
+            new { Id = customerId });
+
+        var ptCount = await connection.ExecuteScalarAsync<int>(
+            """
+            SELECT COUNT(*)
+            FROM lich_su_thanh_toan_cong_no_khach_hang
+            WHERE khach_hang_id = @Id
+              AND CONVERT(COALESCE(trang_thai, 'HOAN_THANH') USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                  = _utf8mb4'HOAN_THANH' COLLATE utf8mb4_unicode_ci;
+            """,
+            new { Id = customerId });
+
+        var pcCount = await connection.ExecuteScalarAsync<int>(
+            """
+            SELECT COUNT(*)
+            FROM phieu_chi pc
+            LEFT JOIN nhom_chi_phi ncp ON ncp.id = pc.nhom_chi_phi_id
+            WHERE (CONVERT(COALESCE(pc.loai_phieu, '') USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                      = CONVERT(CONCAT('T','HU') USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                   OR (CONVERT(COALESCE(pc.loai_phieu, '') USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                          = _utf8mb4'' COLLATE utf8mb4_unicode_ci
+                       AND CONVERT(COALESCE(ncp.ten_nhom, '') USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                          = CONVERT(CONCAT('Thu', ' khách hàng') USING utf8mb4) COLLATE utf8mb4_unicode_ci))
+              AND CONVERT(COALESCE(pc.trang_thai, 'HOAN_THANH') USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                  = _utf8mb4'HOAN_THANH' COLLATE utf8mb4_unicode_ci
+              AND (pc.khach_hang_id = @Id
+                   OR ((pc.khach_hang_id IS NULL OR pc.khach_hang_id = 0)
+                       AND @TenKhach <> ''
+                       AND CONVERT(TRIM(COALESCE(pc.nguoi_nop_nhan, '')) USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                           = CONVERT(@TenKhach USING utf8mb4) COLLATE utf8mb4_unicode_ci))
+              AND (ncp.ten_nhom IS NULL OR CONVERT(ncp.ten_nhom USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                      = CONVERT(CONCAT('Thu', ' khách hàng') USING utf8mb4) COLLATE utf8mb4_unicode_ci)
+              AND pc.hoa_don_ban_hang_id IS NULL
+              AND COALESCE(TRIM(pc.ma_hoa_don), '') = ''
+              AND UPPER(COALESCE(pc.ma_phieu_chi, '')) NOT LIKE 'TTHD%'
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM lich_su_thanh_toan_cong_no_khach_hang ls
+                  WHERE ls.khach_hang_id = @Id
+                    AND CONVERT(COALESCE(ls.trang_thai, 'HOAN_THANH') USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                        = _utf8mb4'HOAN_THANH' COLLATE utf8mb4_unicode_ci
+                    AND CONVERT(ls.ma_giao_dich USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                        = CONVERT(pc.ma_phieu_chi USING utf8mb4) COLLATE utf8mb4_unicode_ci
+              );
+            """,
+            new { Id = customerId, TenKhach = tenKhach });
+
+        var expectedCount = hdCount + ptCount + pcCount;
+        if (snapStats.Count != expectedCount || (snapStats.Count > 0 && snapStats.MinThuTu <= 0))
+        {
+            await RecalculateDebtSnapshotsAsync(true, customerId, null);
+        }
+    }
+
+    private sealed class TimelineQueryRow
+    {
+        public ulong Id { get; set; }
+        public int NguonThuTu { get; set; }
+        public int ThuTuTinh { get; set; }
+        public string MaGiaoDich { get; set; } = string.Empty;
+        public DateTime ThoiGian { get; set; }
+        public string LoaiGiaoDich { get; set; } = string.Empty;
+        public string NoiDung { get; set; } = string.Empty;
+        public decimal TongTienHoaDon { get; set; }
+        public decimal SoTienThanhToan { get; set; }
+        public decimal NoPhatSinh { get; set; }
+        public decimal NoGiam { get; set; }
+        public decimal CongNoSau { get; set; }
+        public decimal SoDuTraTruocSau { get; set; }
+        public string NguonTienCode { get; set; } = string.Empty;
+        public string NguonGiaoDich { get; set; } = string.Empty;
+        public string LoaiCode { get; set; } = string.Empty;
     }
 
     private async Task<KetQuaTinhSnapshotCongNo?> TinhLaiCongNoKhachHangTrucTiepAsync(uint customerId)
@@ -1338,27 +1595,60 @@ public sealed partial class DatabaseService
 
         await using var connection = await OpenAsync();
 
-        var rows = await connection.QueryAsync<SnapshotCongNo>(
+        var agg = await connection.QueryFirstOrDefaultAsync<(
+            int TongSoGiaoDich,
+            decimal TongTienDaMua,
+            decimal TongTienDaThanhToan,
+            decimal TongTienSuDungTraTruoc)>(
             $"""
-            SELECT thu_tu_tinh AS ThuTuTinh,
-                   giao_dich_id AS GiaoDichId,
-                   nguon_giao_dich AS NguonGiaoDich,
-                   ma_chung_tu AS MaChungTu,
-                   loai_giao_dich AS Loai,
-                   thoi_gian AS ThoiGian,
-                   tong_tien_hoa_don AS TongTienHoaDon,
-                   so_tien_thanh_toan AS SoTienThanhToan,
-                   tien_thanh_toan_thuc_te AS TienThanhToanThucTe,
-                   tien_tra_truoc_su_dung AS TienTraTruocSuDung,
-                   nguon_tien_tt AS NguonTienThanhToan,
-                   cong_no_truoc AS CongNoTruoc,
-                   cong_no_sau AS CongNoSau,
-                   so_du_tra_truoc_truoc AS SoDuTraTruocTruoc,
-                   so_du_tra_truoc_sau AS SoDuTraTruocSau
-            FROM {bang} WHERE {cot}=@Id;
-            """, new { Id = doiTacId });
+            SELECT COUNT(*) AS TongSoGiaoDich,
+                   COALESCE(SUM(CASE
+                       WHEN CONVERT(loai_giao_dich USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                            IN (_utf8mb4'BanHang' COLLATE utf8mb4_unicode_ci, _utf8mb4'NhapHang' COLLATE utf8mb4_unicode_ci)
+                       THEN tong_tien_hoa_don
+                       ELSE 0
+                   END), 0) AS TongTienDaMua,
+                   COALESCE(SUM(CASE
+                       WHEN tien_thanh_toan_thuc_te > 0 OR tien_tra_truoc_su_dung > 0 THEN tien_thanh_toan_thuc_te
+                       WHEN so_tien_thanh_toan > 0
+                            AND CONVERT(COALESCE(nguon_tien_tt, '') USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                                <> _utf8mb4'SO_DU_TRA_TRUOC' COLLATE utf8mb4_unicode_ci
+                       THEN so_tien_thanh_toan
+                       ELSE 0
+                   END), 0) AS TongTienDaThanhToan,
+                   COALESCE(SUM(CASE
+                       WHEN tien_thanh_toan_thuc_te > 0 OR tien_tra_truoc_su_dung > 0 THEN tien_tra_truoc_su_dung
+                       WHEN so_tien_thanh_toan > 0
+                            AND CONVERT(COALESCE(nguon_tien_tt, '') USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                                = _utf8mb4'SO_DU_TRA_TRUOC' COLLATE utf8mb4_unicode_ci
+                       THEN so_tien_thanh_toan
+                       ELSE 0
+                   END), 0) AS TongTienSuDungTraTruoc
+            FROM {bang}
+            WHERE {cot} = @Id;
+            """,
+            new { Id = doiTacId });
 
-        return DebtSnapshotCalculator.TongHop(rows);
+        var last = await connection.QueryFirstOrDefaultAsync<(decimal CongNoSau, decimal SoDuTraTruocSau)?>(
+            $"""
+            SELECT cong_no_sau AS CongNoSau,
+                   so_du_tra_truoc_sau AS SoDuTraTruocSau
+            FROM {bang}
+            WHERE {cot} = @Id
+            ORDER BY thoi_gian DESC, thu_tu_tinh DESC, id DESC
+            LIMIT 1;
+            """,
+            new { Id = doiTacId });
+
+        return new TongHopSnapshotCongNo
+        {
+            TongSoGiaoDich = agg.TongSoGiaoDich,
+            TongTienDaMua = agg.TongTienDaMua,
+            TongTienDaThanhToan = agg.TongTienDaThanhToan,
+            TongTienSuDungTraTruoc = agg.TongTienSuDungTraTruoc,
+            CongNoHienTai = last?.CongNoSau ?? 0m,
+            SoDuTraTruoc = last?.SoDuTraTruocSau ?? 0m
+        };
     }
 
     /// <summary>

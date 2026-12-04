@@ -88,12 +88,14 @@ public sealed partial class KhachHangDetailViewModel : ObservableObject
 
     public int SnapshotPage { get; private set; } = 1;
 
-    public int SnapshotPageSize { get; private set; } = 10;
+    public int SnapshotPageSize { get; private set; } = 20;
+
+    public IReadOnlyList<int> SnapshotPageSizeOptions { get; } = [20, 50, 100];
 
     public int SnapshotTotalCount { get; private set; }
 
     public int SnapshotTotalPages =>
-        Math.Max(1, (int)Math.Ceiling(SnapshotTotalCount / (double)SnapshotPageSize));
+        Math.Max(1, (int)Math.Ceiling(SnapshotTotalCount / (double)Math.Max(1, SnapshotPageSize)));
 
     public bool CanSnapshotTrangTruoc => SnapshotPage > 1;
 
@@ -105,8 +107,12 @@ public sealed partial class KhachHangDetailViewModel : ObservableObject
     {
         get
         {
-            var batDau = SnapshotTotalCount == 0 ? 0 : (SnapshotPage - 1) * SnapshotPageSize + 1;
-            var ketThuc = Math.Min(batDau + SnapshotCongNos.Count - 1, SnapshotTotalCount);
+            var visibleCount = TimelineRows.Count > 0 ? TimelineRows.Count : SnapshotCongNos.Count;
+            if (SnapshotTotalCount == 0 || visibleCount == 0)
+                return $"Hiển thị 0–0 / {SnapshotTotalCount:N0} giao dịch";
+
+            var batDau = (SnapshotPage - 1) * SnapshotPageSize + 1;
+            var ketThuc = Math.Min(batDau + visibleCount - 1, SnapshotTotalCount);
             return $"Hiển thị {batDau:N0}–{ketThuc:N0} / {SnapshotTotalCount:N0} giao dịch";
         }
     }
@@ -124,14 +130,15 @@ public sealed partial class KhachHangDetailViewModel : ObservableObject
         foreach (var item in items)
             SnapshotCongNos.Add(item);
 
-        SnapshotPage = page;
-        SnapshotPageSize = pageSize;
-        SnapshotTotalCount = totalCount;
+        SnapshotPageSize = Math.Max(1, pageSize);
+        SnapshotTotalCount = Math.Max(0, totalCount);
+        SnapshotPage = Math.Clamp(page, 1, SnapshotTotalPages);
         if (tongHop is not null)
             SnapshotTongHop = tongHop;
 
         OnPropertyChanged(nameof(HasSnapshotCongNo));
         OnPropertyChanged(nameof(SnapshotPage));
+        OnPropertyChanged(nameof(SnapshotPageSize));
         OnPropertyChanged(nameof(SnapshotTotalCount));
         OnPropertyChanged(nameof(SnapshotTotalPages));
         OnPropertyChanged(nameof(CanSnapshotTrangTruoc));
@@ -154,20 +161,22 @@ public sealed partial class KhachHangDetailViewModel : ObservableObject
         int pageSize,
         TongHopSnapshotCongNo? summary)
     {
+        SnapshotPageSize = Math.Max(1, pageSize);
+        SnapshotTotalCount = Math.Max(0, totalCount);
+        SnapshotPage = Math.Clamp(page, 1, SnapshotTotalPages);
+
         TimelineRows.Clear();
-        var firstIndex = Math.Max(0, page - 1) * Math.Max(1, pageSize);
+        var firstIndex = (SnapshotPage - 1) * SnapshotPageSize;
         for (var i = 0; i < items.Count; i++)
         {
             items[i].DisplayIndex = firstIndex + i + 1;
             TimelineRows.Add(items[i]);
         }
 
-        SnapshotPage = page;
-        SnapshotPageSize = pageSize;
-        SnapshotTotalCount = totalCount;
         SnapshotTongHop = summary;
         OnPropertyChanged(nameof(HasTimelineRows));
         OnPropertyChanged(nameof(SnapshotPage));
+        OnPropertyChanged(nameof(SnapshotPageSize));
         OnPropertyChanged(nameof(SnapshotTotalCount));
         OnPropertyChanged(nameof(SnapshotTotalPages));
         OnPropertyChanged(nameof(CanSnapshotTrangTruoc));

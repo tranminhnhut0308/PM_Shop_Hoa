@@ -47,6 +47,7 @@ internal static class DebtSnapshotVerifier
              || !VerifyExplicitPrepaidTimeline()
              || !VerifyScenario11PrepaidEventTimeline()
              || !VerifyScenario12RefundAndAdjustment()
+             || !VerifyCustomerTimelinePagination()
              || !ReceiptVerifier.Run())
         {
             return false;
@@ -95,6 +96,39 @@ internal static class DebtSnapshotVerifier
         }
 
         return true;
+    }
+
+    private static bool VerifyCustomerTimelinePagination()
+    {
+        var vm = new ShopHoa.ViewModels.KhachHangDetailViewModel();
+        if (!KiemTra(vm.SnapshotPageSize == 20
+                     && vm.SnapshotPageSizeOptions.SequenceEqual(new[] { 20, 50, 100 }),
+                "Phân trang lịch sử công nợ khách hàng phải mặc định 20 dòng và hỗ trợ 20/50/100."))
+            return false;
+
+        IReadOnlyList<LichSuCongNoKhachHangRow> TaoDong(int soLuong) =>
+            Enumerable.Range(1, soLuong)
+                .Select(i => new LichSuCongNoKhachHangRow { Id = (ulong)i, MaGiaoDich = $"GD{i:D4}" })
+                .ToList();
+
+        vm.NapTimeline(TaoDong(20), 350, 1, 20, new TongHopSnapshotCongNo { TongSoGiaoDich = 350 });
+        if (!KiemTra(vm.SnapshotRangeText == "Hiển thị 1–20 / 350 giao dịch" && vm.SnapshotTotalPages == 18,
+                $"Trang 1/350 sai: {vm.SnapshotRangeText}"))
+            return false;
+
+        vm.NapTimeline(TaoDong(20), 350, 2, 20, new TongHopSnapshotCongNo { TongSoGiaoDich = 350 });
+        if (!KiemTra(vm.SnapshotRangeText == "Hiển thị 21–40 / 350 giao dịch" && vm.TimelineRows[0].DisplayIndex == 21,
+                $"Trang 2/350 sai: {vm.SnapshotRangeText}"))
+            return false;
+
+        vm.NapTimeline(TaoDong(10), 350, 18, 20, new TongHopSnapshotCongNo { TongSoGiaoDich = 350 });
+        if (!KiemTra(vm.SnapshotRangeText == "Hiển thị 341–350 / 350 giao dịch" && vm.TimelineRows[^1].DisplayIndex == 350,
+                $"Trang cuối/350 sai: {vm.SnapshotRangeText}"))
+            return false;
+
+        vm.NapTimeline(TaoDong(4), 4, 1, 20, new TongHopSnapshotCongNo { TongSoGiaoDich = 4 });
+        return KiemTra(vm.SnapshotRangeText == "Hiển thị 1–4 / 4 giao dịch",
+            $"Trang 1/4 sai: {vm.SnapshotRangeText}");
     }
 
     private static string TimThuMucGocRepo()
@@ -306,7 +340,9 @@ internal static class DebtSnapshotVerifier
             _ = new ShopHoa.Views.MainWindow();
             _ = new ShopHoa.Views.LichSuThanhToanKhachHangWindow(db, 0, "", "Kiểm thử");
             _ = new ShopHoa.Views.LichSuThanhToanNhaCungCapWindow(db, null, "", "Kiểm thử");
-            Console.WriteLine("UI: hai cửa sổ lịch sử công nợ khách hàng/nhà cung cấp khởi tạo thành công.");
+            _ = new ShopHoa.Views.LichSuHoaDonVaPhieuThuKhachHangWindow(
+                db, 0, "", "Kiểm thử", _ => System.Threading.Tasks.Task.CompletedTask, _ => System.Threading.Tasks.Task.CompletedTask);
+            Console.WriteLine("UI: các cửa sổ lịch sử công nợ khách hàng/nhà cung cấp khởi tạo thành công.");
             return true;
         }
         catch (Exception ex)

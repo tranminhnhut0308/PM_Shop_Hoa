@@ -450,6 +450,22 @@ public partial class MainWindow : Window
             tab == "congno" ? "congno" : "lichsu");
     }
 
+    private async void OnCustomerDebtPageSizeSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel
+            || sender is not ComboBox combo
+            || combo.SelectedItem is not int pageSize)
+        {
+            return;
+        }
+
+        var detail = viewModel.SelectedCustomer?.Detail;
+        if (detail is null || detail.SnapshotPageSize == pageSize)
+            return;
+
+        await viewModel.DoiKichThuocTrangCongNoKhachHangAsync(pageSize);
+    }
+
     /// <summary>
     /// Đi từ phần tử được bấm lên trên để tìm dòng khách hàng chứa nó.
     /// Báo thêm nếu phần tử nằm bên trong vùng chi tiết đã mở.
