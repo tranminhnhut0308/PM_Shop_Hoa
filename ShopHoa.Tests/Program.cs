@@ -30,6 +30,8 @@ internal class Program
         }
         if (args.Contains("--verify-issue-140", StringComparer.OrdinalIgnoreCase))
             return Issue140FullVerifier.Run();
+        if (args.Contains("--verify-customer-debt-payment-input", StringComparer.OrdinalIgnoreCase))
+            return Issue140Verifier.RunPaymentInputOnly();
         if (args.Contains("--verify-money-input", StringComparer.OrdinalIgnoreCase))
             return MoneyInputVerifier.Run();
         if (args.Contains("--verify-ngay-nhap", StringComparer.OrdinalIgnoreCase))

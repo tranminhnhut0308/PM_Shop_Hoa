@@ -16,6 +16,12 @@ namespace ShopHoa.Tests;
 /// </summary>
 internal static class Issue140Verifier
 {
+    public static int RunPaymentInputOnly()
+    {
+        EnsureApp();
+        return VerifyPaymentAmount() ? 0 : 1;
+    }
+
     public static bool Run()
     {
         EnsureApp();
@@ -160,10 +166,18 @@ internal static class Issue140Verifier
         var input = box.FindControl<TextBox>("Input")!;
         input.Focus();
 
+        var expected = new[]
+        {
+            "1", "12", "123", "1.234", "12.345", "123.456",
+            "1.234.567", "12.345.678", "123.456.789"
+        };
+
+        var index = 0;
         foreach (var (key, text) in new[]
         {
-            (Key.D1, "1"), (Key.D0, "0"), (Key.D0, "0"),
-            (Key.D0, "0"), (Key.D0, "0"), (Key.D0, "0")
+            (Key.D1, "1"), (Key.D2, "2"), (Key.D3, "3"),
+            (Key.D4, "4"), (Key.D5, "5"), (Key.D6, "6"),
+            (Key.D7, "7"), (Key.D8, "8"), (Key.D9, "9")
         })
         {
             input.RaiseEvent(new KeyEventArgs
@@ -178,9 +192,14 @@ internal static class Issue140Verifier
                 Text = text
             });
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+            if (input.Text != expected[index])
+                return Fail($"Text phải format ngay sau phím {index + 1}: kỳ vọng '{expected[index]}', thực tế '{input.Text}'.");
+
+            index++;
         }
 
-        return input.Text == "100.000" && box.Value == 100000m
+        return input.Text == "123.456.789" && box.Value == 123456789m
             ? true
             : Fail($"Chuỗi KeyDown + TextInput bị nhân đôi: Text='{input.Text}', Value={box.Value}.");
     }
@@ -265,31 +284,56 @@ internal static class Issue140Verifier
         return true;
     }
 
-        private static bool VerifyPaymentAmount()
+    private static bool VerifyPaymentAmount()
     {
-        var window = new ShopHoa.Views.ThuNoKhachHangWindow("KH", "Khách test", 0m, 0m);
+        var window = new ShopHoa.Views.ThuNoKhachHangWindow("KH", "Khách test", 2_000_000m, 100_000m);
         window.Show();
         var money = window.FindControl<ShopHoa.Controls.MoneyTextBox>("TxtSoTienThu")!;
         var amount = money.FindControl<TextBox>("Input")!;
         amount.Focus();
 
-        var typed = string.Empty;
-        foreach (var digit in "1500000")
+        var expected = new[]
         {
-            typed += digit;
-            DatText(amount, typed);
-            var expected = DinhDangKhiGo(typed);
-            if (amount.Text != expected)
-                return Fail($"Ô tiền thu phải định dạng real-time '{expected}', thực tế '{amount.Text}'.");
+            "1", "12", "123", "1.234", "12.345", "123.456", "1.234.567"
+        };
+        var index = 0;
+        foreach (var (key, digit) in new[]
+        {
+            (Key.D1, "1"), (Key.D2, "2"), (Key.D3, "3"),
+            (Key.D4, "4"), (Key.D5, "5"), (Key.D6, "6"), (Key.D7, "7")
+        })
+        {
+            amount.RaiseEvent(new KeyEventArgs
+            {
+                RoutedEvent = InputElement.KeyDownEvent,
+                Key = key,
+                KeyModifiers = KeyModifiers.None
+            });
+            amount.RaiseEvent(new TextInputEventArgs
+            {
+                RoutedEvent = InputElement.TextInputEvent,
+                Text = digit
+            });
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+            if (amount.Text != expected[index])
+                return Fail($"Ô tiền thu sau phím {index + 1} phải là '{expected[index]}', thực tế '{amount.Text}'.");
+            var numericValue = decimal.Parse(string.Concat(expected[index].Where(char.IsDigit)), CultureInfo.InvariantCulture);
+            if (money.Value != numericValue)
+                return Fail($"Value tiền thu chưa cập nhật ngay sau phím {index + 1}.");
+            var expectedBalance = $"{(2_000_000m - numericValue).ToString("N0", CultureInfo.CurrentCulture)} đ";
+            var actualBalance = window.FindControl<TextBlock>("TxtConNoSauThu")?.Text;
+            if (actualBalance != expectedBalance)
+                return Fail($"Preview công nợ kỳ vọng '{expectedBalance}', thực tế '{actualBalance}'.");
+            index++;
         }
 
-        money.CommitInput();
-        if (amount.Text != "1.500.000" || money.Value != 1_500_000m)
-            return Fail($"Tiền thu sau commit phải là '1.500.000'/1500000, thực tế '{amount.Text}'/{money.Value}.");
+        if (amount.Text != "1.234.567" || money.Value != 1_234_567m)
+            return Fail($"Tiền thu phải là '1.234.567'/1234567 trước Enter, thực tế '{amount.Text}'/{money.Value}.");
 
         return true;
     }
-private static bool Fail(string message)
+    private static bool Fail(string message)
     {
         Console.WriteLine(message);
         return false;

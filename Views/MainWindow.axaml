@@ -4,6 +4,7 @@
   xmlns:models="using:ShopHoa.Models"
   xmlns:converters="using:ShopHoa.Converters"
   xmlns:controls="using:ShopHoa.Controls"
+  xmlns:helpers="using:ShopHoa.Helpers"
   xmlns:views="using:ShopHoa.Views"
   x:Class="ShopHoa.Views.MainWindow"
   x:Name="RootWindow"
@@ -4047,6 +4048,8 @@
                     Foreground="#4F6861" />
                   <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <TextBox Text="{Binding InvoiceFilterMinTotal, Mode=TwoWay}"
+                      helpers:MoneyTextBoxBehavior.IsEnabled="True"
+                      helpers:MoneyTextBoxBehavior.FieldName="Từ tiền"
                       Width="220" MinWidth="160"
                       Watermark="Từ 0 đ"
                       Height="36" FontSize="12"
@@ -4055,6 +4058,8 @@
                     <TextBlock Text="–" Margin="10,0" FontSize="14" FontWeight="Bold"
                       Foreground="#61736E" VerticalAlignment="Center" />
                     <TextBox Text="{Binding InvoiceFilterMaxTotal, Mode=TwoWay}"
+                      helpers:MoneyTextBoxBehavior.IsEnabled="True"
+                      helpers:MoneyTextBoxBehavior.FieldName="Đến tiền"
                       Width="220" MinWidth="160"
                       Watermark="Đến không giới hạn"
                       Height="36" FontSize="12"
@@ -6575,6 +6580,8 @@
                       <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="6">
                         <TextBox Grid.Column="0"
                           Classes="sq-input"
+                          helpers:MoneyTextBoxBehavior.IsEnabled="True"
+                          helpers:MoneyTextBoxBehavior.FieldName="Từ số tiền"
                           FontSize="12"
                           Watermark="Từ số tiền"
                           Text="{Binding SoQuyLocTienTuText, Mode=TwoWay}" />
@@ -6587,6 +6594,8 @@
 
                         <TextBox Grid.Column="2"
                           Classes="sq-input"
+                          helpers:MoneyTextBoxBehavior.IsEnabled="True"
+                          helpers:MoneyTextBoxBehavior.FieldName="Đến số tiền"
                           FontSize="12"
                           Watermark="Đến số tiền"
                           Text="{Binding SoQuyLocTienDenText, Mode=TwoWay}" />

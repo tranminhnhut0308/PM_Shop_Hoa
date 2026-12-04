@@ -49,19 +49,25 @@ public static class NumericTextEdit
                 handledEventsToo: true);
         }
 
-        textBox.KeyDown += (_, e) =>
+        if (!state.CommitHandlersAttached)
         {
-            if (e.Key != Key.Enter)
-                return;
-            e.Handled = true;
-            if (Commit(textBox, maximum, allowDecimal, ten))
-                onCommit?.Invoke();
-        };
-        textBox.LostFocus += (_, _) =>
-        {
-            if (Commit(textBox, maximum, allowDecimal, ten))
-                onCommit?.Invoke();
-        };
+            state.CommitHandlersAttached = true;
+            textBox.KeyDown += (_, e) =>
+            {
+                if (e.Key != Key.Enter)
+                    return;
+                e.Handled = true;
+                if (Commit(textBox, state.Maximum, state.AllowDecimal, state.FieldName))
+                    state.OnCommit?.Invoke();
+            };
+            textBox.LostFocus += (_, _) =>
+            {
+                if (Commit(textBox, state.Maximum, state.AllowDecimal, state.FieldName))
+                    state.OnCommit?.Invoke();
+            };
+        }
+        state.FieldName = ten;
+        state.OnCommit = onCommit;
     }
 
     /// <summary>
@@ -394,7 +400,10 @@ public static class NumericTextEdit
         public decimal Maximum = MoneyInput.GiaTienToiDa;
         public bool Formatting;
         public bool TextFormattingAttached;
+        public bool CommitHandlersAttached;
         public int? PendingCaretOverride;
         public Action? OnChanged;
+        public Action? OnCommit;
+        public string FieldName = "Số liệu";
     }
 }

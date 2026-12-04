@@ -102,7 +102,14 @@ public partial class MoneyTextBox : UserControl
 
         Input.GotFocus += OnInputGotFocus;
         Input.LostFocus += OnInputLostFocus;
-        Input.TextChanged += OnInputTextChanged;
+        // Routed TextChanged với handledEventsToo bảo đảm nhận được thay đổi
+        // từ pipeline bàn phím native/IME và binding của Avalonia 11 ngay ở
+        // lượt thay đổi hiện tại, không phụ thuộc Enter hoặc LostFocus.
+        Input.AddHandler(
+            TextBox.TextChangedEvent,
+            (_, e) => OnInputTextChanged(Input, e),
+            RoutingStrategies.Bubble,
+            handledEventsToo: true);
         Input.KeyDown += OnInputKeyDown;
         Input.IsReadOnly = IsReadOnly;
 
@@ -155,7 +162,9 @@ public partial class MoneyTextBox : UserControl
 
         NumericTextEdit.MarkUserInteracted(Input);
 
-        if (_isEditing)
+        // IsFocused có thể đã đúng trước GotFocus trong pipeline nhập native;
+        // không để thứ tự event làm trì hoãn format đến Enter/LostFocus.
+        if (_isEditing || Input.IsFocused)
         {
             var currentText = Input.Text ?? string.Empty;
             var caretOverride = NumericTextEdit.ConsumePendingCaretOverride(Input);
