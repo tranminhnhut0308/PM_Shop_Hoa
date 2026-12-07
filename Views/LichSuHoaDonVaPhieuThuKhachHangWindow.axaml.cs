@@ -116,7 +116,7 @@ public partial class LichSuHoaDonVaPhieuThuKhachHangWindow : Window
             BtnPrevPage.IsEnabled = _page > 1;
             BtnNextPage.IsEnabled = _page < TotalPages;
             BtnLastPage.IsEnabled = _page < TotalPages;
-            StatusText.Text = "Mặc định sắp xếp từ cũ đến mới; các giao dịch cùng thời điểm được sắp xếp ổn định theo thứ tự phát sinh.";
+            StatusText.Text = "Mặc định sắp xếp từ mới đến cũ; các giao dịch cùng thời điểm được sắp xếp ổn định theo thứ tự phát sinh.";
         }
         catch (Exception ex)
         {

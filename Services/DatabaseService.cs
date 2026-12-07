@@ -4208,7 +4208,6 @@ public sealed partial class DatabaseService
         await EnsurePhieuQuyHoaDonColumnsAsync();
         await EnsureDebtSnapshotSchemaAsync();
 
-<<<<<<< HEAD
         await using var connection = await OpenAsync();
         var records = await DocTatCaThanhToanCongNoKhachHangAsync(
             connection, customerId, tuNgay, denNgayExclusive, tuKhoa);
@@ -4271,17 +4270,6 @@ public sealed partial class DatabaseService
         LEFT JOIN nguoi_dung nd_huy ON nd_huy.id = ls.nguoi_huy_id
         WHERE ls.khach_hang_id = @CustomerId
         ORDER BY ls.thoi_gian DESC, ls.id DESC;
-=======
-        var nguonSql = TaoTruyVanNguonThanhToanKhachHangSql();
-        var sql = $"""
-        SELECT src.*
-        FROM (
-            {nguonSql}
-        ) src
-        {DieuKienLocThanhToanKhachHangSql}
-        ORDER BY src.ThoiGian DESC, src.Id DESC
-        {(gioiHan.HasValue ? "LIMIT @GioiHan OFFSET @BoQua" : "")};
->>>>>>> ab46f0c3ad9d44f9fcdf513ed1e772905d454d4c
         """;
 
         var danhSach = (await connection.QueryAsync<ThanhToanCongNoKhachHang>(
@@ -4799,51 +4787,12 @@ public sealed partial class DatabaseService
         var congNoHienTai = thongTinKhach.NoHienTai ?? 0m;
         var soDuTraTruoc = thongTinKhach.SoDuTraTruoc ?? 0m;
 
-<<<<<<< HEAD
         // 2. Thống kê lịch sử giao dịch thanh toán trong kỳ lọc (đồng bộ cả phiếu thu sổ quỹ độc lập)
         var records = await DocTatCaThanhToanCongNoKhachHangAsync(
             connection, customerId, tuNgay, denNgayExclusive, tuKhoa);
         var hopLe = records.Where(x => !x.DaHuy).ToList();
         var dauTien = hopLe.OrderBy(x => x.ThoiGian).ThenBy(x => x.Id).FirstOrDefault();
         var cuoiCung = hopLe.OrderByDescending(x => x.ThoiGian).ThenByDescending(x => x.Id).FirstOrDefault();
-=======
-        // 2. Thống kê lịch sử giao dịch thanh toán trong kỳ lọc
-        var nguonSql = TaoTruyVanNguonThanhToanKhachHangSql();
-        var sql = $"""
-        SELECT
-            COUNT(*) AS TongSoGiaoDich,
-            COALESCE(SUM(CASE
-                WHEN CONVERT(src.TrangThai USING utf8mb4) COLLATE utf8mb4_unicode_ci = _utf8mb4'HOAN_THANH' COLLATE utf8mb4_unicode_ci
-                THEN src.SoTien ELSE 0 END), 0) AS TongTienDaThanhToan,
-            (
-                SELECT first_src.CongNoTruoc
-                FROM ({nguonSql}) first_src
-                {DieuKienLocThanhToanKhachHangSql.Replace("src.", "first_src.", StringComparison.Ordinal)}
-                  AND CONVERT(first_src.TrangThai USING utf8mb4) COLLATE utf8mb4_unicode_ci = _utf8mb4'HOAN_THANH' COLLATE utf8mb4_unicode_ci
-                ORDER BY first_src.ThoiGian ASC, first_src.Id ASC
-                LIMIT 1
-            ) AS CongNoTruocThanhToanRaw,
-            (
-                SELECT last_src.CongNoSau
-                FROM ({nguonSql}) last_src
-                {DieuKienLocThanhToanKhachHangSql.Replace("src.", "last_src.", StringComparison.Ordinal)}
-                  AND CONVERT(last_src.TrangThai USING utf8mb4) COLLATE utf8mb4_unicode_ci = _utf8mb4'HOAN_THANH' COLLATE utf8mb4_unicode_ci
-                ORDER BY last_src.ThoiGian DESC, last_src.Id DESC
-                LIMIT 1
-            ) AS CongNoSauThanhToanRaw
-        FROM ({nguonSql}) src
-        {DieuKienLocThanhToanKhachHangSql};
-        """;
-        var row = await connection.QueryFirstOrDefaultAsync<(int TongSoGiaoDich, decimal TongTienDaThanhToan, decimal? CongNoTruocThanhToanRaw, decimal? CongNoSauThanhToanRaw)>(
-            sql,
-            new
-            {
-                CustomerId = customerId,
-                TuNgay = tuNgay,
-                DenNgayExclusive = denNgayExclusive,
-                TuKhoa = string.IsNullOrWhiteSpace(tuKhoa) ? null : tuKhoa.Trim()
-            });
->>>>>>> ab46f0c3ad9d44f9fcdf513ed1e772905d454d4c
 
         return new ThanhToanCongNoLichSuThongKe
         {

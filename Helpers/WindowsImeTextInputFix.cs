@@ -259,6 +259,7 @@ public class WindowsImeTextInputFix
 
             ClearPreedit(textBox, topLevel);
             ClearCompositionState(topLevel);
+            SetIgnoreWmChar(topLevel, false);
             CancelNativeComposition(topLevel);
         }
 

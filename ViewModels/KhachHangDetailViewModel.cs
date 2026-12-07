@@ -89,19 +89,16 @@ public sealed partial class KhachHangDetailViewModel : ObservableObject
     public int SnapshotPage { get; private set; } = 1;
 
     public int SnapshotPageSize { get; private set; } = 20;
-<<<<<<< HEAD
-=======
 
     public IReadOnlyList<int> SnapshotPageSizeOptions { get; } = [20, 50, 100];
->>>>>>> ab46f0c3ad9d44f9fcdf513ed1e772905d454d4c
 
     public int SnapshotTotalCount { get; private set; }
 
     /// <summary>
-    /// Mặc định sắp xếp tăng dần theo thời gian (Cũ → Mới) để theo dõi
-    /// quá trình phát sinh hóa đơn, phiếu thu và biến động công nợ theo đúng dòng thời gian.
+    /// Mặc định sắp xếp giảm dần theo thời gian (Mới → Cũ) để hiển thị
+    /// các hóa đơn, phiếu thu và biến động công nợ mới nhất lên đầu.
     /// </summary>
-    public bool SnapshotSapXepTangDan { get; private set; } = true;
+    public bool SnapshotSapXepTangDan { get; private set; } = false;
 
     public string SnapshotSortButtonText => SnapshotSapXepTangDan
         ? "↑ Thời gian: Cũ → Mới"
@@ -135,25 +132,19 @@ public sealed partial class KhachHangDetailViewModel : ObservableObject
     {
         get
         {
-<<<<<<< HEAD
-            var batDau = SnapshotTotalCount == 0 ? 0 : (SnapshotPage - 1) * SnapshotPageSize + 1;
-            var ketThuc = Math.Min(batDau + SnapshotCongNos.Count - 1, SnapshotTotalCount);
             var nhanLoai = SnapshotLoaiFilter switch
             {
                 "HOA_DON" => "hóa đơn",
                 "PHIEU_THU" => "phiếu thu",
                 _ => "giao dịch (Hóa đơn & Phiếu thu)"
             };
-            return $"Hiển thị {batDau:N0}–{ketThuc:N0} / {SnapshotTotalCount:N0} {nhanLoai}";
-=======
             var visibleCount = TimelineRows.Count > 0 ? TimelineRows.Count : SnapshotCongNos.Count;
             if (SnapshotTotalCount == 0 || visibleCount == 0)
-                return $"Hiển thị 0–0 / {SnapshotTotalCount:N0} giao dịch";
+                return $"Hiển thị 0–0 / {SnapshotTotalCount:N0} {nhanLoai}";
 
             var batDau = (SnapshotPage - 1) * SnapshotPageSize + 1;
             var ketThuc = Math.Min(batDau + visibleCount - 1, SnapshotTotalCount);
-            return $"Hiển thị {batDau:N0}–{ketThuc:N0} / {SnapshotTotalCount:N0} giao dịch";
->>>>>>> ab46f0c3ad9d44f9fcdf513ed1e772905d454d4c
+            return $"Hiển thị {batDau:N0}–{ketThuc:N0} / {SnapshotTotalCount:N0} {nhanLoai}";
         }
     }
 

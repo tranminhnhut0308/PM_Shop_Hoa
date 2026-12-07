@@ -3684,13 +3684,8 @@
                                   </Grid>
 
                                   <Border Background="#F8FAFA" CornerRadius="8" Padding="12,10"
-<<<<<<< HEAD
-                                    IsVisible="{Binding !Detail.HasSnapshotCongNo}">
-                                    <TextBlock Text="{Binding Detail.SnapshotRongText}"
-=======
                                     IsVisible="{Binding !Detail.HasTimelineRows}">
-                                    <TextBlock Text="Chưa có giao dịch công nợ nào được ghi nhận."
->>>>>>> ab46f0c3ad9d44f9fcdf513ed1e772905d454d4c
+                                    <TextBlock Text="{Binding Detail.SnapshotRongText}"
                                       Foreground="#61736E" FontSize="12" FontStyle="Italic" />
                                   </Border>
 

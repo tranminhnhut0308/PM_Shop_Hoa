@@ -75,6 +75,13 @@ public partial class ProductEditorWindow : Window
         LoadProduct();
     }
 
+    protected override void OnOpened(EventArgs e)
+    {
+        base.OnOpened(e);
+        if (!_cheDoXem)
+            Dispatcher.UIThread.Post(() => TenSanPhamTextBox.Focus(), DispatcherPriority.Input);
+    }
+
     /// <summary>
     /// Áp quyền chi tiết lên từng trường: giá bán, giá vốn, tồn kho theo đúng
     /// quyền tương ứng; chế độ chỉ xem thì khóa toàn bộ và ẩn thao tác lưu.
@@ -186,6 +193,8 @@ public partial class ProductEditorWindow : Window
 
         // Validate giá bán trước: không cho lưu nếu nhập chữ, số âm,
         // để trống hoặc vượt quá giới hạn DECIMAL(15,2).
+        if (_duocSuaGiaBan)
+            GiaBanTextBox.CommitInput();
         var giaBan = _duocSuaGiaBan ? GiaBanTextBox.Value : _product.GiaBan;
         if (_duocSuaGiaBan &&
             (giaBan < 0 || giaBan > MoneyInput.GiaTienToiDa))
@@ -196,6 +205,8 @@ public partial class ProductEditorWindow : Window
             return;
         }
 
+        if (_duocSuaGiaVon)
+            GiaVonTextBox.CommitInput();
         var giaVon = GiaVonTextBox.Value;
         if (giaVon < 0 || giaVon > MoneyInput.GiaTienToiDa)
         {
