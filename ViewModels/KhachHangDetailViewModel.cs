@@ -95,10 +95,10 @@ public sealed partial class KhachHangDetailViewModel : ObservableObject
     public int SnapshotTotalCount { get; private set; }
 
     /// <summary>
-    /// Mặc định sắp xếp tăng dần theo thời gian (Cũ → Mới) để theo dõi
-    /// quá trình phát sinh hóa đơn, phiếu thu và biến động công nợ theo đúng dòng thời gian.
+    /// Mặc định sắp xếp giảm dần theo thời gian (Mới → Cũ) để hiển thị
+    /// các hóa đơn, phiếu thu và biến động công nợ mới nhất lên đầu.
     /// </summary>
-    public bool SnapshotSapXepTangDan { get; private set; } = true;
+    public bool SnapshotSapXepTangDan { get; private set; } = false;
 
     public string SnapshotSortButtonText => SnapshotSapXepTangDan
         ? "↑ Thời gian: Cũ → Mới"

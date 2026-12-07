@@ -1151,7 +1151,9 @@ public partial class MainWindowViewModel : ObservableObject
                 null,
                 requestedPage,
                 pageSize,
-                allowSyncCheck: allowSyncCheck);
+                allowSyncCheck: allowSyncCheck,
+                sapXepTangDan: detail.SnapshotSapXepTangDan,
+                loaiFilter: detail.SnapshotLoaiFilter);
 
             if (loadVersion != _customerDebtLoadVersion
                 || SelectedCustomerId != khachHangId.Value
@@ -1171,7 +1173,9 @@ public partial class MainWindowViewModel : ObservableObject
                     null,
                     requestedPage,
                     pageSize,
-                    allowSyncCheck: false);
+                    allowSyncCheck: false,
+                    sapXepTangDan: detail.SnapshotSapXepTangDan,
+                    loaiFilter: detail.SnapshotLoaiFilter);
 
                 if (loadVersion != _customerDebtLoadVersion
                     || SelectedCustomerId != khachHangId.Value

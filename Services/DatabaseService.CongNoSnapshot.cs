@@ -1229,7 +1229,9 @@ public sealed partial class DatabaseService
         string? keyword,
         int page,
         int pageSize,
-        bool allowSyncCheck = true)
+        bool allowSyncCheck = true,
+        bool sapXepTangDan = false,
+        string? loaiFilter = null)
     {
         if (customerId == 0)
             return new LichSuCongNoKhachHangPage();
@@ -1434,14 +1436,39 @@ public sealed partial class DatabaseService
             {traHangUnionSql}
             """;
 
-        const string filterWhere = """
+        var normalizedLoaiFilter = (loaiFilter ?? "TAT_CA").Trim().ToUpperInvariant();
+        var locLoaiSql = normalizedLoaiFilter switch
+        {
+            "HOA_DON" or "PHIEU_NHAP" => "AND timeline.LoaiCode IN ('BanHang', 'NhapHang')",
+            "PHIEU_THU" or "PHIEU_CHI" => "AND timeline.LoaiCode IN ('ThuNo', 'ThanhToan')",
+            _ => string.Empty
+        };
+
+        var filterWhere = $"""
             WHERE (@From IS NULL OR timeline.ThoiGian >= @From)
               AND (@ToExclusive IS NULL OR timeline.ThoiGian < @ToExclusive)
               AND (@Keyword = ''
                    OR timeline.MaGiaoDich LIKE CONCAT('%', @Keyword, '%')
                    OR timeline.LoaiGiaoDich LIKE CONCAT('%', @Keyword, '%')
                    OR timeline.NoiDung LIKE CONCAT('%', @Keyword, '%'))
+              {locLoaiSql}
             """;
+
+        var orderSql = sapXepTangDan
+            ? """
+              ORDER BY timeline.ThoiGian ASC,
+                       timeline.NguonThuTu ASC,
+                       timeline.ThuTuTinh ASC,
+                       timeline.MaGiaoDich ASC,
+                       timeline.Id ASC
+              """
+            : """
+              ORDER BY timeline.ThoiGian DESC,
+                       timeline.NguonThuTu DESC,
+                       timeline.ThuTuTinh DESC,
+                       timeline.MaGiaoDich DESC,
+                       timeline.Id DESC
+              """;
 
         var queryParams = new
         {
@@ -1484,11 +1511,7 @@ public sealed partial class DatabaseService
                 {unionSql}
             ) timeline
             {filterWhere}
-            ORDER BY timeline.ThoiGian ASC,
-                     timeline.NguonThuTu ASC,
-                     timeline.ThuTuTinh ASC,
-                     timeline.MaGiaoDich ASC,
-                     timeline.Id ASC
+            {orderSql}
             LIMIT @Limit OFFSET @Offset;
             """,
             queryParams)).AsList();
