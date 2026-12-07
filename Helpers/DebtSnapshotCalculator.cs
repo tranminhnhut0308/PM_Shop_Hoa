@@ -175,8 +175,6 @@ public static class DebtSnapshotCalculator
                 ThoiGian = giaoDich.ThoiGian,
                 TongTienHoaDon = laPhatSinhNo ? Math.Max(0m, giaoDich.TongTienHoaDon) : 0m,
                 SoTienThanhToan = soTienThanhToanHienThi,
-                GhiNo = Math.Max(0m, congNo - congNoTruoc),
-                GhiCo = Math.Max(0m, congNoTruoc - congNo),
                 TienThanhToanThucTe = tienThucTe,
                 TienTraTruocSuDung = tienTraTruocSuDung,
                 NguonTienThanhToan = nguonTien,

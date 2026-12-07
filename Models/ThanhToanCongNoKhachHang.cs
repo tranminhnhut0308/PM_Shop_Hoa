@@ -22,29 +22,19 @@ public sealed class ThanhToanCongNoKhachHang
     public string? GhiChu { get; set; }
 
     public string TrangThai { get; set; } = "HOAN_THANH";
-<<<<<<< HEAD
     public bool LaPhieuQuyDocLap { get; set; }
+    public bool TuSoQuyPhieuChi { get; set; }
     public bool DaHuy => TrangThai.Equals("HUY", StringComparison.OrdinalIgnoreCase);
     public string TrangThaiHienThi => DaHuy ? "Đã hủy" : "Hoàn thành";
-    public bool CoTheHuy => !DaHuy && !LaPhieuQuyDocLap;
+    public bool CoTheHuy => !DaHuy && !LaPhieuQuyDocLap && !TuSoQuyPhieuChi;
     public string ToolTipHuy => DaHuy
         ? "Phiếu này đã bị hủy, không thể hủy lại."
         : LaPhieuQuyDocLap
             ? "Phiếu thu từ Sổ quỹ / import không hủy trực tiếp tại đây. Vui lòng thao tác trong Sổ quỹ."
-            : "Hủy phiếu thanh toán này và hoàn tác công nợ";
+            : TuSoQuyPhieuChi
+                ? "Phiếu thu gắn hóa đơn / sổ quỹ được hủy trực tiếp từ Hóa đơn hoặc Sổ quỹ."
+                : "Hủy phiếu thanh toán này và hoàn tác công nợ";
     public double OpacityNutHuy => CoTheHuy ? 1.0 : 0.35;
-=======
-    public bool TuSoQuyPhieuChi { get; set; }
-    public bool DaHuy => TrangThai.Equals("HUY", StringComparison.OrdinalIgnoreCase);
-    public string TrangThaiHienThi => DaHuy ? "Đã hủy" : "Hoàn thành";
-    public bool CoTheHuy => !DaHuy && !TuSoQuyPhieuChi;
-    public string ToolTipHuy => DaHuy
-        ? "Phiếu này đã bị hủy, không thể hủy lại."
-        : TuSoQuyPhieuChi
-            ? "Phiếu thu gắn hóa đơn / sổ quỹ được hủy trực tiếp từ Hóa đơn hoặc Sổ quỹ."
-            : "Hủy phiếu thanh toán này và hoàn tác công nợ";
-    public double OpacityNutHuy => DaHuy ? 0.35 : 1.0;
->>>>>>> ab46f0c3ad9d44f9fcdf513ed1e772905d454d4c
     public int SoThuTuHienThi { get; set; }
 
     public string? NguoiHuy { get; set; }

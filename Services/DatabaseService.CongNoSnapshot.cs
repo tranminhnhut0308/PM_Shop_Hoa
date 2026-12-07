@@ -547,21 +547,15 @@ public sealed partial class DatabaseService
             decimal SoTien,
             uint? HoaDonId,
             string? MaHoaDon,
-<<<<<<< HEAD
             string? NoiDung,
             string? GhiChu)>(
             $"""
-=======
-            string? GhiChu)>(
-            """
->>>>>>> ab46f0c3ad9d44f9fcdf513ed1e772905d454d4c
             SELECT pc.id AS Id,
                    pc.ma_phieu_chi AS MaPhieu,
                    pc.thoi_gian_chi AS ThoiGian,
                    pc.so_tien AS SoTien,
                    pc.hoa_don_ban_hang_id AS HoaDonId,
                    pc.ma_hoa_don AS MaHoaDon,
-<<<<<<< HEAD
                    COALESCE(pc.noi_dung, '') AS NoiDung,
                    COALESCE(pc.ghi_chu, pc.noi_dung, '') AS GhiChu
             FROM phieu_chi pc
@@ -584,28 +578,6 @@ public sealed partial class DatabaseService
                        )));
             """,
             new { TenKhach = tenKhach, KhachHangId = khachHangId }, transaction)).AsList();
-=======
-                   COALESCE(pc.ghi_chu, pc.noi_dung, '') AS GhiChu
-            FROM phieu_chi pc
-            LEFT JOIN nhom_chi_phi ncp ON ncp.id = pc.nhom_chi_phi_id
-            WHERE (CONVERT(COALESCE(pc.loai_phieu, '') USING utf8mb4) COLLATE utf8mb4_unicode_ci
-                      = CONVERT(CONCAT('T','HU') USING utf8mb4) COLLATE utf8mb4_unicode_ci
-                   OR (CONVERT(COALESCE(pc.loai_phieu, '') USING utf8mb4) COLLATE utf8mb4_unicode_ci
-                          = _utf8mb4'' COLLATE utf8mb4_unicode_ci
-                       AND CONVERT(COALESCE(ncp.ten_nhom, '') USING utf8mb4) COLLATE utf8mb4_unicode_ci
-                          = CONVERT(CONCAT('Thu', ' khách hàng') USING utf8mb4) COLLATE utf8mb4_unicode_ci))
-              AND CONVERT(COALESCE(pc.trang_thai, 'HOAN_THANH') USING utf8mb4) COLLATE utf8mb4_unicode_ci
-                      = _utf8mb4'HOAN_THANH' COLLATE utf8mb4_unicode_ci
-              AND (pc.khach_hang_id = @Id
-                   OR ((pc.khach_hang_id IS NULL OR pc.khach_hang_id = 0)
-                       AND @TenKhach <> ''
-                       AND CONVERT(TRIM(COALESCE(pc.nguoi_nop_nhan, '')) USING utf8mb4) COLLATE utf8mb4_unicode_ci
-                           = CONVERT(@TenKhach USING utf8mb4) COLLATE utf8mb4_unicode_ci))
-              AND (ncp.ten_nhom IS NULL OR CONVERT(ncp.ten_nhom USING utf8mb4) COLLATE utf8mb4_unicode_ci
-                      = CONVERT(CONCAT('Thu', ' khách hàng') USING utf8mb4) COLLATE utf8mb4_unicode_ci);
-            """,
-            new { Id = khachHangId, TenKhach = tenKhach }, transaction)).AsList();
->>>>>>> ab46f0c3ad9d44f9fcdf513ed1e772905d454d4c
 
         foreach (var pc in pcRows)
         {
@@ -616,7 +588,6 @@ public sealed partial class DatabaseService
                 var maHd = pc.MaPhieu.Substring(2);
                 maHoaDonCoTthd.Add(maHd);
                 continue;
-<<<<<<< HEAD
             }
 
             var noiDung = (pc.NoiDung ?? string.Empty).Trim();
@@ -665,31 +636,7 @@ public sealed partial class DatabaseService
                     SoTienThanhToan = pc.SoTien,
                     GhiChu = pc.GhiChu ?? string.Empty
                 });
-=======
->>>>>>> ab46f0c3ad9d44f9fcdf513ed1e772905d454d4c
             }
-
-            if (pc.HoaDonId.HasValue || !string.IsNullOrWhiteSpace(pc.MaHoaDon))
-            {
-                if (!string.IsNullOrWhiteSpace(pc.MaHoaDon))
-                    maHoaDonCoTthd.Add(pc.MaHoaDon.Trim());
-                continue;
-            }
-
-            if (maPhieuThuDaCo.Contains(pc.MaPhieu))
-                continue;
-
-            maPhieuThuDaCo.Add(pc.MaPhieu);
-            phieuQuyDocLap.Add(new GiaoDichCongNo
-            {
-                Id = pc.Id,
-                NguonGiaoDich = "PHIEU_QUY_THU",
-                MaChungTu = pc.MaPhieu,
-                Loai = LoaiGiaoDichCongNo.ThuNo,
-                ThoiGian = pc.ThoiGian,
-                SoTienThanhToan = pc.SoTien,
-                GhiChu = pc.GhiChu ?? string.Empty
-            });
         }
 
         // 2b. Fallback an toàn cho các lần thu nợ hóa đơn lẻ trong bảng thanh_toan (ma_giao_dich IS NULL)
@@ -771,15 +718,10 @@ public sealed partial class DatabaseService
                        SELECT SUM(lt.so_tien)
                        FROM lich_su_tra_truoc_khach_hang lt
                        WHERE lt.khach_hang_id = hd.khach_hang_id
-<<<<<<< HEAD
-                         AND lt.ma_chung_tu COLLATE utf8mb4_unicode_ci = hd.ma_hoa_don COLLATE utf8mb4_unicode_ci
-                         AND lt.loai_giao_dich = 'CAN_TRU_HOA_DON'
-=======
                          AND CONVERT(lt.ma_chung_tu USING utf8mb4) COLLATE utf8mb4_unicode_ci
                                = CONVERT(hd.ma_hoa_don USING utf8mb4) COLLATE utf8mb4_unicode_ci
-              AND CONVERT(lt.loai_giao_dich USING utf8mb4) COLLATE utf8mb4_unicode_ci
-                    = _utf8mb4'CAN_TRU_HOA_DON' COLLATE utf8mb4_unicode_ci
->>>>>>> ab46f0c3ad9d44f9fcdf513ed1e772905d454d4c
+                         AND CONVERT(lt.loai_giao_dich USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                               = _utf8mb4'CAN_TRU_HOA_DON' COLLATE utf8mb4_unicode_ci
                    ), 0) AS CanTruTraTruoc
             FROM hoa_don_ban_hang hd
             WHERE hd.khach_hang_id=@Id
@@ -962,40 +904,7 @@ public sealed partial class DatabaseService
 
         foreach (var pc in pcRows)
         {
-<<<<<<< HEAD
             if (pc.MaPhieu.StartsWith("PCPN", StringComparison.OrdinalIgnoreCase))
-=======
-            var pcRows = (await connection.QueryAsync<(
-                ulong Id,
-                string MaPhieu,
-                DateTime ThoiGian,
-                decimal SoTien,
-                uint? PhieuNhapId,
-                string? MaPhieuNhap,
-                string? GhiChu)>(
-                """
-                SELECT pc.id AS Id,
-                       pc.ma_phieu_chi AS MaPhieu,
-                       pc.thoi_gian_chi AS ThoiGian,
-                       pc.so_tien AS SoTien,
-                       pc.phieu_nhap_hang_id AS PhieuNhapId,
-                       pc.ma_phieu_nhap AS MaPhieuNhap,
-                       COALESCE(pc.ghi_chu, pc.noi_dung, '') AS GhiChu
-                FROM phieu_chi pc
-                LEFT JOIN nhom_chi_phi ncp ON ncp.id = pc.nhom_chi_phi_id
-                WHERE CONVERT(COALESCE(pc.loai_phieu, '') USING utf8mb4) COLLATE utf8mb4_unicode_ci
-                          = _utf8mb4'CHI' COLLATE utf8mb4_unicode_ci
-                  AND CONVERT(COALESCE(pc.trang_thai, 'HOAN_THANH') USING utf8mb4) COLLATE utf8mb4_unicode_ci
-                          = _utf8mb4'HOAN_THANH' COLLATE utf8mb4_unicode_ci
-                  AND CONVERT(TRIM(COALESCE(pc.nguoi_nop_nhan, '')) USING utf8mb4) COLLATE utf8mb4_unicode_ci
-                          = CONVERT(@TenNcc USING utf8mb4) COLLATE utf8mb4_unicode_ci
-                  AND (ncp.ten_nhom IS NULL OR CONVERT(ncp.ten_nhom USING utf8mb4) COLLATE utf8mb4_unicode_ci
-                          = _utf8mb4'Chi nhà cung cấp' COLLATE utf8mb4_unicode_ci);
-                """,
-                new { TenNcc = tenNcc }, transaction)).AsList();
-
-            foreach (var pc in pcRows)
->>>>>>> ab46f0c3ad9d44f9fcdf513ed1e772905d454d4c
             {
                 maPhieuNhapCoPcpn.Add(pc.MaPhieu.Substring(2));
                 continue;
@@ -1146,15 +1055,10 @@ public sealed partial class DatabaseService
                        SELECT SUM(lt.so_tien)
                        FROM lich_su_tra_truoc_ncc lt
                        WHERE lt.nha_cung_cap_id = pn.nha_cung_cap_id
-<<<<<<< HEAD
-                         AND lt.ma_chung_tu COLLATE utf8mb4_unicode_ci = pn.ma_phieu_nhap COLLATE utf8mb4_unicode_ci
-                         AND lt.loai_giao_dich = 'CAN_TRU_PHIEU_NHAP'
-=======
                          AND CONVERT(lt.ma_chung_tu USING utf8mb4) COLLATE utf8mb4_unicode_ci
                                = CONVERT(pn.ma_phieu_nhap USING utf8mb4) COLLATE utf8mb4_unicode_ci
                          AND CONVERT(lt.loai_giao_dich USING utf8mb4) COLLATE utf8mb4_unicode_ci
                                = _utf8mb4'CAN_TRU_PHIEU_NHAP' COLLATE utf8mb4_unicode_ci
->>>>>>> ab46f0c3ad9d44f9fcdf513ed1e772905d454d4c
                    ), 0) AS CanTruTraTruoc
             FROM phieu_nhap_hang pn
             WHERE pn.nha_cung_cap_id=@Id
@@ -1993,27 +1897,6 @@ public sealed partial class DatabaseService
             decimal TongTienDaThanhToan,
             decimal TongTienSuDungTraTruoc)>(
             $"""
-<<<<<<< HEAD
-            SELECT thu_tu_tinh AS ThuTuTinh,
-                   giao_dich_id AS GiaoDichId,
-                   nguon_giao_dich AS NguonGiaoDich,
-                   ma_chung_tu AS MaChungTu,
-                   loai_giao_dich AS Loai,
-                   thoi_gian AS ThoiGian,
-                   tong_tien_hoa_don AS TongTienHoaDon,
-                   so_tien_thanh_toan AS SoTienThanhToan,
-                   GREATEST(0, cong_no_sau - cong_no_truoc) AS GhiNo,
-                   GREATEST(0, cong_no_truoc - cong_no_sau) AS GhiCo,
-                   tien_thanh_toan_thuc_te AS TienThanhToanThucTe,
-                   tien_tra_truoc_su_dung AS TienTraTruocSuDung,
-                   nguon_tien_tt AS NguonTienThanhToan,
-                   cong_no_truoc AS CongNoTruoc,
-                   cong_no_sau AS CongNoSau,
-                   so_du_tra_truoc_truoc AS SoDuTraTruocTruoc,
-                   so_du_tra_truoc_sau AS SoDuTraTruocSau
-            FROM {bang} WHERE {cot}=@Id;
-            """, new { Id = doiTacId });
-=======
             SELECT COUNT(*) AS TongSoGiaoDich,
                    COALESCE(SUM(CASE
                        WHEN CONVERT(loai_giao_dich USING utf8mb4) COLLATE utf8mb4_unicode_ci
@@ -2041,7 +1924,6 @@ public sealed partial class DatabaseService
             WHERE {cot} = @Id;
             """,
             new { Id = doiTacId });
->>>>>>> ab46f0c3ad9d44f9fcdf513ed1e772905d454d4c
 
         var last = await connection.QueryFirstOrDefaultAsync<(decimal CongNoSau, decimal SoDuTraTruocSau)?>(
             $"""
