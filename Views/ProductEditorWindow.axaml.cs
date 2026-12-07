@@ -75,6 +75,13 @@ public partial class ProductEditorWindow : Window
         LoadProduct();
     }
 
+    protected override void OnOpened(EventArgs e)
+    {
+        base.OnOpened(e);
+        if (!_cheDoXem)
+            Dispatcher.UIThread.Post(() => TenSanPhamTextBox.Focus(), DispatcherPriority.Input);
+    }
+
     /// <summary>
     /// Áp quyền chi tiết lên từng trường: giá bán, giá vốn, tồn kho theo đúng
     /// quyền tương ứng; chế độ chỉ xem thì khóa toàn bộ và ẩn thao tác lưu.
