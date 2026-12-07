@@ -5,30 +5,14 @@
         x:DataType="vm:UpdateViewModel"
         Title="Cập nhật phần mềm ShopHoa"
         Width="540"
-        Height="460"
+        Height="380"
         MinWidth="480"
-        MinHeight="420"
+        MinHeight="350"
         CanResize="False"
         WindowStartupLocation="CenterOwner"
         Background="#F4F7F6">
 
     <Window.Styles>
-        <!-- TextBox Style -->
-        <Style Selector="TextBox">
-            <Setter Property="Background" Value="#F8F9FA" />
-            <Setter Property="Foreground" Value="#1D2939" />
-            <Setter Property="BorderBrush" Value="#D0D5DD" />
-            <Setter Property="BorderThickness" Value="1" />
-        </Style>
-        <Style Selector="TextBox:pointerover /template/ Border#PART_BorderElement">
-            <Setter Property="Background" Value="#FFFFFF" />
-            <Setter Property="BorderBrush" Value="#078C7A" />
-        </Style>
-        <Style Selector="TextBox:focus /template/ Border#PART_BorderElement">
-            <Setter Property="Background" Value="#FFFFFF" />
-            <Setter Property="BorderBrush" Value="#078C7A" />
-        </Style>
-
         <!-- Button Đóng -->
         <Style Selector="Button.btn-close">
             <Setter Property="Background" Value="White" />
@@ -137,7 +121,7 @@
                 <TextBlock Text="🔄" FontSize="26" VerticalAlignment="Center"/>
                 <TextBlock Text="Cập nhật phần mềm" FontSize="22" FontWeight="Bold" Foreground="#173F38" VerticalAlignment="Center"/>
             </StackPanel>
-            <TextBlock Text="Kiểm tra và nâng cấp phiên bản mới nhất từ máy chủ từ xa."
+            <TextBlock Text="Kiểm tra và nâng cấp lên phiên bản phần mềm mới nhất."
                        FontSize="13" Foreground="#667085"/>
         </StackPanel>
 
@@ -162,13 +146,6 @@
                         </StackPanel>
                     </Border>
                 </Grid>
-
-                <!-- Update URL Setting -->
-                <StackPanel Spacing="4">
-                    <TextBlock Text="Địa chỉ máy chủ cập nhật:" FontSize="12" Foreground="#4F625D"/>
-                    <TextBox Text="{Binding UpdateUrl}" FontSize="13" CornerRadius="6" Padding="10,6"
-                             IsEnabled="{Binding !IsDownloading}"/>
-                </StackPanel>
 
                 <!-- Status Message -->
                 <Border Background="#F9FAFB" CornerRadius="8" Padding="12" BorderBrush="#EAECF0" BorderThickness="1">

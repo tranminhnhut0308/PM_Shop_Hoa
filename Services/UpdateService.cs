@@ -16,7 +16,7 @@ public sealed class UpdateService
     private UpdateInfo? _lastUpdateInfo;
 
     public string CurrentVersionText { get; private set; } = "1.0.0";
-    public string UpdateUrl { get; set; } = "https://github.com/tranminhnhut0308/PM_Shop_Hoa";
+    private const string UpdateUrl = "https://github.com/tranminhnhut0308/PM_Shop_Hoa";
     public SemanticVersion CurrentVersion => SemanticVersion.TryParse(CurrentVersionText, out var v) ? v : new SemanticVersion(1, 0, 0);
 
     public bool IsInstalled => _updateManager?.IsInstalled ?? false;
@@ -177,11 +177,12 @@ public sealed class UpdateService
                 catch { }
             }
 
+            Console.WriteLine($"Lỗi khi kiểm tra cập nhật: {ex.Message}");
             return new UpdateCheckResult
             {
                 IsUpdateAvailable = false,
                 CurrentVersion = CurrentVersionText,
-                ErrorMessage = "Không thể kiểm tra cập nhật (vui lòng kiểm tra lại kết nối Internet): " + ex.Message
+                ErrorMessage = "Không thể kiểm tra cập nhật. Vui lòng kiểm tra lại kết nối Internet và thử lại."
             };
         }
     }

@@ -33,15 +33,11 @@ public partial class UpdateViewModel : ObservableObject
     [ObservableProperty]
     private bool isUpdateReady;
 
-    [ObservableProperty]
-    private string updateUrl = "";
-
     public System.Action? CloseAction { get; set; }
 
     public UpdateViewModel()
     {
         CurrentVersion = _updateService.CurrentVersionText;
-        UpdateUrl = _updateService.UpdateUrl;
     }
 
     [RelayCommand]
@@ -51,19 +47,13 @@ public partial class UpdateViewModel : ObservableObject
             return;
 
         IsChecking = true;
-        StatusMessage = "Đang kiểm tra phiên bản mới từ máy chủ...";
+        StatusMessage = "Đang kiểm tra phiên bản mới...";
         HasNewVersion = false;
         IsUpdateReady = false;
         DownloadProgress = 0;
 
         try
         {
-            if (!string.IsNullOrWhiteSpace(UpdateUrl) && UpdateUrl != _updateService.UpdateUrl)
-            {
-                _updateService.UpdateUrl = UpdateUrl.Trim();
-                _updateService.KhoiTaoUpdateManager();
-            }
-
             var result = await _updateService.CheckForUpdatesAsync();
 
             if (!string.IsNullOrEmpty(result.ErrorMessage))
@@ -86,7 +76,8 @@ public partial class UpdateViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            StatusMessage = "✕ Lỗi khi kiểm tra cập nhật: " + ex.Message;
+            Console.WriteLine($"Lỗi khi kiểm tra cập nhật: {ex.Message}");
+            StatusMessage = "✕ Không thể kiểm tra cập nhật. Vui lòng kiểm tra lại kết nối mạng và thử lại.";
         }
         finally
         {
@@ -126,7 +117,8 @@ public partial class UpdateViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            StatusMessage = "✕ Lỗi trong quá trình tải: " + ex.Message;
+            Console.WriteLine($"Lỗi trong quá trình tải bản cập nhật: {ex.Message}");
+            StatusMessage = "✕ Tải bản cập nhật thất bại. Vui lòng kiểm tra lại kết nối mạng và thử lại.";
         }
         finally
         {

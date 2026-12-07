@@ -34,8 +34,6 @@ public sealed partial class HelpViewModel : ObservableObject
     public string ThongTinKyThuat =>
         $"{PhienBanHienThi} · {HeDieuHanh} · .NET {Environment.Version}";
 
-    public string TrangCapNhatUrl => UpdateService.Instance.UpdateUrl;
-
     public Action? DongAction { get; set; }
     public Action? MoCapNhatAction { get; set; }
     public Func<string, Task>? MoLienKetAction { get; set; }
@@ -235,15 +233,6 @@ public sealed partial class HelpViewModel : ObservableObject
         }
 
         await MoLienKetAction(url);
-    }
-
-    [RelayCommand]
-    private async Task MoTrangCapNhatAsync()
-    {
-        if (MoLienKetAction is null || string.IsNullOrWhiteSpace(TrangCapNhatUrl))
-            return;
-
-        await MoLienKetAction(TrangCapNhatUrl);
     }
 
     private async Task SaoChepAsync(string? noiDung, string thongBao)
