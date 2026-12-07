@@ -186,6 +186,8 @@ public partial class ProductEditorWindow : Window
 
         // Validate giá bán trước: không cho lưu nếu nhập chữ, số âm,
         // để trống hoặc vượt quá giới hạn DECIMAL(15,2).
+        if (_duocSuaGiaBan)
+            GiaBanTextBox.CommitInput();
         var giaBan = _duocSuaGiaBan ? GiaBanTextBox.Value : _product.GiaBan;
         if (_duocSuaGiaBan &&
             (giaBan < 0 || giaBan > MoneyInput.GiaTienToiDa))
@@ -196,6 +198,8 @@ public partial class ProductEditorWindow : Window
             return;
         }
 
+        if (_duocSuaGiaVon)
+            GiaVonTextBox.CommitInput();
         var giaVon = GiaVonTextBox.Value;
         if (giaVon < 0 || giaVon > MoneyInput.GiaTienToiDa)
         {

@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ShopHoa.Controls;
@@ -28,6 +29,7 @@ internal static class Issue140FullVerifier
 
         if (!VerifyMoneyTextBoxVisualTree()
             || !VerifyProductEditorRoundTrip()
+            || !VerifyDotPriceInputInProductEditor()
             || !VerifySalesCartRoundTrip()
             || !VerifyNoHidingStyles())
         {
@@ -160,6 +162,97 @@ internal static class Issue140FullVerifier
             return Fail($"Mở lại sản phẩm sai: Giá bán={reloadBan.Value}, Giá vốn={reloadVon.Value}.");
 
         return true;
+    }
+
+    private static bool VerifyDotPriceInputInProductEditor()
+    {
+        var window = new ProductEditorWindow
+        {
+            Width = 700,
+            Height = 900
+        };
+        Layout(window);
+
+        var giaBan = window.FindControl<MoneyTextBox>("GiaBanTextBox")!;
+        var giaVon = window.FindControl<MoneyTextBox>("GiaVonTextBox")!;
+        var inputBan = giaBan.FindControl<TextBox>("Input")!;
+        var inputVon = giaVon.FindControl<TextBox>("Input")!;
+
+        // 1. Gõ số thập phân bằng dấu '.' (12.5) ở ô Giá bán
+        inputBan.Focus();
+        Dispatcher.UIThread.RunJobs();
+        inputBan.SelectAll();
+        TypeKey(inputBan, Key.D1, "1");
+        TypeKey(inputBan, Key.D2, "2");
+        TypeKey(inputBan, Key.OemPeriod, ".");
+        if (inputBan.Text != "12.")
+            return Fail($"Gõ '12.' phải giữ dấu chấm, thực tế '{inputBan.Text}'.");
+        TypeKey(inputBan, Key.D5, "5");
+        if (giaBan.Value != 12.5m)
+            return Fail($"Gõ '12.5' ở Giá bán phải ra 12.5, thực tế {giaBan.Value} ('{inputBan.Text}').");
+        giaBan.CommitInput();
+        if (giaBan.Value != 12.5m || inputBan.Text != "12,50")
+            return Fail($"Commit '12.5' ở Giá bán sai: Value={giaBan.Value}, Text='{inputBan.Text}'.");
+
+        // 2. Gõ số thập phân 0.5 bằng Numpad Decimal ở ô Giá vốn
+        inputVon.Focus();
+        Dispatcher.UIThread.RunJobs();
+        inputVon.SelectAll();
+        TypeKey(inputVon, Key.D0, "0");
+        TypeKey(inputVon, Key.Decimal, ".");
+        TypeKey(inputVon, Key.D5, "5");
+        if (giaVon.Value != 0.5m)
+            return Fail($"Gõ '0.5' ở Giá vốn phải ra 0.5, thực tế {giaVon.Value} ('{inputVon.Text}').");
+        giaVon.CommitInput();
+        if (giaVon.Value != 0.5m || inputVon.Text != "0,50")
+            return Fail($"Commit '0.5' ở Giá vốn sai: Value={giaVon.Value}, Text='{inputVon.Text}'.");
+
+        // 3. Gõ số tiền có dấu '.' hàng nghìn (50.000) vẫn phải ra 50.000 đ
+        inputBan.Focus();
+        Dispatcher.UIThread.RunJobs();
+        inputBan.SelectAll();
+        TypeKey(inputBan, Key.D5, "5");
+        TypeKey(inputBan, Key.D0, "0");
+        TypeKey(inputBan, Key.OemPeriod, ".");
+        TypeKey(inputBan, Key.D0, "0");
+        TypeKey(inputBan, Key.D0, "0");
+        TypeKey(inputBan, Key.D0, "0");
+        if (giaBan.Value != 50000m || inputBan.Text != "50.000")
+            return Fail($"Gõ '50.000' ở Giá bán phải ra 50000 ('50.000'), thực tế {giaBan.Value} ('{inputBan.Text}').");
+
+        return true;
+    }
+
+    private static void TypeKey(TextBox input, Key key, string text)
+    {
+        var keyArgs = new KeyEventArgs
+        {
+            RoutedEvent = InputElement.KeyDownEvent,
+            Key = key,
+            KeyModifiers = KeyModifiers.None
+        };
+        input.RaiseEvent(keyArgs);
+        if (!keyArgs.Handled)
+        {
+            var textArgs = new TextInputEventArgs
+            {
+                RoutedEvent = InputElement.TextInputEvent,
+                Text = text
+            };
+            input.RaiseEvent(textArgs);
+            if (!textArgs.Handled)
+            {
+                var current = input.Text ?? string.Empty;
+                var start = Math.Clamp(Math.Min(input.SelectionStart, input.SelectionEnd), 0, current.Length);
+                var end = Math.Clamp(Math.Max(input.SelectionStart, input.SelectionEnd), 0, current.Length);
+                var next = string.Concat(current.AsSpan(0, start), text, current.AsSpan(end));
+                input.CaretIndex = start + text.Length;
+                input.SelectionStart = input.CaretIndex;
+                input.SelectionEnd = input.CaretIndex;
+                input.SetCurrentValue(TextBox.TextProperty, next);
+            }
+        }
+        Dispatcher.UIThread.RunJobs();
     }
 
     private static bool MoneyBoxVisible(MoneyTextBox box, string ten)
