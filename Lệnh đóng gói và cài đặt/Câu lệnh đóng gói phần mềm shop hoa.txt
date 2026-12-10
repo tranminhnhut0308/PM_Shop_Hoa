@@ -4,6 +4,7 @@ Câu lệnh đóng gói : cd D:\shophoa ( tùy vào đường dẫn source mỗi
 
 ./pack.sh -Version 1.1.5 linux 
 
+./pack.sh -Target all -Version 1.1.5
 
 Câu lệnh cài phần mềm trên máy khách : 
 
