@@ -488,6 +488,16 @@ public partial class MainWindowViewModel : ObservableObject
     /// </summary>
     public bool LaKhachLe => SelectedSaleCustomer is null || SelectedSaleCustomer.Id == 0;
 
+    public bool CoNoKhachHangBan => SelectedSaleCustomer is { Id: > 0, NoHienTai: > 0 };
+    public string NoKhachHangBanText => SelectedSaleCustomer is { Id: > 0, NoHienTai: > 0 }
+        ? $"Nợ: {SelectedSaleCustomer.NoHienTai:N0} đ"
+        : string.Empty;
+
+    public bool CoTraTruocKhachHangBan => SelectedSaleCustomer is { Id: > 0, SoDuTraTruoc: > 0 };
+    public string TraTruocKhachHangBanText => SelectedSaleCustomer is { Id: > 0, SoDuTraTruoc: > 0 }
+        ? $"Trả trước: {SelectedSaleCustomer.SoDuTraTruoc:N0} đ"
+        : string.Empty;
+
     /// <summary>
     /// Đổi khách hàng bán (kể cả về "Khách lẻ") phải tính lại tiền và kiểm tra lại
     /// công nợ, tránh trường hợp đang nợ của khách cũ rồi đổi sang khách lẻ mà vẫn lưu.
@@ -495,6 +505,10 @@ public partial class MainWindowViewModel : ObservableObject
     partial void OnSelectedSaleCustomerChanged(KhachHang? value)
     {
         OnPropertyChanged(nameof(LaKhachLe));
+        OnPropertyChanged(nameof(CoNoKhachHangBan));
+        OnPropertyChanged(nameof(NoKhachHangBanText));
+        OnPropertyChanged(nameof(CoTraTruocKhachHangBan));
+        OnPropertyChanged(nameof(TraTruocKhachHangBanText));
 
         // Đổi khách hàng phải đặt lại tiền khách đưa theo mặc định của loại khách mới,
         // không giữ số tiền của khách trước để tránh sai công nợ (Issue #102).

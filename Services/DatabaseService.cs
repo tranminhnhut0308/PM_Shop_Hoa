@@ -3186,6 +3186,11 @@ public sealed partial class DatabaseService
     public async Task<IReadOnlyList<KhachHang>> GetKhachHangAsync(
         string? search = null)
     {
+        await EnsureHoaDonTrackingColumnsAsync();
+        var coBangTraHang = await HasBangTraHangAsync();
+        var coCotKiotViet = await DamBaoCotDuLieuKiotVietAsync();
+        var noHienTaiSql = TaoBieuThucTienKhachHang(coBangTraHang, "kh.id", coCotKiotViet).NoHienTai;
+
         await using var connection = await OpenAsync();
 
         var parameters = new DynamicParameters();
@@ -3208,7 +3213,9 @@ public sealed partial class DatabaseService
             kh.phuong_xa AS PhuongXa,
             kh.quan_huyen AS QuanHuyen,
             kh.tinh_thanh AS TinhThanh,
-            nkh.ten_nhom AS NhomKhachHang
+            nkh.ten_nhom AS NhomKhachHang,
+            COALESCE(kh.so_du_tra_truoc, 0) AS SoDuTraTruoc,
+            {noHienTaiSql} AS NoHienTai
             ,kh.ma_so_thue AS MaSoThue
             ,kh.ten_nguoi_mua_hoa_don AS TenNguoiMuaHoaDon
             ,kh.ten_cong_ty AS TenCongTy

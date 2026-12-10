@@ -27,10 +27,16 @@ public sealed class KhachHang
     /// </summary>
     public decimal NoHienTai { get; set; }
 
+    public bool CoNoHienTai => NoHienTai > 0;
+    public string NoHienTaiText => $"Nợ: {NoHienTai:N0} đ";
+
     /// <summary>
     /// Số dư trả trước của khách hàng (tiền trả dư / đặt cọc), dùng để tự động cấn trừ hóa đơn mới.
     /// </summary>
     public decimal SoDuTraTruoc { get; set; }
+
+    public bool CoSoDuTraTruoc => SoDuTraTruoc > 0;
+    public string SoDuTraTruocText => $"Trả trước: {SoDuTraTruoc:N0} đ";
 
     /// <summary>Tổng tiền bán của khách hàng (SUM(khach_can_tra) hóa đơn đã hoàn thành).</summary>
     public decimal TongBan { get; set; }
