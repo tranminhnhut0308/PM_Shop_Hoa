@@ -165,6 +165,38 @@ public sealed class SnapshotCongNo
             ? "—"
             : FormatTien(SoDuTraTruocSau);
 
+    public string GiaTriKiotText
+    {
+        get
+        {
+            if (LaHoaDon)
+                return FormatSoKiot(GhiNo - GhiCo);
+            if (LaPhieuThu)
+                return FormatSoKiot(-(SoTienThanhToan > 0 ? SoTienThanhToan : GhiCo));
+            if (GhiNo > 0)
+                return FormatSoKiot(GhiNo);
+            if (GhiCo > 0)
+                return FormatSoKiot(-GhiCo);
+            if (SoTienThanhToan > 0)
+                return FormatSoKiot(-SoTienThanhToan);
+            return "0";
+        }
+    }
+
+    public string NoHienTaiKiotText => FormatSoKiot(CongNoSau);
+
+    public string SoDuTraTruocKiotText =>
+        NguonGiaoDich == "SO_CAI_CONG_NO" && !CoSoDuTraTruocSnapshot
+            ? "—"
+            : FormatSoKiot(SoDuTraTruocSau);
+
+    private static string FormatSoKiot(decimal value)
+    {
+        return value == decimal.Truncate(value)
+            ? value.ToString("N0", CultureInfo.InvariantCulture)
+            : value.ToString("N2", CultureInfo.InvariantCulture);
+    }
+
     private static string FormatTien(decimal value)
     {
         return value == decimal.Truncate(value)
@@ -204,6 +236,28 @@ public sealed class LichSuCongNoKhachHangRow
     public string NoPhatSinhText => NoPhatSinh > 0 ? $"{NoPhatSinh:N0} đ" : "—";
     public string NoGiamText => NoGiam > 0 ? $"{NoGiam:N0} đ" : "—";
     public string CongNoSauText => $"{CongNoSau:N0} đ";
+    public string DuNoKhachHangText => $"{CongNoSau:N0}";
+    public string SoDuTraTruocKiotText => $"{SoDuTraTruocSau:N0}";
+    public string LoaiHienThiKiot => LaPhieuThu
+        ? "Thanh toán"
+        : (LaHoaDon ? "Bán hàng" : LoaiGiaoDich);
+    public string GiaTriText
+    {
+        get
+        {
+            if (LaHoaDon)
+                return $"{(NoPhatSinh - NoGiam):N0}";
+            if (LaPhieuThu)
+                return $"{-(SoTienThanhToan > 0 ? SoTienThanhToan : NoGiam):N0}";
+            if (NoPhatSinh > 0)
+                return $"{NoPhatSinh:N0}";
+            if (NoGiam > 0)
+                return $"{-NoGiam:N0}";
+            if (SoTienThanhToan > 0)
+                return $"{-SoTienThanhToan:N0}";
+            return "0";
+        }
+    }
     public string SoDuTraTruocSauText => $"{SoDuTraTruocSau:N0} đ";
     public string TrangThaiHienThi => TrangThai.Equals("HUY", StringComparison.OrdinalIgnoreCase)
         ? "Đã hủy"
