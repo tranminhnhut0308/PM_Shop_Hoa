@@ -3186,6 +3186,7 @@ public sealed partial class DatabaseService
     public async Task<IReadOnlyList<KhachHang>> GetKhachHangAsync(
         string? search = null)
     {
+        await EnsureDebtSnapshotSchemaAsync();
         await EnsureHoaDonTrackingColumnsAsync();
         var coBangTraHang = await HasBangTraHangAsync();
         var coCotKiotViet = await DamBaoCotDuLieuKiotVietAsync();
@@ -3457,10 +3458,44 @@ public sealed partial class DatabaseService
             )
             """;
 
+        var coSnapshot = $"""
+            EXISTS (
+                SELECT 1
+                FROM lich_su_snapshot_cong_no_khach_hang sx_chk
+                WHERE sx_chk.khach_hang_id = {idExpression}
+            )
+            """;
+
+        var noSnapshot = $"""
+            COALESCE((
+                SELECT sx_no.cong_no_sau
+                FROM lich_su_snapshot_cong_no_khach_hang sx_no
+                WHERE sx_no.khach_hang_id = {idExpression}
+                ORDER BY sx_no.thoi_gian DESC, sx_no.thu_tu_tinh DESC, sx_no.id DESC
+                LIMIT 1
+            ), 0)
+            """;
+
+        var tongBanSnapshot = $"""
+            COALESCE((
+                SELECT SUM(CASE
+                    WHEN CONVERT(sx_ban.loai_giao_dich USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                         = _utf8mb4'BanHang' COLLATE utf8mb4_unicode_ci
+                    THEN sx_ban.tong_tien_hoa_don
+                    ELSE 0
+                END)
+                FROM lich_su_snapshot_cong_no_khach_hang sx_ban
+                WHERE sx_ban.khach_hang_id = {idExpression}
+            ), 0)
+            """;
+
+        var tongBanTruTraSnapshot =
+            $"{tongBanSnapshot} - {TongTienTraHangSql(idExpression, coBangTraHang)}";
+
         return (
-            $"GREATEST(0, CASE WHEN {coHoaDonNoiBo} THEN {tienNoiBo} WHEN (kh.co_du_lieu_kiotviet = 1 OR COALESCE(kh.no_can_thu_hien_tai, 0) > 0) THEN (COALESCE(kh.no_can_thu_hien_tai, 0) + {tienNoiBo}) ELSE {tienNoiBo} END)",
-            $"CASE WHEN (kh.co_du_lieu_kiotviet = 1 OR COALESCE(kh.tong_ban, 0) > 0) THEN (COALESCE(kh.tong_ban, 0) + {tienBanNoiBo}) ELSE {tienBanNoiBo} END",
-            $"CASE WHEN (kh.co_du_lieu_kiotviet = 1 OR COALESCE(kh.tong_ban_tru_tra_hang, 0) > 0) THEN (COALESCE(kh.tong_ban_tru_tra_hang, 0) + {tienBanTruTraNoiBo}) ELSE {tienBanTruTraNoiBo} END");
+            $"GREATEST(0, CASE WHEN {coSnapshot} THEN {noSnapshot} WHEN {coHoaDonNoiBo} THEN {tienNoiBo} WHEN (kh.co_du_lieu_kiotviet = 1 OR COALESCE(kh.no_can_thu_hien_tai, 0) > 0) THEN (COALESCE(kh.no_can_thu_hien_tai, 0) + {tienNoiBo}) ELSE {tienNoiBo} END)",
+            $"CASE WHEN {coSnapshot} THEN {tongBanSnapshot} WHEN (kh.co_du_lieu_kiotviet = 1 OR COALESCE(kh.tong_ban, 0) > 0) THEN (COALESCE(kh.tong_ban, 0) + {tienBanNoiBo}) ELSE {tienBanNoiBo} END",
+            $"CASE WHEN {coSnapshot} THEN {tongBanTruTraSnapshot} WHEN (kh.co_du_lieu_kiotviet = 1 OR COALESCE(kh.tong_ban_tru_tra_hang, 0) > 0) THEN (COALESCE(kh.tong_ban_tru_tra_hang, 0) + {tienBanTruTraNoiBo}) ELSE {tienBanTruTraNoiBo} END");
     }
 
     /// <summary>
@@ -3681,6 +3716,7 @@ public sealed partial class DatabaseService
         string? congNoFilter = null,
         int? trangThai = 1)
     {
+        await EnsureDebtSnapshotSchemaAsync();
         await EnsureHoaDonTrackingColumnsAsync();
         var safePage = page < 1 ? 1 : page;
         var safePageSize = pageSize < 1 ? 20 : pageSize;

@@ -123,19 +123,8 @@ public sealed partial class MainWindowViewModel
                 thoiGianThanhToan: ketQua.ThoiGian,
                 nguoiThucHienId: ketQua.NguoiThucHienId);
 
-            // Nạp lại danh sách để số nợ/tổng bán của dòng khớp database.
-            await LoadCustomersAsync();
-
-            // Mở lại vùng chi tiết ở tab Công nợ để người dùng thấy số nợ mới.
-            var refreshedRow = CustomerRows.FirstOrDefault(r => r.CustomerId == khachHangId);
-
-            if (refreshedRow is not null)
-            {
-                await MoChiTietKhachHangAsync(refreshedRow);
-
-                if (refreshedRow.Detail is not null)
-                    refreshedRow.Detail.SelectedTab = "congno";
-            }
+            // Nạp lại danh sách để số nợ/tổng bán của dòng khớp database và mở lại tab Công nợ ngay.
+            await LamMoiKhachHangSauGiaoDichAsync(khachHangId, moLaiTabCongNo: true);
 
             await Task.WhenAll(LoadInvoicesAsync(), TaiLaiSoQuyAsync());
             _ = LamMoiTongQuanNeuDangMoAsync();

@@ -1141,6 +1141,47 @@ public partial class MainWindowViewModel : ObservableObject
         await MoChiTietKhachHangAsync(row);
     }
 
+    private async Task LamMoiKhachHangSauGiaoDichAsync(uint? khachHangId, bool moLaiTabCongNo)
+    {
+        var dangMoKhachHangNay = khachHangId is > 0 && SelectedCustomerId == khachHangId.Value;
+        var tabDangMo = dangMoKhachHangNay ? SelectedCustomer?.Detail?.SelectedTab : null;
+
+        _customersLoaded = false;
+        await LoadCustomersAsync();
+
+        if (khachHangId is > 0)
+        {
+            var refreshedRow = CustomerRows.FirstOrDefault(r => r.CustomerId == khachHangId.Value);
+
+            if (refreshedRow is null
+                && moLaiTabCongNo
+                && string.Equals(CustomerCongNoFilter, CongNoConNo, StringComparison.OrdinalIgnoreCase))
+            {
+                CustomerCongNoFilter = CongNoTatCa;
+                await LoadCustomersAsync();
+                refreshedRow = CustomerRows.FirstOrDefault(r => r.CustomerId == khachHangId.Value);
+            }
+
+            if (refreshedRow is not null && (moLaiTabCongNo || dangMoKhachHangNay))
+            {
+                await MoChiTietKhachHangAsync(refreshedRow);
+                if (refreshedRow.Detail is not null)
+                {
+                    refreshedRow.Detail.SelectedTab = moLaiTabCongNo
+                        ? "congno"
+                        : (string.IsNullOrWhiteSpace(tabDangMo) ? "thongtin" : tabDangMo);
+                }
+            }
+
+            if (SelectedSaleCustomer?.Id == khachHangId.Value)
+            {
+                var updatedSaleCustomer = await _db.GetKhachHangByIdAsync(khachHangId.Value);
+                if (updatedSaleCustomer is not null)
+                    SelectedSaleCustomer = updatedSaleCustomer;
+            }
+        }
+    }
+
     private async Task MoChiTietKhachHangAsync(KhachHangRowViewModel row)
     {
         // Đóng vùng chi tiết của khách hàng đang mở trước (nếu có)
@@ -3677,54 +3718,101 @@ public partial class MainWindowViewModel : ObservableObject
         if (targetOwner is null)
             return;
 
+        var isSuccess = title.Contains("thành công", StringComparison.OrdinalIgnoreCase)
+                        || title.Contains("hoàn tất", StringComparison.OrdinalIgnoreCase);
+        var isError = title.Contains("lỗi", StringComparison.OrdinalIgnoreCase)
+                      || title.Contains("thất bại", StringComparison.OrdinalIgnoreCase)
+                      || title.StartsWith("Không ", StringComparison.OrdinalIgnoreCase);
+
+        var badgeBg = isSuccess ? "#DCFCE7" : (isError ? "#FEE2E2" : "#E6F4F1");
+        var badgeFg = isSuccess ? "#15803D" : (isError ? "#DC2626" : "#087F6E");
+        var badgeIcon = isSuccess ? "✓" : (isError ? "!" : "i");
+
         var dialog = new Window
         {
             Title = title,
-            Width = 430,
+            Width = 460,
             FontFamily = new Avalonia.Media.FontFamily("Inter, Segoe UI, Arial"),
-            // Cao theo nội dung: tiêu đề/nguyên nhân dài không bị cắt chữ.
             SizeToContent = Avalonia.Controls.SizeToContent.Height,
-            MinHeight = 230,
+            MinHeight = 190,
             CanResize = false,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Background = Avalonia.Media.Brushes.White
         };
 
+        var iconBorder = new Border
+        {
+            Width = 34,
+            Height = 34,
+            CornerRadius = new Avalonia.CornerRadius(17),
+            Background = Avalonia.Media.Brush.Parse(badgeBg),
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+            Child = new TextBlock
+            {
+                Text = badgeIcon,
+                FontSize = 16,
+                FontWeight = Avalonia.Media.FontWeight.Bold,
+                Foreground = Avalonia.Media.Brush.Parse(badgeFg),
+                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
+                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
+            }
+        };
+
         var titleText = new TextBlock
         {
             Text = title,
-            FontSize = 20,
+            FontSize = 17,
             FontWeight = Avalonia.Media.FontWeight.Bold,
-            Foreground = Avalonia.Media.Brush.Parse("#173F38"),
-            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
-            Margin = new Avalonia.Thickness(0, 0, 0, 12)
+            Foreground = Avalonia.Media.Brush.Parse("#111827"),
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+            TextWrapping = Avalonia.Media.TextWrapping.Wrap
         };
+
+        var headerRow = new StackPanel
+        {
+            Orientation = Avalonia.Layout.Orientation.Horizontal,
+            Spacing = 10,
+            Margin = new Avalonia.Thickness(0, 0, 0, 14)
+        };
+        headerRow.Children.Add(iconBorder);
+        headerRow.Children.Add(titleText);
 
         var messageText = new TextBlock
         {
             Text = message,
-            FontSize = 15,
-            Foreground = Avalonia.Media.Brush.Parse("#4F625D"),
+            FontSize = 13.5,
+            LineHeight = 22,
+            Foreground = Avalonia.Media.Brush.Parse("#334155"),
             TextWrapping = Avalonia.Media.TextWrapping.Wrap,
-            TextAlignment = Avalonia.Media.TextAlignment.Center,
-            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
-            MaxWidth = 350
+            TextAlignment = Avalonia.Media.TextAlignment.Left
+        };
+
+        var messageCard = new Border
+        {
+            Background = Avalonia.Media.Brush.Parse("#F8FAFC"),
+            BorderBrush = Avalonia.Media.Brush.Parse("#E2E8F0"),
+            BorderThickness = new Avalonia.Thickness(1),
+            CornerRadius = new Avalonia.CornerRadius(10),
+            Padding = new Avalonia.Thickness(14, 12),
+            Child = messageText
         };
 
         var okButton = new Button
         {
             Content = "Đã hiểu",
-            Width = 110,
-            Height = 38,
-            Background = Avalonia.Media.Brush.Parse("#078C7A"),
+            MinWidth = 112,
+            Height = 36,
+            CornerRadius = new Avalonia.CornerRadius(8),
+            Background = Avalonia.Media.Brush.Parse("#087F6E"),
             Foreground = Avalonia.Media.Brushes.White,
-            FontSize = 14,
+            FontSize = 13.5,
             FontWeight = Avalonia.Media.FontWeight.SemiBold,
+            Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand),
             HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center,
             VerticalContentAlignment = Avalonia.Layout.VerticalAlignment.Center,
             HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right,
-            Margin = new Avalonia.Thickness(0, 20, 0, 0),
-            Padding = new Avalonia.Thickness(16, 0)
+            Margin = new Avalonia.Thickness(0, 16, 0, 0),
+            Padding = new Avalonia.Thickness(18, 0)
         };
 
         var panel = new StackPanel
@@ -3734,21 +3822,28 @@ public partial class MainWindowViewModel : ObservableObject
             VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
         };
 
-        panel.Children.Add(titleText);
-        panel.Children.Add(messageText);
+        panel.Children.Add(headerRow);
+        panel.Children.Add(messageCard);
         panel.Children.Add(okButton);
 
         var border = new Border
         {
             Background = Avalonia.Media.Brushes.White,
-            CornerRadius = new Avalonia.CornerRadius(12),
-            Padding = new Avalonia.Thickness(25),
+            Padding = new Avalonia.Thickness(22, 20),
             Child = panel
         };
 
         dialog.Content = border;
 
         okButton.Click += (_, _) => dialog.Close();
+        dialog.KeyDown += (_, e) =>
+        {
+            if (e.Key is Avalonia.Input.Key.Enter or Avalonia.Input.Key.Escape)
+            {
+                dialog.Close();
+                e.Handled = true;
+            }
+        };
 
         await dialog.ShowDialog(targetOwner);
     }
@@ -8536,6 +8631,18 @@ public partial class MainWindowViewModel : ObservableObject
         var thongTinPhieuThu = string.IsNullOrWhiteSpace(receipt.MaPhieuThu)
             ? ""
             : $" Đã ghi phiếu thu {receipt.MaPhieuThu} vào sổ quỹ.";
+
+        if (customer is { Id: > 0 })
+        {
+            try
+            {
+                await LamMoiKhachHangSauGiaoDichAsync(customer.Id, moLaiTabCongNo: false);
+            }
+            catch (Exception ex)
+            {
+                SafeLog.WriteError("Loi lam moi khach hang sau khi thanh toan", ex);
+            }
+        }
 
         var thongBaoThanhToan = receipt.CanhBao.Count > 0
             ? $"Đã tạo hóa đơn {maHoaDon}. {string.Join(" ", receipt.CanhBao)}"
