@@ -8294,6 +8294,15 @@ public partial class MainWindowViewModel : ObservableObject
         RecalculatePayment();
     }
 
+    [RelayCommand]
+    private void DatTienKhachDua(string? param)
+    {
+        if (string.Equals(param, "FULL", StringComparison.OrdinalIgnoreCase))
+            TienKhachDua = SaleTotal;
+        else if (decimal.TryParse(param, NumberStyles.Number, CultureInfo.InvariantCulture, out var amount))
+            TienKhachDua = Math.Max(0m, amount);
+    }
+
     private void RecalculatePayment()
     {
         var canTra = Math.Max(0, SaleTotal);

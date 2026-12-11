@@ -2424,34 +2424,42 @@
             </StackPanel>
 
             <!-- Phần tính tiền – luôn thấy, không bị đẩy xuống -->
-            <Border Grid.Row="1" Margin="0,8,0,0" Padding="10" CornerRadius="10"
-                    Background="#EAF9F5" VerticalAlignment="Top">
-              <StackPanel Spacing="6">
+            <Border Grid.Row="1" Margin="0,8,0,0" Padding="12" CornerRadius="12"
+                    Background="#F2FBF8" BorderBrush="#CBE7DE" BorderThickness="1"
+                    VerticalAlignment="Top">
+              <StackPanel Spacing="7">
 
                 <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Text="Tạm tính" Foreground="#61736E" FontSize="12" />
+                  <TextBlock Text="Tạm tính" Foreground="#61736E" FontSize="12" VerticalAlignment="Center" />
                   <TextBlock Grid.Column="1"
                              Text="{Binding SaleSubtotal, StringFormat={}{0:N0} đ}"
-                             Foreground="#263B35" FontWeight="SemiBold" FontSize="12" />
+                             Foreground="#263B35" FontWeight="SemiBold" FontSize="12.5" />
                 </Grid>
 
                 <Grid ColumnDefinitions="*,Auto">
                   <TextBlock Text="Giảm giá" Foreground="#61736E" FontSize="12" VerticalAlignment="Center" />
-                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="3">
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
                     <ComboBox ItemsSource="{Binding DiscountModes}"
                               SelectedItem="{Binding SaleDiscountMode, Mode=TwoWay}"
-                              Padding="3,1" FontSize="11" MinWidth="70" />
-                    <controls:MoneyTextBox Width="78"
+                              Padding="6,2" FontSize="11.5" MinWidth="74" Height="30" />
+                    <controls:MoneyTextBox Width="90"
                                            Value="{Binding SaleDiscountInput, Mode=TwoWay}"
-                                           Watermark="0" Height="28" />
+                                           Watermark="0" Height="30" FontSize="12.5" />
                   </StackPanel>
                 </Grid>
 
-                <Border Height="1" Background="#D5EAE4" />
+                <Grid ColumnDefinitions="*,Auto" Margin="0,2,0,0">
+                  <TextBlock Text="Khách cần trả" Foreground="#163F38" FontWeight="Bold" FontSize="13.5" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="1"
+                             Text="{Binding SaleTotal, StringFormat={}{0:N0} đ}"
+                             Foreground="#087F6E" FontWeight="Bold" FontSize="16" />
+                </Grid>
+
+                <Border Height="1" Background="#D5EAE4" Margin="0,1" />
 
                 <Grid ColumnDefinitions="*,Auto">
                   <TextBlock Text="Phương thức" Foreground="#61736E" VerticalAlignment="Center" FontSize="12" />
-                  <ComboBox Grid.Column="1" Width="110" Height="28" Padding="6,2" FontSize="12"
+                  <ComboBox Grid.Column="1" Width="150" Height="32" Padding="8,2" FontSize="12.5"
                             ItemsSource="{Binding SalePaymentMethods}"
                             SelectedItem="{Binding SelectedSalePaymentMethod, Mode=TwoWay}">
                     <ComboBox.ItemTemplate>
@@ -2462,25 +2470,57 @@
                   </ComboBox>
                 </Grid>
 
-                <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Text="Tiền khách đưa" Foreground="#61736E" VerticalAlignment="Center" FontSize="12" />
-                  <controls:MoneyTextBox Grid.Column="1" Width="110"
-                                         Value="{Binding TienKhachDua, Mode=TwoWay}"
-                                         Watermark="0" Height="28" />
-                </Grid>
+                <StackPanel Spacing="6">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="Tiền khách đưa" Foreground="#163F38" FontWeight="SemiBold"
+                               VerticalAlignment="Center" FontSize="12.5" />
+                    <controls:MoneyTextBox Grid.Column="1" Width="150" Height="36"
+                                           FontSize="15" FontWeight="Bold"
+                                           Value="{Binding TienKhachDua, Mode=TwoWay}"
+                                           Watermark="0" />
+                  </Grid>
+
+                  <WrapPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <WrapPanel.Styles>
+                      <Style Selector="Button.quickPay">
+                        <Setter Property="Background" Value="White" />
+                        <Setter Property="Foreground" Value="#087F6E" />
+                        <Setter Property="BorderBrush" Value="#BFE0D7" />
+                        <Setter Property="BorderThickness" Value="1" />
+                        <Setter Property="CornerRadius" Value="6" />
+                        <Setter Property="Padding" Value="7,3" />
+                        <Setter Property="Margin" Value="4,2,0,0" />
+                        <Setter Property="FontSize" Value="11" />
+                        <Setter Property="FontWeight" Value="SemiBold" />
+                        <Setter Property="Cursor" Value="Hand" />
+                      </Style>
+                      <Style Selector="Button.quickPay:pointerover /template/ ContentPresenter">
+                        <Setter Property="Background" Value="#E6F4F1" />
+                      </Style>
+                    </WrapPanel.Styles>
+                    <Button Classes="quickPay" Content="Trả đủ" Command="{Binding DatTienKhachDuaCommand}" CommandParameter="FULL" />
+                    <Button Classes="quickPay" Content="50k" Command="{Binding DatTienKhachDuaCommand}" CommandParameter="50000" />
+                    <Button Classes="quickPay" Content="100k" Command="{Binding DatTienKhachDuaCommand}" CommandParameter="100000" />
+                    <Button Classes="quickPay" Content="200k" Command="{Binding DatTienKhachDuaCommand}" CommandParameter="200000" />
+                    <Button Classes="quickPay" Content="500k" Command="{Binding DatTienKhachDuaCommand}" CommandParameter="500000" />
+                    <Button Classes="quickPay" Content="0 đ" Command="{Binding DatTienKhachDuaCommand}" CommandParameter="0" />
+                  </WrapPanel>
+                </StackPanel>
+
+                <Border Height="1" Background="#D5EAE4" Margin="0,1" />
 
                 <Grid ColumnDefinitions="*,Auto">
                   <TextBlock Text="Tiền thối" Foreground="#61736E" FontSize="12" />
                   <TextBlock Grid.Column="1"
                              Text="{Binding TienThoi, StringFormat={}{0:N0} đ}"
-                             Foreground="#087F6E" FontWeight="Bold" FontSize="12" />
+                             Foreground="#087F6E" FontWeight="Bold" FontSize="12.5" />
                 </Grid>
 
                 <Grid ColumnDefinitions="*,Auto">
                   <TextBlock Text="Công nợ" Foreground="#61736E" FontSize="12" />
                   <TextBlock Grid.Column="1"
                              Text="{Binding TienCongNo, StringFormat={}{0:N0} đ}"
-                             Foreground="#D64545" FontWeight="Bold" FontSize="12" />
+                             Foreground="#D64545" FontWeight="Bold" FontSize="12.5" />
                 </Grid>
 
                 <TextBlock Text="{Binding TrangThaiThanhToan}"

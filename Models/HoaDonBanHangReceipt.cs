@@ -42,6 +42,13 @@ public sealed class HoaDonBanHangReceipt
     public bool HienThiCongNo =>
         KhachHangId is > 0 && NoCu.HasValue && TongNo.HasValue;
 
+    public decimal SoDuTraTruocTruoc { get; set; }
+    public decimal TienTraTruocSuDung { get; set; }
+    public decimal SoDuTraTruocSau { get; set; }
+
+    public bool HienThiTraTruoc =>
+        KhachHangId is > 0 && (SoDuTraTruocTruoc > 0 || TienTraTruocSuDung > 0 || SoDuTraTruocSau > 0);
+
     public string? SoDienThoai { get; set; }
     public string? DiaChi { get; set; }
     public bool InKemThongTin { get; set; }

@@ -1,4 +1,4 @@
-﻿<Window xmlns="https://github.com/avaloniaui"
+<Window xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:models="using:ShopHoa.Models"
   x:Class="ShopHoa.Views.InvoiceWindow"
@@ -377,6 +377,35 @@
               FontSize="15"
               FontWeight="Bold"
               Foreground="#D64545" />
+          </Grid>
+
+          <!-- Tiền khách trả trước / cấn trừ vào hóa đơn -->
+          <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HienThiTraTruoc}">
+            <TextBlock Text="Khách đã trả trước"
+              Foreground="#61736E" />
+            <TextBlock Grid.Column="1"
+              Text="{Binding SoDuTraTruocTruoc, StringFormat={}{0:N0} đ}"
+              Foreground="#087F6E"
+              FontWeight="SemiBold" />
+          </Grid>
+
+          <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HienThiTraTruoc}">
+            <TextBlock Text="Trừ từ trả trước"
+              Foreground="#61736E" />
+            <TextBlock Grid.Column="1"
+              Text="{Binding TienTraTruocSuDung, StringFormat=- {0:N0} đ}"
+              Foreground="#087F6E" />
+          </Grid>
+
+          <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HienThiTraTruoc}"
+            Margin="0,0,0,3">
+            <TextBlock Text="Còn lại trả trước"
+              FontWeight="SemiBold"
+              Foreground="#163F38" />
+            <TextBlock Grid.Column="1"
+              Text="{Binding SoDuTraTruocSau, StringFormat={}{0:N0} đ}"
+              FontWeight="Bold"
+              Foreground="#087F6E" />
           </Grid>
 
           <!-- Tiền khách đưa -->

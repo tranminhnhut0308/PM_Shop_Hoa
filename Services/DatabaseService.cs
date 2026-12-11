@@ -6545,6 +6545,47 @@ public sealed partial class DatabaseService
             (uint)header.HoaDonId,
             header.MaHoaDon?.ToString() ?? maCanTim);
 
+        decimal soDuTraTruocTruoc = 0m;
+        decimal tienTraTruocSuDung = 0m;
+        decimal soDuTraTruocSau = 0m;
+        var khachHangIdVal = header.KhachHangId is null ? 0u : Convert.ToUInt32(header.KhachHangId);
+        if (khachHangIdVal > 0)
+        {
+            try
+            {
+                await EnsureDebtSnapshotSchemaAsync();
+                var snap = await connection.QueryFirstOrDefaultAsync<(decimal Truoc, decimal SuDung, decimal Sau)?>(
+                    """
+                    SELECT so_du_tra_truoc_truoc AS Truoc,
+                           tien_tra_truoc_su_dung AS SuDung,
+                           so_du_tra_truoc_sau AS Sau
+                    FROM lich_su_snapshot_cong_no_khach_hang
+                    WHERE khach_hang_id = @KhachHangId
+                      AND (giao_dich_id = @HoaDonId OR ma_chung_tu = @MaHoaDon)
+                      AND CONVERT(loai_giao_dich USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                          = _utf8mb4'BanHang' COLLATE utf8mb4_unicode_ci
+                    ORDER BY id DESC
+                    LIMIT 1;
+                    """,
+                    new
+                    {
+                        KhachHangId = khachHangIdVal,
+                        HoaDonId = (uint)header.HoaDonId,
+                        MaHoaDon = header.MaHoaDon?.ToString() ?? maCanTim
+                    });
+                if (snap.HasValue)
+                {
+                    soDuTraTruocTruoc = snap.Value.Truoc;
+                    tienTraTruocSuDung = snap.Value.SuDung;
+                    soDuTraTruocSau = snap.Value.Sau;
+                }
+            }
+            catch
+            {
+                // Bỏ qua nếu chưa có bảng snapshot.
+            }
+        }
+
         return new HoaDonBanHangReceipt
         {
             HoaDonId = (uint)header.HoaDonId,
@@ -6572,9 +6613,12 @@ public sealed partial class DatabaseService
             ConNo = conNo,
             NoCu = ToDecimalOrNull(header.NoCu),
             TongNo = ToDecimalOrNull(header.TongNo),
+            SoDuTraTruocTruoc = soDuTraTruocTruoc,
+            TienTraTruocSuDung = tienTraTruocSuDung,
+            SoDuTraTruocSau = soDuTraTruocSau,
 
-            // "Tiền khách đưa" = số tiền đã trả + tiền thối
-            TienKhachDua = daThanhToan + thuKhac,
+            // "Tiền khách đưa" = số tiền khách trả thực tế tại quầy (trừ phần cấn từ trả trước) + tiền thối
+            TienKhachDua = Math.Max(0m, daThanhToan - tienTraTruocSuDung) + thuKhac,
             TienThoi = thuKhac,
 
             TrangThaiThanhToan = daHuy
