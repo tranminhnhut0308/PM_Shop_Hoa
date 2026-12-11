@@ -545,6 +545,76 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>Mã hóa đơn của đơn đang bán (xem trước, do database sinh khi lưu).</summary>
     [ObservableProperty] private string saleMaHoaDonHienThi = "";
 
+    private const double MinUiZoomScale = 0.70;
+    private const double MaxUiZoomScale = 1.50;
+    private const double UiZoomStep = 0.05;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(UiZoomPercentText))]
+    private double uiZoomScale = LoadSavedUiZoomScale();
+
+    public string UiZoomPercentText => $"{Math.Round(UiZoomScale * 100):0}%";
+
+    partial void OnUiZoomScaleChanged(double value)
+    {
+        var clamped = Math.Clamp(Math.Round(value, 2), MinUiZoomScale, MaxUiZoomScale);
+        if (Math.Abs(clamped - value) > 0.0001)
+        {
+            UiZoomScale = clamped;
+            return;
+        }
+        SaveUiZoomScale(clamped);
+    }
+
+    [RelayCommand]
+    private void ZoomIn() => UiZoomScale = Math.Min(MaxUiZoomScale, Math.Round(UiZoomScale + UiZoomStep, 2));
+
+    [RelayCommand]
+    private void ZoomOut() => UiZoomScale = Math.Max(MinUiZoomScale, Math.Round(UiZoomScale - UiZoomStep, 2));
+
+    [RelayCommand]
+    private void ResetZoom() => UiZoomScale = 1.0;
+
+    private static string GetUiZoomConfigPath() =>
+        Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "ShopHoa",
+            "ui_zoom.txt");
+
+    private static double LoadSavedUiZoomScale()
+    {
+        try
+        {
+            var path = GetUiZoomConfigPath();
+            if (File.Exists(path)
+                && double.TryParse(File.ReadAllText(path).Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var scale))
+            {
+                return Math.Clamp(Math.Round(scale, 2), MinUiZoomScale, MaxUiZoomScale);
+            }
+        }
+        catch
+        {
+            // Bỏ qua lỗi đọc file cấu hình zoom cục bộ.
+        }
+        return 1.0;
+    }
+
+    private static void SaveUiZoomScale(double scale)
+    {
+        try
+        {
+            var path = GetUiZoomConfigPath();
+            var dir = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(dir))
+                Directory.CreateDirectory(dir);
+            File.WriteAllText(path, scale.ToString("0.00", CultureInfo.InvariantCulture));
+        }
+        catch
+        {
+            // Bỏ qua lỗi ghi file cấu hình zoom cục bộ.
+        }
+    }
+
     // =========================================================
     // DANH SÁCH KHÁCH HÀNG: PHÂN TRANG + MỞ RỘNG CHI TIẾT
     // =========================================================

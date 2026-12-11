@@ -15,8 +15,8 @@
   Height="900"
   WindowState="Maximized"
   FontFamily="Inter, Segoe UI, Arial"
-  MinWidth="820"
-  MinHeight="600">
+  MinWidth="640"
+  MinHeight="480">
 
   <Window.Resources>
     <x:Double x:Key="DatePickerThemeMinWidth">0</x:Double>
@@ -1566,7 +1566,11 @@
 
   </Window.Styles>
 
-  <Grid ColumnDefinitions="225,*" Background="#F4F7F6">
+  <LayoutTransformControl x:Name="RootZoomTransformControl">
+    <LayoutTransformControl.LayoutTransform>
+      <ScaleTransform ScaleX="{Binding UiZoomScale}" ScaleY="{Binding UiZoomScale}" />
+    </LayoutTransformControl.LayoutTransform>
+    <Grid ColumnDefinitions="225,*" Background="#F4F7F6">
     <Border Grid.Column="0" Padding="14,0">
       <Border.Background>
         <ImageBrush Source="avares://ShopHoa/Assets/anh_menu.png" Stretch="UniformToFill" />
@@ -1754,6 +1758,29 @@
                 VerticalAlignment="Center" />
             </StackPanel>
           </Button>
+
+          <!-- THANH PHÓNG TO / THU NHỎ GIAO DIỆN -->
+          <Border Background="#12FFFFFF" BorderBrush="#26FFFFFF" BorderThickness="1"
+                  CornerRadius="8" Padding="6,4" Margin="0,8,0,0">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="4">
+              <Button Content="－" Width="28" Height="24" Padding="0" FontSize="12" FontWeight="Bold"
+                      Background="#1EFFFFFF" Foreground="White" BorderThickness="0" CornerRadius="6"
+                      HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                      Cursor="Hand" ToolTip.Tip="Thu nhỏ giao diện (Ctrl + -)"
+                      Command="{Binding ZoomOutCommand}" />
+              <Button Grid.Column="1" Content="{Binding UiZoomPercentText}" Height="24" Padding="4,0"
+                      FontSize="11.5" FontWeight="SemiBold" Background="Transparent" Foreground="#E6FFF8"
+                      BorderThickness="0" CornerRadius="6" HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                      Cursor="Hand" ToolTip.Tip="Đặt lại 100% (Ctrl + 0)"
+                      Command="{Binding ResetZoomCommand}" />
+              <Button Grid.Column="2" Content="＋" Width="28" Height="24" Padding="0" FontSize="12" FontWeight="Bold"
+                      Background="#1EFFFFFF" Foreground="White" BorderThickness="0" CornerRadius="6"
+                      HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                      Cursor="Hand" ToolTip.Tip="Phóng to giao diện (Ctrl + +)"
+                      Command="{Binding ZoomInCommand}" />
+            </Grid>
+          </Border>
 
           <!-- THẺ TÀI KHOẢN ADMIN TÍCH HỢP POPUP MENU (FLYOUT) - KÍNH MỜ -->
           <Button x:Name="AccountButton"
@@ -9477,43 +9504,6 @@
                                     FontSize="12"
                                     Foreground="#4B5563" />
                                   <TextBlock Grid.Column="1"
-                                    Text="{Binding SoTienLienQuanHienThi, StringFormat='Thanh toán: {0}'}"
-                                    FontSize="12"
-                                    FontWeight="SemiBold"
-                                    Foreground="#087F6E" />
-                                  <TextBlock Grid.Column="2"
-                                    Text="{Binding NgayChungTuHienThi, StringFormat='Ngày: {0}'}"
-                                    FontSize="11.5"
-                                    Foreground="#6B7280" />
-                                </Grid>
-                              </StackPanel>
-
-                              <Button Grid.Column="1"
-                                Classes="sq-btn-secondary"
-                                Content="{Binding NhanNutXem}"
-                                Padding="12,6"
-                                FontSize="12"
-                                Command="{Binding #RootWindow.((vm:MainWindowViewModel)DataContext).XemChungTuLienQuanCommand}"
-                                CommandParameter="{Binding}" />
-                            </Grid>
-                          </Border>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                  </StackPanel>
-                </Border>
-
-                <!-- THÔNG TIN HỦY PHIẾU (NẾU ĐÃ HỦY) -->
-                <Border Background="#FEF2F2"
-                  BorderBrush="#FECACA"
-                  BorderThickness="1"
-                  CornerRadius="10"
-                  Padding="16,12"
-                  IsVisible="{Binding SoQuyChiTietDangXem.CoThongTinHuy}">
-                  <StackPanel Spacing="8">
-                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                      <TextBlock Text="🚫" FontSize="14" VerticalAlignment="Center" />
-                      <TextBlock Grid.Column="1"
                         Text="THÔNG TIN HỦY PHIẾU"
                         FontSize="12"
                         FontWeight="Bold"
@@ -9576,4 +9566,5 @@
 
     </Grid>
   </Grid>
+  </LayoutTransformControl>
 </Window>

@@ -43,6 +43,7 @@ public partial class MainWindow : Window
         viewModel.FocusGiaNhapRequested += FocusImportItemPrice;
 
         AddHandler(KeyDownEvent, OnGlobalKeyDown, RoutingStrategies.Tunnel);
+        AddHandler(PointerWheelChangedEvent, OnGlobalPointerWheelChanged, RoutingStrategies.Tunnel);
 
         // Dùng chung cơ chế NumericTextEdit cho mọi ô số lượng (bán hàng & nhập hàng):
         // tự gắn trước lần click/focus đầu tiên để SelectAll và bàn phím số hoạt động đồng nhất.
@@ -1207,12 +1208,50 @@ public partial class MainWindow : Window
         await updateWindow.ShowDialog(this);
     }
 
+    private void OnGlobalPointerWheelChanged(object? sender, PointerWheelEventArgs e)
+    {
+        if (!e.KeyModifiers.HasFlag(KeyModifiers.Control))
+            return;
+
+        if (DataContext is not MainWindowViewModel viewModel)
+            return;
+
+        if (e.Delta.Y > 0)
+            viewModel.ZoomInCommand.Execute(null);
+        else if (e.Delta.Y < 0)
+            viewModel.ZoomOutCommand.Execute(null);
+
+        e.Handled = true;
+    }
+
     private void OnGlobalKeyDown(object? sender, KeyEventArgs e)
     {
         if (DataContext is not MainWindowViewModel viewModel)
             return;
 
         var control = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+
+        if (control)
+        {
+            if (e.Key is Key.OemPlus or Key.Add)
+            {
+                viewModel.ZoomInCommand.Execute(null);
+                e.Handled = true;
+                return;
+            }
+            if (e.Key is Key.OemMinus or Key.Subtract)
+            {
+                viewModel.ZoomOutCommand.Execute(null);
+                e.Handled = true;
+                return;
+            }
+            if (e.Key is Key.D0 or Key.NumPad0)
+            {
+                viewModel.ResetZoomCommand.Execute(null);
+                e.Handled = true;
+                return;
+            }
+        }
 
         if (e.Key == Key.F1)
         {
