@@ -19,7 +19,6 @@ public partial class ThuNoKhachHangWindow : Window
     };
 
     private readonly decimal _conNo;
-    private readonly decimal _soDuTraTruoc;
     private readonly uint? _nguoiThucHienIdMacDinh;
 
     public ThuNoKhachHangWindow()
@@ -59,13 +58,12 @@ public partial class ThuNoKhachHangWindow : Window
         CboNguoiThu.SelectedItem = danhSachNguoiThu.FirstOrDefault(option =>
             uint.TryParse(option.GiaTri, out var id) && id == nguoiThucHienIdMacDinh);
 
-        _conNo = Math.Max(0m, conNo);
-        _soDuTraTruoc = Math.Max(0m, soDuTraTruoc);
+        _conNo = conNo;
 
         TxtMaKhachHang.Text = string.IsNullOrWhiteSpace(maKhachHang) ? "—" : maKhachHang;
         TxtKhachHang.Text = string.IsNullOrWhiteSpace(tenKhachHang) ? "Khách lẻ" : tenKhachHang;
         TxtConNo.Text = $"{conNo:N0} đ";
-        TxtSoDuTraTruocHienTai.Text = $"{soDuTraTruoc:N0} đ";
+        TxtConNo.Foreground = MauCongNo(conNo);
 
         // Không điền sẵn số tiền; format realtime qua MoneyTextBox
         TxtSoTienThu.Value = 0m;
@@ -123,18 +121,14 @@ public partial class ThuNoKhachHangWindow : Window
     {
         var soTien = TxtSoTienThu.Value;
 
-        var congNoDuocThanhToan = Math.Min(soTien, _conNo);
-        var tienDu = Math.Max(0m, soTien - _conNo);
+        var congNoDuocThanhToan = Math.Min(soTien, Math.Max(0m, _conNo));
+        var tienDu = Math.Max(0m, soTien - Math.Max(0m, _conNo));
         var conNoSauThu = _conNo - soTien;
-        var soDuTraTruocSau = _soDuTraTruoc + tienDu;
 
         TxtCongNoDuocThanhToan.Text = $"{congNoDuocThanhToan:N0} đ";
         TxtTienThanhToanDu.Text = $"{tienDu:N0} đ";
         TxtConNoSauThu.Text = $"{conNoSauThu:N0} đ";
-        TxtConNoSauThu.Foreground = conNoSauThu > 0m
-            ? Avalonia.Media.Brush.Parse("#D64545")
-            : Avalonia.Media.Brush.Parse("#087F6E");
-        TxtSoDuTraTruocSau.Text = $"{soDuTraTruocSau:N0} đ";
+        TxtConNoSauThu.Foreground = MauCongNo(conNoSauThu);
     }
 
 
@@ -144,5 +138,8 @@ public partial class ThuNoKhachHangWindow : Window
         TxtLoi.Text = thongDiep;
         TxtLoi.IsVisible = true;
     }
+
+    private static Avalonia.Media.IBrush MauCongNo(decimal balance) =>
+        Avalonia.Media.Brush.Parse(balance > 0m ? "#D64545" : balance < 0m ? "#15803D" : "#163F38");
 
 }

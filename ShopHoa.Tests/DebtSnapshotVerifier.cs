@@ -37,15 +37,13 @@ internal static class DebtSnapshotVerifier
             || !VerifyScenario1()
             || !VerifyScenario2Backdate()
             || !VerifyScenario3Overpayment()
-            || !VerifyScenario4PrepaidInvoice()
+            || !VerifySignedCustomerBalances()
             || !VerifyScenario5SecondInvoice()
             || !VerifyScenario6EditPayment()
             || !VerifyScenario7DeletePayment()
             || !VerifyScenario8SameTimestamp()
             || !VerifyScenario9Supplier()
              || !VerifyScenario10Idempotent()
-             || !VerifyExplicitPrepaidTimeline()
-             || !VerifyScenario11PrepaidEventTimeline()
              || !VerifyScenario12RefundAndAdjustment()
              || !VerifyCustomerTimelinePagination()
              || !ReceiptVerifier.Run())
@@ -186,8 +184,30 @@ internal static class DebtSnapshotVerifier
         });
         var cuoi = ketQua.TatCaSnapshot.Last();
 
-        return KiemTra(cuoi.CongNoSau == 0m && cuoi.SoDuTraTruocSau == 500_000m,
+        return KiemTra(cuoi.CongNoSau == -500_000m && cuoi.SoDuTraTruocSau == 0m,
             "Scenario 3: thanh toán dư 500.000 → nợ 0, trả trước 500.000.");
+    }
+
+    public static bool VerifySignedCustomerBalances()
+    {
+        var overpaid = DebtSnapshotCalculator.TinhLai(
+            new[] { HD("HD-OVER", Ngay1, 300_000m), TT("PT-OVER", Ngay2, 2_000_000m) },
+            soDuNoDauKy: 1_500_000m);
+        var oldCredit = DebtSnapshotCalculator.TinhLai(
+            new[] { HD("HD-CREDIT", Ngay1, 200_000m) },
+            soDuNoDauKy: -500_000m);
+        var zero = DebtSnapshotCalculator.TinhLai(
+            new[] { HD("HD-ZERO", Ngay1, 200_000m), TT("PT-ZERO", Ngay2, 200_000m) });
+        var migratedOpening = DebtSnapshotCalculator.TinhLai(
+            Array.Empty<GiaoDichCongNo>(), soDuNoDauKy: 1_000_000m, soDuTraTruocDauKy: 300_000m);
+        return KiemTra(overpaid.CongNoCuoi == -200_000m
+                       && oldCredit.CongNoCuoi == -300_000m
+                       && zero.CongNoCuoi == 0m
+                       && migratedOpening.CongNoCuoi == 700_000m
+                       && overpaid.SoDuTraTruocCuoi == 0m
+                       && oldCredit.SoDuTraTruocCuoi == 0m
+                       && migratedOpening.SoDuTraTruocCuoi == 0m,
+            "Customer balance must preserve negative, positive and zero values in the single signed balance.");
     }
 
     private static bool VerifyScenario4PrepaidInvoice()
@@ -219,7 +239,7 @@ internal static class DebtSnapshotVerifier
 
         return KiemTra(hoaDonCuoi.SoDuTraTruocSau == 0m
                        && hoaDonCuoi.CongNoSau == 200_000m
-                       && hoaDonCuoi.NguonTienThanhToan == "SO_DU_TRA_TRUOC",
+                       && hoaDonCuoi.NguonTienThanhToan == string.Empty,
             "Scenario 5: hóa đơn 400.000 dùng 200.000 trả trước, còn nợ 200.000.");
     }
 

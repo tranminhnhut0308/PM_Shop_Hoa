@@ -2381,7 +2381,7 @@
                                          FontSize="10.5" FontWeight="SemiBold" />
                             </Border>
                             <Border Background="#DCFCE7" CornerRadius="4" Padding="5,2"
-                                    IsVisible="{Binding CoSoDuTraTruoc}">
+                                    IsVisible="{Binding CoNoAm}">
                               <TextBlock Text="{Binding SoDuTraTruocText}" Foreground="#15803D"
                                          FontSize="10.5" FontWeight="SemiBold" />
                             </Border>
@@ -2516,11 +2516,25 @@
                              Foreground="#087F6E" FontWeight="Bold" FontSize="12.5" />
                 </Grid>
 
+                <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding CoTienCanTruCongNo}">
+                  <TextBlock Text="Cấn trừ công nợ cũ" Foreground="#087F6E" FontSize="12" FontWeight="SemiBold" />
+                  <TextBlock Grid.Column="1"
+                             Text="{Binding TienCanTruCongNo, StringFormat={}{0:N0} đ}"
+                             Foreground="#087F6E" FontWeight="Bold" FontSize="12.5" />
+                </Grid>
+
+                <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding CoNoKhachHangBan}">
+                  <TextBlock Text="Công nợ còn lại sau thanh toán" Foreground="#163F38" FontSize="12" FontWeight="SemiBold" />
+                  <TextBlock Grid.Column="1"
+                             Text="{Binding TongNoSauThanhToanDonHang, StringFormat={}{0:N0} đ}"
+                             Foreground="{Binding TienCongNoForeground}" FontWeight="Bold" FontSize="12.5" />
+                </Grid>
+
                 <Grid ColumnDefinitions="*,Auto">
                   <TextBlock Text="Công nợ" Foreground="#61736E" FontSize="12" />
                   <TextBlock Grid.Column="1"
                              Text="{Binding TienCongNo, StringFormat={}{0:N0} đ}"
-                             Foreground="#D64545" FontWeight="Bold" FontSize="12.5" />
+                             Foreground="{Binding TienCongNoForeground}" FontWeight="Bold" FontSize="12.5" />
                 </Grid>
 
                 <TextBlock Text="{Binding TrangThaiThanhToan}"
@@ -3394,7 +3408,7 @@
                                   <StackPanel>
                                     <TextBlock Text="Công nợ hiện tại" FontSize="11" Foreground="#61736E" />
                                     <TextBlock Text="{Binding Detail.TongCongNoText}" FontSize="17"
-                                      FontWeight="Bold" Foreground="#D64545" Margin="0,3,0,0" />
+                                      FontWeight="Bold" Foreground="{Binding Detail.TongCongNoForeground}" Margin="0,3,0,0" />
                                   </StackPanel>
                                 </Border>
 
@@ -3673,7 +3687,7 @@
                                 <!-- KHU VỰC TỔNG HỢP CÔNG NỢ DUY NHẤT -->
                                 <Border Background="White" CornerRadius="8" BorderBrush="#E2ECE8" BorderThickness="1"
                                   Padding="12,8" IsVisible="{Binding Detail.HasCongNoData}">
-                                  <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="14">
+                                  <Grid ColumnDefinitions="*,*,*" ColumnSpacing="14">
                                     <StackPanel>
                                       <TextBlock Text="Tổng tiền đã mua" FontSize="11"
                                         Foreground="#61736E" />
@@ -3689,12 +3703,7 @@
                                     <StackPanel Grid.Column="2">
                                       <TextBlock Text="Tổng công nợ hiện tại" FontSize="11" Foreground="#61736E" />
                                       <TextBlock Text="{Binding Detail.TongCongNoText}" FontSize="17"
-                                        FontWeight="Bold" Foreground="#D64545" Margin="0,3,0,0" />
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="3">
-                                      <TextBlock Text="Số dư trả trước" FontSize="11" Foreground="#61736E" />
-                                      <TextBlock Text="{Binding Detail.SoDuTraTruocText}" FontSize="17"
-                                        FontWeight="Bold" Foreground="#087F6E" Margin="0,3,0,0" />
+                                        FontWeight="Bold" Foreground="{Binding Detail.TongCongNoForeground}" Margin="0,3,0,0" />
                                     </StackPanel>
                                   </Grid>
                                 </Border>
@@ -3905,7 +3914,6 @@
                                             </DataTemplate>
                                           </DataGridTemplateColumn.CellTemplate>
                                         </DataGridTemplateColumn>
-                                        <DataGridTextColumn Header="Số dư trả trước" Binding="{Binding SoDuTraTruocSauText}" Width="130" />
                                         <DataGridTemplateColumn Header="Thao tác" Width="110">
                                           <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate x:DataType="models:SnapshotCongNo">
@@ -4051,14 +4059,6 @@
                                           <DataTemplate x:DataType="models:LichSuCongNoKhachHangRow">
                                             <TextBlock Text="{Binding DuNoKhachHangText}" FontSize="12.5"
                                               Foreground="#1F2937" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="12,0" />
-                                          </DataTemplate>
-                                        </DataGridTemplateColumn.CellTemplate>
-                                      </DataGridTemplateColumn>
-                                      <DataGridTemplateColumn Header="Số dư trả trước" Width="150">
-                                        <DataGridTemplateColumn.CellTemplate>
-                                          <DataTemplate x:DataType="models:LichSuCongNoKhachHangRow">
-                                            <TextBlock Text="{Binding SoDuTraTruocKiotText}" FontSize="12.5"
-                                              Foreground="#087F6E" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="12,0" />
                                           </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
                                       </DataGridTemplateColumn>
@@ -5705,14 +5705,6 @@
                                             <DataTemplate x:DataType="models:SnapshotCongNo">
                                               <TextBlock Text="{Binding NoHienTaiKiotText}" FontSize="12.5"
                                                 Foreground="#1F2937" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="12,0" />
-                                            </DataTemplate>
-                                          </DataGridTemplateColumn.CellTemplate>
-                                        </DataGridTemplateColumn>
-                                        <DataGridTemplateColumn Header="Số dư trả trước" Width="150">
-                                          <DataGridTemplateColumn.CellTemplate>
-                                            <DataTemplate x:DataType="models:SnapshotCongNo">
-                                              <TextBlock Text="{Binding SoDuTraTruocKiotText}" FontSize="12.5"
-                                                Foreground="#087F6E" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="12,0" />
                                             </DataTemplate>
                                           </DataGridTemplateColumn.CellTemplate>
                                         </DataGridTemplateColumn>

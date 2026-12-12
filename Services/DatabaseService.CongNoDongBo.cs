@@ -124,7 +124,11 @@ public sealed partial class DatabaseService
 
         if (slips.Count == 0)
         {
-            return (0m, khach.SoDuTraTruoc);
+            var currentBalanceSql = TaoBieuThucTienKhachHang(false, "kh.id", khach.CoDuLieuKiotViet).NoHienTai;
+            var currentBalance = await connection.ExecuteScalarAsync<decimal>(
+                $"SELECT {currentBalanceSql} FROM khach_hang kh WHERE kh.id = @KhachHangId;",
+                new { KhachHangId = khachHangId }, transaction);
+            return (currentBalance, 0m);
         }
 
         // 3. Tính lại công nợ chạy (running debt) và số dư trả trước chạy theo các giao dịch CÒN HIỆU LỰC
@@ -148,19 +152,14 @@ public sealed partial class DatabaseService
 
         decimal initialDebt = slips[0].CongNoTruoc;
         decimal runningDebt = initialDebt;
-        decimal runningPrepaidTuPhieuThu = 0m;
 
         for (int k = 0; k < validSlips.Count; k++)
         {
             var slip = validSlips[k];
 
             decimal newCongNoTruoc = runningDebt;
-            decimal tienTraNo = Math.Min(slip.SoTien, runningDebt);
-            decimal tienDu = Math.Max(0m, slip.SoTien - runningDebt);
-            decimal newCongNoSau = Math.Max(0m, newCongNoTruoc - slip.SoTien);
-
-            runningDebt -= tienTraNo;
-            runningPrepaidTuPhieuThu += tienDu;
+            decimal newCongNoSau = newCongNoTruoc - slip.SoTien;
+            runningDebt = newCongNoSau;
 
             // Cập nhật công nợ trước/sau của phiếu hợp lệ nếu thay đổi
             if (slip.CongNoTruoc != newCongNoTruoc || slip.CongNoSau != newCongNoSau)
@@ -183,57 +182,10 @@ public sealed partial class DatabaseService
         // Số dư trả trước phải lấy từ toàn bộ biến động thực tế (nộp dư, cấn trừ hóa đơn,
         // hoàn trả, điều chỉnh). Chỉ dùng tổng tiền dư của phiếu thu khi chưa có lịch sử
         // biến động, tránh cộng trùng số đã cấn trừ vào hóa đơn.
-        var suKienTraTruoc = await DocSuKienTraTruocAsync(
-            connection, transaction, laKhachHang: true, khachHangId);
-        decimal runningPrepaid = suKienTraTruoc.Count > 0
-            ? suKienTraTruoc.Sum(x => x.ThayDoi)
-            : runningPrepaidTuPhieuThu;
-
-        // 4. Cập nhật số dư trả trước của khách hàng
-        if (khach.SoDuTraTruoc != runningPrepaid)
-        {
-            decimal diff = runningPrepaid - khach.SoDuTraTruoc;
-
-            await connection.ExecuteAsync(
-                """
-                UPDATE khach_hang
-                SET so_du_tra_truoc = @NewPrepaid
-                WHERE id = @KhachHangId;
-                """,
-                new { NewPrepaid = runningPrepaid, KhachHangId = khachHangId },
-                transaction);
-
-            var maGdTraTruoc = await SinhMaGiaoDichTraTruocTrongGiaoDichAsync(
-                connection,
-                transaction,
-                diff < 0 ? "HTKH" : "TTDU-KH",
-                "lich_su_tra_truoc_khach_hang");
-
-            var lastValidSlip = slips.LastOrDefault(s => !string.Equals(s.TrangThai, "HUY", StringComparison.OrdinalIgnoreCase));
-            var maChungTuRef = lastValidSlip?.MaGiaoDich ?? slips.Last().MaGiaoDich;
-
-            await GhiLichSuTraTruocKhachHangTrongGiaoDichAsync(
-                connection,
-                transaction,
-                khachHangId,
-                khach.MaKhachHang ?? "",
-                maGdTraTruoc,
-                diff < 0 ? "HOAN_TRA" : "THANH_TOAN_DU",
-                "PHIEU_THU",
-                maChungTuRef,
-                Math.Abs(diff),
-                khach.SoDuTraTruoc,
-                runningPrepaid,
-                "HE_THONG",
-                DateTime.Now,
-                Session.CurrentUser?.HoTen ?? Session.CurrentUser?.TenDangNhap ?? "Hệ thống",
-                "Tính lại số dư trả trước theo các giao dịch còn hiệu lực (Issue #122)");
-        }
-
         // 5. Cập nhật các hóa đơn bán hàng theo tổng số tiền thực trả còn hiệu lực
         decimal tongTienTraNoHopLe = slips
             .Where(s => !string.Equals(s.TrangThai, "HUY", StringComparison.OrdinalIgnoreCase))
-            .Sum(s => Math.Min(s.SoTien, s.CongNoTruoc));
+            .Sum(s => Math.Min(s.SoTien, Math.Max(0m, s.CongNoTruoc)));
 
         const string invoicesSql = """
         SELECT
@@ -369,7 +321,11 @@ public sealed partial class DatabaseService
             }
         }
 
-        return (runningDebt, runningPrepaid);
+        await connection.ExecuteAsync(
+            "UPDATE khach_hang SET so_du_tra_truoc = 0 WHERE id = @KhachHangId;",
+            new { KhachHangId = khachHangId }, transaction);
+
+        return (runningDebt, 0m);
     }
 
     /// <summary>

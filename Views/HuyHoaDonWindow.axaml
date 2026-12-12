@@ -218,7 +218,7 @@
                 <RadioButton x:Name="RbChuyenKhachTraTruoc"
                   GroupName="GrpTienDaThu"
                   Checked="OnPhuongAnTienChanged"
-                  Content="Chuyển thành khoản khách trả trước / cấn trừ công nợ khách hàng"
+                  Content="Giữ tiền khách trong công nợ âm để tự động cấn trừ đơn sau"
                   FontSize="12.5" />
 
                 <TextBlock x:Name="TxtGhiChuKhachLeKhongChuyenTraTruoc"

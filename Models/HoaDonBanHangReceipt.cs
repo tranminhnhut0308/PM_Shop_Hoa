@@ -1,5 +1,7 @@
 namespace ShopHoa.Models;
 
+using Avalonia.Media;
+
 public sealed class HoaDonBanHangReceipt
 {
     /// <summary>Khoá chính của hóa đơn trong database (0 nghĩa là chưa lưu).</summary>
@@ -24,6 +26,17 @@ public sealed class HoaDonBanHangReceipt
     public decimal KhachDaThanhToan { get; set; }
     public decimal TienKhachDua { get; set; }
 
+    /// <summary>Tiền thực sự thu cho đơn hàng, không bao gồm khoản trả nợ cũ.</summary>
+    public decimal TienThanhToanDonHang { get; set; }
+
+    /// <summary>Tổng tiền thực khách đưa (không bao gồm tiền thối).</summary>
+    public decimal TienThucNhan { get; set; }
+
+    /// <summary>Phần tiền khách trả dư được tự động cấn trừ vào công nợ cũ.</summary>
+    public decimal TienDuCanTruCongNo { get; set; }
+
+    public bool CoTienDuCanTruCongNo => TienDuCanTruCongNo > 0;
+
     public decimal TienThoi { get; set; }
     public decimal ConNo { get; set; }
     public string TrangThaiThanhToan { get; set; } = "";
@@ -34,10 +47,17 @@ public sealed class HoaDonBanHangReceipt
     /// </summary>
     public decimal? NoCu { get; set; }
 
+    public IBrush NoCuForeground => MauCongNo(NoCu ?? 0m);
+
     /// <summary>
     /// Tổng công nợ của khách hàng ngay sau khi giao dịch này được ghi nhận.
     /// </summary>
     public decimal? TongNo { get; set; }
+
+    public IBrush TongNoForeground => MauCongNo(TongNo ?? 0m);
+
+    private static IBrush MauCongNo(decimal value) =>
+        Brush.Parse(value > 0m ? "#D64545" : value < 0m ? "#15803D" : "#163F38");
 
     public bool HienThiCongNo =>
         KhachHangId is > 0 && NoCu.HasValue && TongNo.HasValue;

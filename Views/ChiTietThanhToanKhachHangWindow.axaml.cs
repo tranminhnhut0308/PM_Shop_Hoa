@@ -80,7 +80,6 @@ public partial class ChiTietThanhToanKhachHangWindow : Window
         TxtCongNoSau.Text = chiTiet.CongNoSauText;
         TxtTienCanTru.Text = chiTiet.TienCanTruText;
         TxtTienDu.Text = chiTiet.TienDuText;
-        TxtSoDuTraTruocSau.Text = chiTiet.SoDuTraTruocSauText;
 
         if (chiTiet.DaHuy)
         {

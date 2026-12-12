@@ -19,6 +19,7 @@ public sealed partial class KhachHangRowViewModel : ObservableObject
     public const string ChuaCo = "Chưa có";
 
     private static readonly IBrush ChuCoNo = new SolidColorBrush(Color.Parse("#D64545"));
+    private static readonly IBrush ChuDuTien = new SolidColorBrush(Color.Parse("#15803D"));
     private static readonly IBrush ChuKhongCoNo = new SolidColorBrush(Color.Parse("#163F38"));
 
     public KhachHang Customer { get; private set; }
@@ -96,7 +97,9 @@ public sealed partial class KhachHangRowViewModel : ObservableObject
     public bool CoNo => Customer.NoHienTai > 0;
 
     /// <summary>Màu chữ ô nợ: 0 đ hiển thị bình thường, còn nợ thì tô đỏ cảnh báo.</summary>
-    public IBrush NoHienTaiForeground => CoNo ? ChuCoNo : ChuKhongCoNo;
+    public IBrush NoHienTaiForeground => Customer.NoHienTai > 0m
+        ? ChuCoNo
+        : Customer.NoHienTai < 0m ? ChuDuTien : ChuKhongCoNo;
 
     /// <summary>Tổng tiền bán của khách hàng.</summary>
     public decimal TongBan => Customer.TongBan;

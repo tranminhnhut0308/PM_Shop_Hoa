@@ -446,18 +446,35 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>Ghi chú riêng của hóa đơn (yêu cầu riêng của khách...).</summary>
     [ObservableProperty] private string saleGhiChu = "";
 
-    [ObservableProperty] private decimal saleTotal;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TongNoSauThanhToanDonHang))]
+    private decimal saleTotal;
     [ObservableProperty] private decimal saleSubtotal;
     [ObservableProperty] private decimal saleDiscountInput;
     [ObservableProperty] private decimal saleDiscountAmount;
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TongNoSauThanhToanDonHang))]
     private decimal tienKhachDua = 0;
 
     [ObservableProperty]
     private decimal tienThoi = 0;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CoTienCanTruCongNo))]
+    private decimal tienCanTruCongNo = 0;
+
+    public bool CoTienCanTruCongNo => TienCanTruCongNo > 0;
+    public decimal TongNoSauThanhToanDonHang =>
+        (SelectedSaleCustomer is { Id: > 0 } kh ? kh.NoHienTai : 0m)
+        + Math.Max(0m, SaleTotal) - Math.Max(0m, TienKhachDua);
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TienCongNoForeground))]
     private decimal tienCongNo = 0;
+
+    public IBrush TienCongNoForeground => TienCongNo > 0m
+        ? Brush.Parse("#D64545")
+        : TienCongNo < 0m ? Brush.Parse("#15803D") : Brush.Parse("#163F38");
 
     [ObservableProperty]
     private string trangThaiThanhToan = "";
@@ -490,12 +507,12 @@ public partial class MainWindowViewModel : ObservableObject
 
     public bool CoNoKhachHangBan => SelectedSaleCustomer is { Id: > 0, NoHienTai: > 0 };
     public string NoKhachHangBanText => SelectedSaleCustomer is { Id: > 0, NoHienTai: > 0 }
-        ? $"Nợ: {SelectedSaleCustomer.NoHienTai:N0} đ"
+        ? $"Công nợ: {SelectedSaleCustomer.NoHienTai:N0} đ"
         : string.Empty;
 
-    public bool CoTraTruocKhachHangBan => SelectedSaleCustomer is { Id: > 0, SoDuTraTruoc: > 0 };
-    public string TraTruocKhachHangBanText => SelectedSaleCustomer is { Id: > 0, SoDuTraTruoc: > 0 }
-        ? $"Trả trước: {SelectedSaleCustomer.SoDuTraTruoc:N0} đ"
+    public bool CoTraTruocKhachHangBan => SelectedSaleCustomer is { Id: > 0, NoHienTai: < 0 };
+    public string TraTruocKhachHangBanText => SelectedSaleCustomer is { Id: > 0, NoHienTai: < 0 }
+        ? $"Công nợ: {SelectedSaleCustomer.NoHienTai:N0} đ"
         : string.Empty;
 
     /// <summary>
@@ -509,6 +526,7 @@ public partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(NoKhachHangBanText));
         OnPropertyChanged(nameof(CoTraTruocKhachHangBan));
         OnPropertyChanged(nameof(TraTruocKhachHangBanText));
+        OnPropertyChanged(nameof(TongNoSauThanhToanDonHang));
 
         // Đổi khách hàng phải đặt lại tiền khách đưa theo mặc định của loại khách mới,
         // không giữ số tiền của khách trước để tránh sai công nợ (Issue #102).
@@ -8307,26 +8325,40 @@ public partial class MainWindowViewModel : ObservableObject
     {
         var canTra = Math.Max(0, SaleTotal);
         var khachDua = Math.Max(0, TienKhachDua);
+        var coHoSoKhach = SelectedSaleCustomer is { Id: > 0 };
+        var noCu = coHoSoKhach
+            ? SelectedSaleCustomer!.NoHienTai
+            : 0m;
+        var tongNo = canTra + noCu;
 
         if (canTra <= 0)
         {
             TienThoi = 0;
+            TienCanTruCongNo = 0;
             TienCongNo = 0;
             TrangThaiThanhToan = "";
             return;
         }
 
-        if (khachDua > canTra)
+        TienCanTruCongNo = Math.Min(Math.Max(0m, khachDua - canTra), Math.Max(0m, noCu));
+        var congNoSau = tongNo - khachDua;
+        TienThoi = coHoSoKhach
+            ? (congNoSau < 0m ? 0m : Math.Max(0m, khachDua - tongNo))
+            : Math.Max(0m, khachDua - canTra);
+        TienCongNo = coHoSoKhach ? congNoSau : 0m;
+
+        if (TienCongNo < 0m)
         {
-            TienThoi = khachDua - canTra;
-            TienCongNo = 0;
-            TrangThaiThanhToan = "Đã thanh toán đủ - Tiền thối";
+            TrangThaiThanhToan = "Cửa hàng đang dư tiền khách";
+        }
+        else if (TienCongNo == 0m)
+        {
+            TrangThaiThanhToan = TienCanTruCongNo > 0
+                ? (TienThoi > 0 ? "Đã thanh toán đủ công nợ - Còn tiền thối" : "Đã thanh toán đủ công nợ")
+                : (TienThoi > 0 ? "Đã thanh toán đủ - Tiền thối" : "Đã thanh toán đủ");
         }
         else if (khachDua < canTra)
         {
-            TienThoi = 0;
-            TienCongNo = canTra - khachDua;
-
             if (LaKhachLe)
                 TrangThaiThanhToan = "Khách lẻ không được ghi nợ - cần thanh toán đủ";
             else if (khachDua == 0)
@@ -8336,9 +8368,7 @@ public partial class MainWindowViewModel : ObservableObject
         }
         else
         {
-            TienThoi = 0;
-            TienCongNo = 0;
-            TrangThaiThanhToan = "Đã thanh toán đủ";
+            TrangThaiThanhToan = "Thanh toán đơn hàng, còn công nợ cũ";
         }
 
         if (TienCongNo > 0)

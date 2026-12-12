@@ -278,12 +278,17 @@ public static class HoaDonPrintService
         if (receipt.HienThiCongNo)
         {
             DongTien(sb, "Nợ cũ", receipt.NoCu!.Value);
-            DongTien(sb, "Khách thanh toán", receipt.KhachDaThanhToan);
-            DongTien(sb, "Còn lại", receipt.ConNo, "debt");
-            DongTien(sb, "Tổng nợ", receipt.TongNo!.Value, "debt");
+            DongTien(sb, "Tổng nợ", receipt.NoCu!.Value + receipt.KhachCanTra, "debt");
+            DongTien(sb, "Khách đưa", receipt.TienThucNhan);
+            DongTien(sb, "Thanh toán đơn hàng", receipt.TienThanhToanDonHang);
 
             if (receipt.TienThoi > 0)
-                DongTien(sb, "Tiền thừa", receipt.TienThoi);
+                DongTien(sb, "Tiền thối", receipt.TienThoi);
+
+            if (receipt.TienDuCanTruCongNo > 0)
+                DongTien(sb, "Cấn trừ công nợ cũ", receipt.TienDuCanTruCongNo);
+
+            DongTien(sb, "Còn lại", receipt.TongNo!.Value, "debt");
         }
         else
         {
@@ -298,6 +303,9 @@ public static class HoaDonPrintService
 
             if (receipt.ConNo > 0)
                 DongTien(sb, "Công nợ còn lại", receipt.ConNo, "debt");
+
+            if (receipt.TienDuCanTruCongNo > 0)
+                DongTien(sb, "Tiền dư cấn trừ công nợ", -receipt.TienDuCanTruCongNo);
         }
 
         sb.Append("</div>");

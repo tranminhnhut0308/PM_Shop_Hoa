@@ -175,7 +175,7 @@
                     <StackPanel Spacing="2" VerticalAlignment="Center">
                       <TextBlock Text="SỐ TIỀN THANH TOÁN ĐỢT NÀY" FontSize="10.5"
                                  FontWeight="SemiBold" Foreground="#087F6E" />
-                      <TextBlock Text="(công nợ được trừ và phần trả trước nếu có)" FontSize="10"
+                      <TextBlock Text="(bao gồm phần tiền dư được cấn vào công nợ)" FontSize="10"
                                  Foreground="#7BA398" />
                     </StackPanel>
                     <TextBlock x:Name="TxtSoTienChiTiet" Grid.Column="1" Text="0 đ"
@@ -205,11 +205,6 @@
                              Foreground="#31534B" VerticalAlignment="Center" />
                   <TextBlock x:Name="TxtTienDu" Grid.Row="1" Grid.Column="1" Text="0 đ" FontSize="13"
                              FontWeight="SemiBold" Foreground="#8A5A00" VerticalAlignment="Center" />
-                  <TextBlock Grid.Row="2" Text="Số dư trả trước sau giao dịch" FontSize="12.5"
-                             Foreground="#31534B" VerticalAlignment="Center" />
-                  <TextBlock x:Name="TxtSoDuTraTruocSau" Grid.Row="2" Grid.Column="1" Text="0 đ"
-                             FontSize="13" FontWeight="SemiBold" Foreground="#087F6E"
-                             VerticalAlignment="Center" />
                 </Grid>
 
                 <StackPanel Spacing="8" Margin="0,4,0,0">

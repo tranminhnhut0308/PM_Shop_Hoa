@@ -18,6 +18,8 @@ internal class Program
         Console.OutputEncoding = System.Text.Encoding.UTF8;
         if (args.Contains("--verify-debt-refactor", StringComparer.OrdinalIgnoreCase))
             return DebtRefactorVerifier.Run();
+        if (args.Contains("--verify-customer-signed-balance", StringComparer.OrdinalIgnoreCase))
+            return DebtSnapshotVerifier.VerifySignedCustomerBalances() ? 0 : 1;
         if (args.Contains("--recalculate-debt-snapshots", StringComparer.OrdinalIgnoreCase))
         {
             var dryRun = args.Contains("--dry-run", StringComparer.OrdinalIgnoreCase);

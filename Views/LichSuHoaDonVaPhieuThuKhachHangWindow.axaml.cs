@@ -106,7 +106,6 @@ public partial class LichSuHoaDonVaPhieuThuKhachHangWindow : Window
             TotalPurchased.Text = $"{result.Summary.TongTienDaMua:N0} đ";
             TotalPaid.Text = $"{result.Summary.TongTienDaThanhToan:N0} đ";
             CurrentDebt.Text = $"{result.Summary.CongNoHienTai:N0} đ";
-            PrepaidBalance.Text = $"{result.Summary.SoDuTraTruoc:N0} đ";
 
             var firstDisplay = _totalCount == 0 || rows.Count == 0 ? 0 : firstIndex + 1;
             var lastDisplay = _totalCount == 0 || rows.Count == 0 ? 0 : Math.Min(firstIndex + rows.Count, _totalCount);

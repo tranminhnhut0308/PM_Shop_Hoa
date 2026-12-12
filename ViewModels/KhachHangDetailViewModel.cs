@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ShopHoa.Models;
@@ -60,6 +61,7 @@ public sealed partial class KhachHangDetailViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(TongTienDaMuaText))]
     [NotifyPropertyChangedFor(nameof(TongDaThanhToanText))]
     [NotifyPropertyChangedFor(nameof(TongCongNoText))]
+    [NotifyPropertyChangedFor(nameof(TongCongNoForeground))]
     [NotifyPropertyChangedFor(nameof(TongBanTruTraHangText))]
     [NotifyPropertyChangedFor(nameof(SoDuTraTruocText))]
     [NotifyPropertyChangedFor(nameof(NguonCongNoText))]
@@ -208,6 +210,7 @@ public sealed partial class KhachHangDetailViewModel : ObservableObject
         OnPropertyChanged(nameof(TongTienDaMuaText));
         OnPropertyChanged(nameof(TongDaThanhToanText));
         OnPropertyChanged(nameof(TongCongNoText));
+        OnPropertyChanged(nameof(TongCongNoForeground));
         OnPropertyChanged(nameof(SoDuTraTruocText));
         OnPropertyChanged(nameof(NguonCongNoText));
         OnPropertyChanged(nameof(CongNoDuong));
@@ -246,6 +249,7 @@ public sealed partial class KhachHangDetailViewModel : ObservableObject
         OnPropertyChanged(nameof(TongTienDaMuaText));
         OnPropertyChanged(nameof(TongDaThanhToanText));
         OnPropertyChanged(nameof(TongCongNoText));
+        OnPropertyChanged(nameof(TongCongNoForeground));
         OnPropertyChanged(nameof(SoDuTraTruocText));
         OnPropertyChanged(nameof(NguonCongNoText));
         OnPropertyChanged(nameof(CongNoDuong));
@@ -411,6 +415,17 @@ public sealed partial class KhachHangDetailViewModel : ObservableObject
         SnapshotTongHop is { TongSoGiaoDich: > 0 }
             ? FormatTien(SnapshotTongHop.CongNoHienTai)
             : ThongKe is null ? ChuaCo : FormatTien(ThongKe.TongConNoHienTai);
+
+    public IBrush TongCongNoForeground
+    {
+        get
+        {
+            var value = SnapshotTongHop is { TongSoGiaoDich: > 0 }
+                ? SnapshotTongHop.CongNoHienTai
+                : ThongKe?.TongConNoHienTai ?? 0m;
+            return Brush.Parse(value > 0m ? "#D64545" : value < 0m ? "#15803D" : "#163F38");
+        }
+    }
 
     public string SoHoaDonText =>
         ThongKe is null ? ChuaCo : $"{ThongKe.SoHoaDon:N0} hóa đơn";

@@ -357,13 +357,13 @@
               Foreground="#087F6E" />
           </Grid>
 
-          <!-- Nợ cũ / Tổng nợ (chỉ có khi hóa đơn gắn khách hàng trong database) -->
+          <!-- Công nợ khách hàng: trình bày theo mẫu phiếu bán hàng -->
           <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HienThiCongNo}">
             <TextBlock Text="Nợ cũ"
               Foreground="#61736E" />
             <TextBlock Grid.Column="1"
               Text="{Binding NoCu, StringFormat={}{0:N0} đ}"
-              Foreground="#263B35" />
+              Foreground="{Binding NoCuForeground}" />
           </Grid>
 
           <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HienThiCongNo}"
@@ -376,40 +376,21 @@
               Text="{Binding TongNo, StringFormat={}{0:N0} đ}"
               FontSize="15"
               FontWeight="Bold"
-              Foreground="#D64545" />
+              Foreground="{Binding TongNoForeground}" />
+          </Grid>
+
+          <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HienThiCongNo}">
+            <TextBlock Text="Khách thanh toán"
+              Foreground="#61736E" />
+            <TextBlock Grid.Column="1"
+              Text="{Binding TienThucNhan, StringFormat={}{0:N0} đ}"
+              Foreground="#263B35" />
           </Grid>
 
           <!-- Tiền khách trả trước / cấn trừ vào hóa đơn -->
-          <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HienThiTraTruoc}">
-            <TextBlock Text="Khách đã trả trước"
-              Foreground="#61736E" />
-            <TextBlock Grid.Column="1"
-              Text="{Binding SoDuTraTruocTruoc, StringFormat={}{0:N0} đ}"
-              Foreground="#087F6E"
-              FontWeight="SemiBold" />
-          </Grid>
 
-          <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HienThiTraTruoc}">
-            <TextBlock Text="Trừ từ trả trước"
-              Foreground="#61736E" />
-            <TextBlock Grid.Column="1"
-              Text="{Binding TienTraTruocSuDung, StringFormat=- {0:N0} đ}"
-              Foreground="#087F6E" />
-          </Grid>
-
-          <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HienThiTraTruoc}"
-            Margin="0,0,0,3">
-            <TextBlock Text="Còn lại trả trước"
-              FontWeight="SemiBold"
-              Foreground="#163F38" />
-            <TextBlock Grid.Column="1"
-              Text="{Binding SoDuTraTruocSau, StringFormat={}{0:N0} đ}"
-              FontWeight="Bold"
-              Foreground="#087F6E" />
-          </Grid>
-
-          <!-- Tiền khách đưa -->
-          <Grid ColumnDefinitions="*,Auto">
+          <!-- Tiền khách đưa: chỉ dùng cho khách lẻ / hóa đơn không có snapshot công nợ -->
+          <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding !HienThiCongNo}">
             <TextBlock Text="Tiền khách đưa"
               Foreground="#61736E" />
             <TextBlock Grid.Column="1"
@@ -418,7 +399,7 @@
           </Grid>
 
           <!-- Khách đã trả -->
-          <Grid ColumnDefinitions="*,Auto">
+          <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding !HienThiCongNo}">
             <TextBlock Text="Khách đã trả"
               Foreground="#61736E" />
             <TextBlock Grid.Column="1"
@@ -427,7 +408,7 @@
           </Grid>
 
           <!-- Tiền thối -->
-          <Grid ColumnDefinitions="*,Auto">
+          <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HienThiCongNo}">
             <TextBlock Text="Tiền thối"
               Foreground="#61736E" />
             <TextBlock Grid.Column="1"
@@ -435,8 +416,30 @@
               Foreground="#087F6E" />
           </Grid>
 
-          <!-- Công nợ -->
-          <Grid ColumnDefinitions="*,Auto">
+          <!-- Tiền dư được ưu tiên cấn trừ công nợ cũ -->
+          <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding CoTienDuCanTruCongNo}">
+            <TextBlock Text="Tiền dư cấn trừ công nợ"
+              FontWeight="SemiBold"
+              Foreground="#087F6E" />
+            <TextBlock Grid.Column="1"
+              Text="{Binding TienDuCanTruCongNo, StringFormat=- {0:N0} đ}"
+              FontWeight="Bold"
+              Foreground="#087F6E" />
+          </Grid>
+
+          <!-- Còn lại sau khi tiền thối đã được cấn trừ vào nợ cũ -->
+          <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HienThiCongNo}">
+            <TextBlock Text="Còn lại"
+              FontWeight="SemiBold"
+              Foreground="#61736E" />
+            <TextBlock Grid.Column="1"
+              Text="{Binding TongNo, StringFormat={}{0:N0} đ}"
+              FontWeight="Bold"
+              Foreground="#D64545" />
+          </Grid>
+
+          <!-- Công nợ của riêng hóa đơn / khách lẻ -->
+          <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding !HienThiCongNo}">
             <TextBlock Text="Công nợ"
               FontWeight="SemiBold"
               Foreground="#61736E" />

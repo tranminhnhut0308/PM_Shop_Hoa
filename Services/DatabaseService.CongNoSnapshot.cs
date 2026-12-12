@@ -500,7 +500,9 @@ public sealed partial class DatabaseService
 
         var duLieu = new DuLieuCongNoDoiTac
         {
-            SoDuTraTruocHienTai = Math.Max(0m, khach.SoDuTraTruoc)
+            // Customer prepaid is now part of the signed balance. Historical events remain preserved,
+            // but a recalculated customer snapshot must not retain a second balance.
+            SoDuTraTruocHienTai = 0m
         };
 
         // 1. Đọc phiếu thu công nợ chuẩn trong lich_su_thanh_toan_cong_no_khach_hang

@@ -40,7 +40,13 @@ public static class DebtSnapshotCalculator
         // Chuẩn hóa số dư đầu kỳ: không cho phép công nợ âm (nếu âm chuyển thành trả trước đầu kỳ).
         decimal congNo = soDuNoDauKy;
         decimal traTruoc = Math.Max(0m, soDuTraTruocDauKy);
-        if (congNo < 0m)
+        if (loaiThucTe == LoaiDoiTacCongNo.KhachHang)
+        {
+            // Legacy customer prepaid balance is folded into the single signed balance.
+            congNo -= traTruoc;
+            traTruoc = 0m;
+        }
+        else if (congNo < 0m)
         {
             traTruoc += -congNo;
             congNo = 0m;
@@ -68,7 +74,25 @@ public static class DebtSnapshotCalculator
             string nguonTien;
             var laPhatSinhNo = quyTac.LaChungTuPhatSinhNo(giaoDich.Loai);
 
-            if (giaoDich.SoDuTraTruocTaiThoiDiem.HasValue)
+            if (loaiThucTe == LoaiDoiTacCongNo.KhachHang)
+            {
+                if (laPhatSinhNo)
+                {
+                    var tongTien = Math.Max(0m, giaoDich.TongTienHoaDon);
+                    tongMua += tongTien;
+                    congNo = congNoTruoc + tongTien - tienThucTe;
+                    soTienThanhToanHienThi = tienThucTe;
+                    nguonTien = tienThucTe > 0m ? quyTac.MaNguonTienThucTe : string.Empty;
+                }
+                else
+                {
+                    congNo = congNoTruoc - tienThucTe;
+                    soTienThanhToanHienThi = tienThucTe;
+                    nguonTien = tienThucTe > 0m ? quyTac.MaNguonTienThucTe : string.Empty;
+                }
+                traTruoc = 0m;
+            }
+            else if (giaoDich.SoDuTraTruocTaiThoiDiem.HasValue)
             {
                 // Chế độ giữ biến động số dư trả trước tường minh (khi có sự kiện hoàn trả/điều chỉnh ngoài luồng).
                 var soDuTraTruocSau = Math.Max(0m, giaoDich.SoDuTraTruocTaiThoiDiem.Value);
@@ -294,13 +318,13 @@ public static class DebtSnapshotCalculator
         return new TongHopSnapshotCongNo
         {
             TongSoGiaoDich = danhSach.Count,
-            SoDuNoDauKy = Math.Max(0m, soDuNoDauKy),
-            SoDuTraTruocDauKy = Math.Max(0m, soDuTraTruocDauKy),
+            SoDuNoDauKy = soDuNoDauKy,
+            SoDuTraTruocDauKy = 0m,
             TongTienDaMua = danhSach.Where(x => x.LaHoaDon).Sum(x => x.TongTienHoaDon),
             TongTienDaThanhToan = tongThucTe,
             TongTienSuDungTraTruoc = tongTraTruoc,
-            CongNoHienTai = cuoi?.CongNoSau ?? Math.Max(0m, soDuNoDauKy),
-            SoDuTraTruoc = cuoi?.SoDuTraTruocSau ?? Math.Max(0m, soDuTraTruocDauKy)
+            CongNoHienTai = cuoi?.CongNoSau ?? soDuNoDauKy - Math.Max(0m, soDuTraTruocDauKy),
+            SoDuTraTruoc = 0m
         };
     }
 

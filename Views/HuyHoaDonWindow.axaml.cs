@@ -104,7 +104,7 @@ public partial class HuyHoaDonWindow : Window
         RbHoanTienChoKhach.Content =
             $"Hoàn tiền lại cho khách ({info.KhachDaThanhToan:N0} đ) — Tạo phiếu chi trong Sổ quỹ";
         RbChuyenKhachTraTruoc.Content =
-            $"Chuyển {info.KhachDaThanhToan:N0} đ thành khoản khách trả trước / cấn trừ công nợ";
+            $"Giữ {info.KhachDaThanhToan:N0} đ trong công nợ âm để cấn trừ đơn sau";
 
         if (!info.LaKhachCoHoSo)
         {

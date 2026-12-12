@@ -3385,7 +3385,7 @@ public sealed partial class DatabaseService
                     WHERE ls.khach_hang_id = {idExpression}
                 ),
                 (
-                    SELECT GREATEST(0, SUM(hdcn.con_no))
+                    SELECT SUM(hdcn.con_no)
                     FROM hoa_don_ban_hang hdcn
                     WHERE hdcn.khach_hang_id = {idExpression}
                       AND hdcn.trang_thai_hoa_don = 'HOAN_THANH'
@@ -3436,7 +3436,7 @@ public sealed partial class DatabaseService
              """;
 
         if (!coCotKiotViet)
-            return ($"GREATEST(0, {tienNoiBo})", tienBanNoiBo, tienBanTruTraNoiBo);
+            return ($"({tienNoiBo} - COALESCE((SELECT so_du_tra_truoc FROM khach_hang WHERE id = {idExpression}), 0))", tienBanNoiBo, tienBanTruTraNoiBo);
 
         // Số liệu KiotViet là tổng hợp của dữ liệu cũ. Khi đã có hóa đơn nội bộ
         // hợp lệ, không cộng tổng nợ import thêm lần nữa vào sổ cái nội bộ.
@@ -3468,7 +3468,7 @@ public sealed partial class DatabaseService
 
         var noSnapshot = $"""
             COALESCE((
-                SELECT sx_no.cong_no_sau
+                SELECT sx_no.cong_no_sau - COALESCE(sx_no.so_du_tra_truoc_sau, 0)
                 FROM lich_su_snapshot_cong_no_khach_hang sx_no
                 WHERE sx_no.khach_hang_id = {idExpression}
                 ORDER BY sx_no.thoi_gian DESC, sx_no.thu_tu_tinh DESC, sx_no.id DESC
@@ -3493,7 +3493,7 @@ public sealed partial class DatabaseService
             $"{tongBanSnapshot} - {TongTienTraHangSql(idExpression, coBangTraHang)}";
 
         return (
-            $"GREATEST(0, CASE WHEN {coSnapshot} THEN {noSnapshot} WHEN {coHoaDonNoiBo} THEN {tienNoiBo} WHEN (kh.co_du_lieu_kiotviet = 1 OR COALESCE(kh.no_can_thu_hien_tai, 0) > 0) THEN (COALESCE(kh.no_can_thu_hien_tai, 0) + {tienNoiBo}) ELSE {tienNoiBo} END)",
+            $"CASE WHEN {coSnapshot} THEN {noSnapshot} ELSE (CASE WHEN {coHoaDonNoiBo} THEN {tienNoiBo} WHEN (kh.co_du_lieu_kiotviet = 1 OR COALESCE(kh.no_can_thu_hien_tai, 0) <> 0) THEN (COALESCE(kh.no_can_thu_hien_tai, 0) + {tienNoiBo}) ELSE {tienNoiBo} END - COALESCE(kh.so_du_tra_truoc, 0)) END",
             $"CASE WHEN {coSnapshot} THEN {tongBanSnapshot} WHEN (kh.co_du_lieu_kiotviet = 1 OR COALESCE(kh.tong_ban, 0) > 0) THEN (COALESCE(kh.tong_ban, 0) + {tienBanNoiBo}) ELSE {tienBanNoiBo} END",
             $"CASE WHEN {coSnapshot} THEN {tongBanTruTraSnapshot} WHEN (kh.co_du_lieu_kiotviet = 1 OR COALESCE(kh.tong_ban_tru_tra_hang, 0) > 0) THEN (COALESCE(kh.tong_ban_tru_tra_hang, 0) + {tienBanTruTraNoiBo}) ELSE {tienBanTruTraNoiBo} END");
     }
@@ -3851,7 +3851,13 @@ public sealed partial class DatabaseService
     /// <summary>Lấy đầy đủ thông tin một khách hàng để mở vùng chi tiết / form sửa.</summary>
     public async Task<KhachHang?> GetKhachHangByIdAsync(uint customerId)
     {
-        const string sql = """
+        await EnsureDebtSnapshotSchemaAsync();
+        await EnsureHoaDonTrackingColumnsAsync();
+        var coBangTraHang = await HasBangTraHangAsync();
+        var coCotKiotViet = await DamBaoCotDuLieuKiotVietAsync();
+        var noHienTaiSql = TaoBieuThucTienKhachHang(coBangTraHang, "kh.id", coCotKiotViet).NoHienTai;
+
+        var sql = $"""
         SELECT
             kh.id AS Id,
             kh.ma_khach_hang AS MaKhachHang,
@@ -3875,6 +3881,8 @@ public sealed partial class DatabaseService
             kh.ngay_tao AS NgayTao,
             kh.ngay_cap_nhat AS NgayCapNhat,
             nkh.ten_nhom AS NhomKhachHang
+            ,COALESCE(kh.so_du_tra_truoc, 0) AS SoDuTraTruoc
+            ,{noHienTaiSql} AS NoHienTai
         FROM khach_hang kh
         LEFT JOIN nhom_khach_hang nkh
             ON nkh.id = kh.nhom_khach_hang_id
@@ -6531,6 +6539,7 @@ public sealed partial class DatabaseService
         var thuKhac = ToDecimal(header.ThuKhac);
         var daThanhToan = ToDecimal(header.KhachDaThanhToan);
         var conNo = ToDecimal(header.ConNo);
+        var tienDuCanTruCongNo = 0m;
         var trangThaiHoaDon = header.TrangThaiHoaDon?.ToString() ?? "HOAN_THANH";
         var daHuy = LaTrangThaiHoaDonDaHuy(trangThaiHoaDon);
 
@@ -6544,6 +6553,26 @@ public sealed partial class DatabaseService
             connection,
             (uint)header.HoaDonId,
             header.MaHoaDon?.ToString() ?? maCanTim);
+
+        // Khôi phục khoản cấn trừ khi mở lại hóa đơn cũ. Khoản này được ghi
+        // trong sổ công nợ với phiếu thu liên kết tới chính hóa đơn.
+        try
+        {
+            tienDuCanTruCongNo = await connection.ExecuteScalarAsync<decimal>(
+                """
+                SELECT COALESCE(SUM(ls.ghi_co), 0)
+                FROM lich_su_cong_no_khach_hang ls
+                INNER JOIN phieu_chi pc ON pc.ma_phieu_chi = ls.ma_chung_tu
+                WHERE pc.hoa_don_ban_hang_id = @HoaDonId
+                  AND ls.loai_giao_dich = 'THU_TIEN'
+                  AND ls.ghi_chu LIKE '%cấn trừ tiền dư%';
+                """,
+                new { HoaDonId = (uint)header.HoaDonId });
+        }
+        catch
+        {
+            // Hóa đơn ở database cũ có thể chưa có cột liên kết phiếu thu.
+        }
 
         decimal soDuTraTruocTruoc = 0m;
         decimal tienTraTruocSuDung = 0m;
@@ -6611,15 +6640,21 @@ public sealed partial class DatabaseService
             KhachCanTra = ToDecimal(header.KhachCanTra),
             KhachDaThanhToan = daThanhToan,
             ConNo = conNo,
-            NoCu = ToDecimalOrNull(header.NoCu),
-            TongNo = ToDecimalOrNull(header.TongNo),
+            NoCu = ToDecimalOrNull(header.NoCu) ?? 0m,
+            TongNo = ToDecimalOrNull(header.TongNo) ?? Math.Max(0m,
+                (ToDecimalOrNull(header.NoCu) ?? 0m) + ToDecimal(header.KhachCanTra)
+                - Math.Max(0m, daThanhToan - tienTraTruocSuDung)),
             SoDuTraTruocTruoc = soDuTraTruocTruoc,
             TienTraTruocSuDung = tienTraTruocSuDung,
             SoDuTraTruocSau = soDuTraTruocSau,
 
             // "Tiền khách đưa" = số tiền khách trả thực tế tại quầy (trừ phần cấn từ trả trước) + tiền thối
             TienKhachDua = Math.Max(0m, daThanhToan - tienTraTruocSuDung) + thuKhac,
+            TienThucNhan = Math.Max(0m, daThanhToan - tienTraTruocSuDung) + tienDuCanTruCongNo + thuKhac,
+            TienThanhToanDonHang = Math.Min(ToDecimal(header.KhachCanTra),
+                Math.Max(0m, daThanhToan - tienTraTruocSuDung)),
             TienThoi = thuKhac,
+            TienDuCanTruCongNo = tienDuCanTruCongNo,
 
             TrangThaiThanhToan = daHuy
                 ? "ĐÃ HỦY HÓA ĐƠN"
@@ -6761,40 +6796,31 @@ public sealed partial class DatabaseService
 
         // Tự động kiểm tra và cấn trừ số dư trả trước của khách hàng (nếu có công nợ)
         var tienCanTruTraTruoc = 0m;
-        var soDuTraTruocTruoc = 0m;
-        if (customer is not null && customer.Id > 0 && debtAmount > 0)
-        {
-            soDuTraTruocTruoc = await LaySoDuTraTruocKhachHangTrongGiaoDichAsync(connection, transaction, customer.Id);
-            if (soDuTraTruocTruoc > 0)
-            {
-                tienCanTruTraTruoc = Math.Min(debtAmount, soDuTraTruocTruoc);
-                debtAmount -= tienCanTruTraTruoc;
-                paymentStatus = debtAmount > 0 ? "CONG_NO" : "DA_THANH_TOAN";
-            }
-        }
 
         var khachHangId = customer?.Id ?? 0;
         var noCuTruocGiaoDich = 0m;
         var tongNoSauGiaoDich = 0m;
+        var tienDuCanTruCongNo = 0m;
 
         if (khachHangId > 0)
         {
-            const string currentDebtSql = """
-            SELECT COALESCE(
-                SUM(ghi_no - ghi_co),
-                0
-            )
-            FROM lich_su_cong_no_khach_hang
-            WHERE khach_hang_id = @KhachHangId
-            FOR UPDATE;
-            """;
+            var currentDebtSql = $"SELECT {TaoBieuThucTienKhachHang(false, "kh.id", false).NoHienTai} FROM khach_hang kh WHERE kh.id = @KhachHangId FOR UPDATE;";
 
             noCuTruocGiaoDich = await connection.ExecuteScalarAsync<decimal>(
                 currentDebtSql,
                 new { KhachHangId = khachHangId },
                 transaction);
 
-            tongNoSauGiaoDich = noCuTruocGiaoDich + debtAmount;
+            tongNoSauGiaoDich = noCuTruocGiaoDich + amountDue - cashReceived;
+            debtAmount = Math.Max(0m, tongNoSauGiaoDich);
+            paidAmount = Math.Min(amountDue, cashReceived + Math.Max(0m, -noCuTruocGiaoDich));
+            tienDuCanTruCongNo = Math.Min(
+                Math.Max(0m, cashReceived - amountDue),
+                Math.Max(0m, noCuTruocGiaoDich));
+            paymentStatus = debtAmount > 0m ? "CONG_NO" : "DA_THANH_TOAN";
+            changeAmount = tongNoSauGiaoDich < 0m
+                ? 0m
+                : Math.Max(0m, cashReceived - Math.Max(0m, noCuTruocGiaoDich + amountDue));
         }
 
         // Mã phiếu thu sổ quỹ sinh ra từ hóa đơn này (rỗng nếu khách trả 0 đồng).
@@ -6996,32 +7022,7 @@ public sealed partial class DatabaseService
                     now);
             }
 
-            if (tienCanTruTraTruoc > 0 && customer is not null)
-            {
-                var soDuTraTruocSau = soDuTraTruocTruoc - tienCanTruTraTruoc;
-                var maGdTraTruoc = await SinhMaGiaoDichTraTruocTrongGiaoDichAsync(
-                    connection,
-                    transaction,
-                    "CTKH",
-                    "lich_su_tra_truoc_khach_hang");
-
-                await GhiLichSuTraTruocKhachHangTrongGiaoDichAsync(
-                    connection,
-                    transaction,
-                    customer.Id,
-                    customer.MaKhachHang ?? "",
-                    maGdTraTruoc,
-                    "CAN_TRU_HOA_DON",
-                    "HOA_DON",
-                    invoiceCode,
-                    tienCanTruTraTruoc,
-                    soDuTraTruocTruoc,
-                    soDuTraTruocSau,
-                    "CAN_TRU",
-                    now,
-                    Session.CurrentUser?.HoTen ?? Session.CurrentUser?.TenDangNhap,
-                    $"Tự động cấn trừ số dư trả trước vào hóa đơn {invoiceCode}");
-            }
+            // Legacy prepaid history is retained for audit; new sales use signed customer debt only.
 
             // ============================================================
             // 2. CHI TIẾT HÓA ĐƠN
@@ -7112,7 +7113,7 @@ public sealed partial class DatabaseService
             // 4. NẾU CÓ CÔNG NỢ -> LƯU VÀO LỊCH SỬ CÔNG NỢ KHÁCH HÀNG
             // ============================================================
 
-            if (khachHangId > 0 && debtAmount > 0)
+            if (khachHangId > 0)
             {
                 const string debtSql = """
                 INSERT INTO lich_su_cong_no_khach_hang
@@ -7124,7 +7125,7 @@ public sealed partial class DatabaseService
                 VALUES
                 (
                     @KhachHangId, @ChiNhanhId, 'BAN_HANG', 'HOA_DON', @MaChungTu,
-                    @GhiNo, 0, @SoDu, @ThoiGian, @NguoiThucHienId, @GhiChu
+                    @GhiNo, @GhiCo, @SoDu, @ThoiGian, @NguoiThucHienId, @GhiChu
                 );
                 """;
 
@@ -7137,7 +7138,8 @@ public sealed partial class DatabaseService
 
                         MaChungTu = invoiceCode,
 
-                        GhiNo = debtAmount,
+                        GhiNo = amountDue,
+                        GhiCo = cashReceived,
                         SoDu = tongNoSauGiaoDich,
 
                         ThoiGian = now,
@@ -7164,13 +7166,28 @@ public sealed partial class DatabaseService
                 userId,
                 invoiceId,
                 invoiceCode,
-                paidAmount,
+                customer is not null ? cashReceived - changeAmount : paidAmount,
                 changeAmount,
                 debtAmount,
                 customer,
                 now,
                 coCotPhieuThuLienKet,
                 ChuanHoaPhuongThuc(phuongThucThanhToan));
+
+            if (tienDuCanTruCongNo > 0 && khachHangId > 0)
+            {
+                await GhiNhanCanTruCongNoCuTrongGiaoDichAsync(
+                    connection,
+                    transaction,
+                    khachHangId,
+                    branchId,
+                    maPhieuThu,
+                    tienDuCanTruCongNo,
+                    tongNoSauGiaoDich,
+                    now,
+                    userId,
+                    $"Tự động cấn trừ tiền dư hóa đơn {invoiceCode}");
+            }
 
             await LogSubAccountActivityAsync(
                 "Bán hàng",
@@ -7211,6 +7228,13 @@ public sealed partial class DatabaseService
             receipt.CanhBao.AddRange(canhBao);
 
             receipt.MaPhieuThu = maPhieuThu;
+            receipt.TienKhachDua = cashReceived;
+            receipt.TienThucNhan = cashReceived - changeAmount;
+            receipt.TienThanhToanDonHang = paidAmount;
+            receipt.TienThoi = changeAmount;
+            receipt.ThuKhac = changeAmount;
+            receipt.TienDuCanTruCongNo = tienDuCanTruCongNo;
+            receipt.TongNo = khachHangId > 0 ? tongNoSauGiaoDich : receipt.TongNo;
 
             return receipt;
         }
@@ -7234,6 +7258,40 @@ public sealed partial class DatabaseService
 
             throw;
         }
+    }
+
+    private static async Task GhiNhanCanTruCongNoCuTrongGiaoDichAsync(
+        MySqlConnection connection,
+        MySqlTransaction transaction,
+        uint khachHangId,
+        uint chiNhanhId,
+        string maPhieuThu,
+        decimal soTien,
+        decimal soDuSau,
+        DateTime thoiGian,
+        uint? nguoiThucHienId,
+        string ghiChu)
+    {
+        const string sql = """
+        INSERT INTO lich_su_cong_no_khach_hang
+        (khach_hang_id, chi_nhanh_id, loai_giao_dich, loai_chung_tu, ma_chung_tu,
+         ghi_no, ghi_co, so_du, thoi_gian, nguoi_thuc_hien_id, ghi_chu)
+        VALUES
+        (@KhachHangId, @ChiNhanhId, 'THU_TIEN', 'PHIEU_THU', @MaChungTu,
+         0, @GhiCo, @SoDu, @ThoiGian, @NguoiThucHienId, @GhiChu);
+        """;
+
+        await connection.ExecuteAsync(sql, new
+        {
+            KhachHangId = khachHangId,
+            ChiNhanhId = chiNhanhId,
+            MaChungTu = maPhieuThu,
+            GhiCo = soTien,
+            SoDu = soDuSau,
+            ThoiGian = thoiGian,
+            NguoiThucHienId = nguoiThucHienId,
+            GhiChu = ghiChu
+        }, transaction);
     }
 
     /// <summary>
@@ -7688,52 +7746,7 @@ public sealed partial class DatabaseService
                 new { KhachHangId = khachHangId },
                 transaction);
 
-            conNoHienTai = Math.Max(0m, conNoHienTai);
-            var tienThanhToanCongNo = Math.Min(soTien, conNoHienTai);
-            var tienThanhToanDu = Math.Max(0m, soTien - conNoHienTai);
-
-            const string countLedgerSql = """
-            SELECT COUNT(*)
-            FROM lich_su_cong_no_khach_hang
-            WHERE khach_hang_id = @KhachHangId;
-            """;
-
-            var soDongLedger = await connection.ExecuteScalarAsync<long>(
-                countLedgerSql,
-                new { KhachHangId = khachHangId },
-                transaction);
-
-            // Legacy invoices may not yet have a ledger row. Seed the actual open
-            // invoice balance once so a payment-only ledger cannot replace the
-            // existing invoice-debt fallback.
-            if (soDongLedger == 0)
-            {
-                var noHoaDonDauKy = hoaDons.Sum(hoaDon => Math.Max(0m, hoaDon.ConNo));
-                if (noHoaDonDauKy > 0)
-                {
-                    const string insertOpeningBalanceSql = """
-                    INSERT INTO lich_su_cong_no_khach_hang
-                    (khach_hang_id, chi_nhanh_id, loai_giao_dich, loai_chung_tu, ma_chung_tu,
-                     ghi_no, ghi_co, so_du, thoi_gian, nguoi_thuc_hien_id, ghi_chu)
-                    VALUES
-                    (@KhachHangId, @ChiNhanhId, 'GHI_NO', 'DIEU_CHINH', NULL,
-                     @GhiNo, 0, @SoDu, @ThoiGian, NULL, @GhiChu);
-                    """;
-
-                    await connection.ExecuteAsync(
-                        insertOpeningBalanceSql,
-                        new
-                        {
-                            KhachHangId = khachHangId,
-                            ChiNhanhId = chiNhanhCuaKhach,
-                            GhiNo = noHoaDonDauKy,
-                            SoDu = noHoaDonDauKy,
-                            ThoiGian = now,
-                            GhiChu = "Số dư công nợ đầu kỳ từ các hóa đơn còn nợ hiện có."
-                        },
-                        transaction);
-                }
-            }
+            var tienThanhToanCongNo = Math.Min(soTien, Math.Max(0m, conNoHienTai));
 
             var maPhieuThu = await SinhMaPhieuThuTrongGiaoDichAsync(connection, transaction);
             await GhiPhieuThuKhachHangTrongGiaoDichAsync(
@@ -7786,55 +7799,27 @@ public sealed partial class DatabaseService
                 soHoaDon++;
             }
 
-            if (conLai > 0)
+            var soTienChuaPhanBo = Math.Max(0m, soTien - tongDaThuHoaDon);
+            if (soTienChuaPhanBo > 0)
             {
                 await GhiNhanThuNoKhongTheoHoaDonTrongGiaoDichAsync(
                     connection,
                     transaction,
                     khachHangId,
                     chiNhanhCuaKhach,
-                    conLai,
+                    soTienChuaPhanBo,
                     ghiChu,
                     now,
                     userId,
                     maPhieuThu);
 
-                tongDaThuHoaDon += conLai;
+                tongDaThuHoaDon += soTienChuaPhanBo;
             }
 
-            var soDuTraTruocTruoc = await LaySoDuTraTruocKhachHangTrongGiaoDichAsync(connection, transaction, khachHangId);
-            var soDuTraTruocSau = soDuTraTruocTruoc;
-
-            if (tienThanhToanDu > 0)
-            {
-                soDuTraTruocSau = soDuTraTruocTruoc + tienThanhToanDu;
-                var maGdTraTruoc = await SinhMaGiaoDichTraTruocTrongGiaoDichAsync(
-                    connection,
-                    transaction,
-                    "TTDU-KH",
-                    "lich_su_tra_truoc_khach_hang");
-
-                await GhiLichSuTraTruocKhachHangTrongGiaoDichAsync(
-                    connection,
-                    transaction,
-                    khachHangId,
-                    khach.MaKhachHang ?? "",
-                    maGdTraTruoc,
-                    "THANH_TOAN_DU",
-                    "PHIEU_THU",
-                    maPhieuThu,
-                    tienThanhToanDu,
-                    soDuTraTruocTruoc,
-                    soDuTraTruocSau,
-                    ChuanHoaPhuongThuc(phuongThucThanhToan),
-                    now,
-                    Session.CurrentUser?.HoTen ?? Session.CurrentUser?.TenDangNhap,
-                    string.IsNullOrWhiteSpace(ghiChu)
-                        ? $"Khách hàng thanh toán dư {tienThanhToanDu:N0} đ qua phiếu thu {maPhieuThu}"
-                        : $"Khách hàng thanh toán dư {tienThanhToanDu:N0} đ qua phiếu thu {maPhieuThu}. {ghiChu.Trim()}");
-            }
-
-            var congNoSau = Math.Max(0m, conNoHienTai - soTien);
+            var soDuTraTruocTruoc = 0m;
+            var soDuTraTruocSau = 0m;
+            var tienThanhToanDu = Math.Max(0m, soTien - Math.Max(0m, conNoHienTai));
+            var congNoSau = conNoHienTai - soTien;
 
             const string insertPaymentHistorySql = """
             INSERT INTO lich_su_thanh_toan_cong_no_khach_hang
