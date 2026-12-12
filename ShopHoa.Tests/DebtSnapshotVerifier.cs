@@ -190,24 +190,40 @@ internal static class DebtSnapshotVerifier
 
     public static bool VerifySignedCustomerBalances()
     {
-        var overpaid = DebtSnapshotCalculator.TinhLai(
-            new[] { HD("HD-OVER", Ngay1, 300_000m), TT("PT-OVER", Ngay2, 2_000_000m) },
-            soDuNoDauKy: 1_500_000m);
-        var oldCredit = DebtSnapshotCalculator.TinhLai(
-            new[] { HD("HD-CREDIT", Ngay1, 200_000m) },
-            soDuNoDauKy: -500_000m);
-        var zero = DebtSnapshotCalculator.TinhLai(
-            new[] { HD("HD-ZERO", Ngay1, 200_000m), TT("PT-ZERO", Ngay2, 200_000m) });
-        var migratedOpening = DebtSnapshotCalculator.TinhLai(
-            Array.Empty<GiaoDichCongNo>(), soDuNoDauKy: 1_000_000m, soDuTraTruocDauKy: 300_000m);
-        return KiemTra(overpaid.CongNoCuoi == -200_000m
-                       && oldCredit.CongNoCuoi == -300_000m
-                       && zero.CongNoCuoi == 0m
-                       && migratedOpening.CongNoCuoi == 700_000m
-                       && overpaid.SoDuTraTruocCuoi == 0m
-                       && oldCredit.SoDuTraTruocCuoi == 0m
-                       && migratedOpening.SoDuTraTruocCuoi == 0m,
-            "Customer balance must preserve negative, positive and zero values in the single signed balance.");
+        static decimal Calc(decimal opening, params GiaoDichCongNo[] events) =>
+            DebtSnapshotCalculator.TinhLai(events,
+                soDuNoDauKy: opening,
+                loaiDoiTac: LoaiDoiTacCongNo.KhachHang).CongNoCuoi;
+
+        // Cases 3 and 6 intentionally cover the same arithmetic via sale payment vs full order checkout.
+        var test1 = Calc(1_500_000m, HD("T1", Ngay1, 300_000m));
+        var test2 = Calc(1_500_000m, HD("T2", Ngay1, 300_000m), TT("T2-P", Ngay2, 1_000_000m));
+        var test3 = Calc(1_500_000m, HD("T3", Ngay1, 300_000m), TT("T3-P", Ngay2, 2_000_000m));
+        var test4 = Calc(-500_000m, HD("T4", Ngay1, 200_000m));
+        var test5 = Calc(1_500_000m, HD("T5", Ngay1, 300_000m), TT("T5-P", Ngay2, 1_800_000m));
+        var test6 = Calc(1_500_000m, HD("T6", Ngay1, 300_000m), TT("T6-P", Ngay2, 2_000_000m));
+        var test7 = Calc(-500_000m, HD("T7-1", Ngay1, 200_000m), HD("T7-2", Ngay2, 150_000m));
+        var test8 = Calc(1_000_000m, TT("T8-P", Ngay1, 400_000m));
+        var test9 = Calc(500_000m, TT("T9-RETURN", Ngay1, 200_000m));
+        var migratedOpening = Calc(1_000_000m);
+        var legacyOpening = DebtSnapshotCalculator.TinhLai(Array.Empty<GiaoDichCongNo>(),
+            soDuNoDauKy: 1_000_000m, soDuTraTruocDauKy: 300_000m,
+            loaiDoiTac: LoaiDoiTacCongNo.KhachHang);
+
+        var root = TimThuMucGocRepo();
+        var snapshotSql = File.ReadAllText(Path.Combine(root, "Services", "DatabaseService.CongNoSnapshot.cs"));
+        var unifiedReads = snapshotSql.Contains("(s.cong_no_sau - COALESCE(s.so_du_tra_truoc_sau, 0)) AS CongNoSau", StringComparison.Ordinal)
+                           && snapshotSql.Contains("cong_no_sau - COALESCE(so_du_tra_truoc_sau, 0)", StringComparison.Ordinal);
+
+        return KiemTra(test1 == 1_800_000m && test2 == 800_000m
+                       && test3 == -200_000m && test4 == -300_000m
+                       && test5 == 0m && test6 == -200_000m
+                       && test7 == -150_000m && test8 == 600_000m
+                       && test9 == 300_000m && migratedOpening == 1_000_000m
+                       && legacyOpening.CongNoCuoi == 700_000m
+                       && legacyOpening.SoDuTraTruocCuoi == 0m
+                       && unifiedReads,
+            $"Signed debt regression tests failed: T1={test1}, T2={test2}, T3={test3}, T4={test4}, T5={test5}, T6={test6}, T7={test7}, T8={test8}, T9={test9}, legacy={legacyOpening.CongNoCuoi}, readsUnified={unifiedReads}.");
     }
 
     private static bool VerifyScenario4PrepaidInvoice()

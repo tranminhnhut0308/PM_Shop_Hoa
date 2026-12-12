@@ -506,6 +506,10 @@ public partial class MainWindowViewModel : ObservableObject
     public bool LaKhachLe => SelectedSaleCustomer is null || SelectedSaleCustomer.Id == 0;
 
     public bool CoNoKhachHangBan => SelectedSaleCustomer is { Id: > 0, NoHienTai: > 0 };
+    public decimal NoCuSaleKhachHang => SelectedSaleCustomer is { Id: > 0 } kh ? kh.NoHienTai : 0m;
+    public IBrush NoCuSaleKhachHangForeground => NoCuSaleKhachHang > 0m
+        ? Brush.Parse("#D64545")
+        : NoCuSaleKhachHang < 0m ? Brush.Parse("#15803D") : Brush.Parse("#163F38");
     public string NoKhachHangBanText => SelectedSaleCustomer is { Id: > 0, NoHienTai: > 0 }
         ? $"Công nợ: {SelectedSaleCustomer.NoHienTai:N0} đ"
         : string.Empty;
@@ -523,6 +527,8 @@ public partial class MainWindowViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(LaKhachLe));
         OnPropertyChanged(nameof(CoNoKhachHangBan));
+        OnPropertyChanged(nameof(NoCuSaleKhachHang));
+        OnPropertyChanged(nameof(NoCuSaleKhachHangForeground));
         OnPropertyChanged(nameof(NoKhachHangBanText));
         OnPropertyChanged(nameof(CoTraTruocKhachHangBan));
         OnPropertyChanged(nameof(TraTruocKhachHangBanText));

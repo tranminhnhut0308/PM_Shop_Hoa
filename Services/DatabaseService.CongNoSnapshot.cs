@@ -1181,7 +1181,7 @@ public sealed partial class DatabaseService
                    tien_tra_truoc_su_dung AS TienTraTruocSuDung,
                    nguon_tien_tt AS NguonTienThanhToan,
                    cong_no_truoc AS CongNoTruoc,
-                   cong_no_sau AS CongNoSau,
+                   (cong_no_sau - COALESCE(so_du_tra_truoc_sau, 0)) AS CongNoSau,
                    so_du_tra_truoc_truoc AS SoDuTraTruocTruoc,
                    so_du_tra_truoc_sau AS SoDuTraTruocSau,
                    COALESCE(ghi_chu, '') AS GhiChu
@@ -1340,7 +1340,7 @@ public sealed partial class DatabaseService
                      THEN LEAST(GREATEST(0, s.tong_tien_hoa_don), s.so_tien_thanh_toan)
                      ELSE LEAST(s.so_tien_thanh_toan, s.cong_no_truoc)
                 END AS NoGiam,
-                s.cong_no_sau AS CongNoSau,
+                (s.cong_no_sau - COALESCE(s.so_du_tra_truoc_sau, 0)) AS CongNoSau,
                 s.so_du_tra_truoc_sau AS SoDuTraTruocSau,
                 CAST(COALESCE(s.nguon_tien_tt, '') AS CHAR(50)) COLLATE utf8mb4_unicode_ci AS NguonTienCode,
                 CAST(COALESCE(s.nguon_giao_dich, '') AS CHAR(50)) COLLATE utf8mb4_unicode_ci AS NguonGiaoDich,
@@ -1862,9 +1862,12 @@ public sealed partial class DatabaseService
             """,
             new { Id = doiTacId });
 
+        var congNoSauSql = laKhachHang
+            ? "cong_no_sau - COALESCE(so_du_tra_truoc_sau, 0)"
+            : "cong_no_sau";
         var last = await connection.QueryFirstOrDefaultAsync<(decimal CongNoSau, decimal SoDuTraTruocSau)?>(
             $"""
-            SELECT cong_no_sau AS CongNoSau,
+            SELECT ({congNoSauSql}) AS CongNoSau,
                    so_du_tra_truoc_sau AS SoDuTraTruocSau
             FROM {bang}
             WHERE {cot} = @Id
@@ -1880,7 +1883,8 @@ public sealed partial class DatabaseService
             TongTienDaThanhToan = agg.TongTienDaThanhToan,
             TongTienSuDungTraTruoc = agg.TongTienSuDungTraTruoc,
             CongNoHienTai = last?.CongNoSau ?? 0m,
-            SoDuTraTruoc = last?.SoDuTraTruocSau ?? 0m
+            // Customer legacy prepaid is represented as a negative signed balance now.
+            SoDuTraTruoc = 0m
         };
     }
 

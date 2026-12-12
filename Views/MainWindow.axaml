@@ -2449,7 +2449,7 @@
                 </Grid>
 
                 <Grid ColumnDefinitions="*,Auto" Margin="0,2,0,0">
-                  <TextBlock Text="Khách cần trả" Foreground="#163F38" FontWeight="Bold" FontSize="13.5" VerticalAlignment="Center" />
+                  <TextBlock Text="Hóa đơn" Foreground="#163F38" FontWeight="Bold" FontSize="13.5" VerticalAlignment="Center" />
                   <TextBlock Grid.Column="1"
                              Text="{Binding SaleTotal, StringFormat={}{0:N0} đ}"
                              Foreground="#087F6E" FontWeight="Bold" FontSize="16" />
@@ -2472,7 +2472,7 @@
 
                 <StackPanel Spacing="6">
                   <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Text="Tiền khách đưa" Foreground="#163F38" FontWeight="SemiBold"
+                    <TextBlock Text="Thanh toán" Foreground="#163F38" FontWeight="SemiBold"
                                VerticalAlignment="Center" FontSize="12.5" />
                     <controls:MoneyTextBox Grid.Column="1" Width="150" Height="36"
                                            FontSize="15" FontWeight="Bold"
@@ -2509,6 +2509,12 @@
 
                 <Border Height="1" Background="#D5EAE4" Margin="0,1" />
 
+                <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding CoNoKhachHangBan}">
+                  <TextBlock Text="Công nợ cũ của khách" Foreground="#61736E" FontSize="12" />
+                  <TextBlock Grid.Column="1" Text="{Binding NoCuSaleKhachHang, StringFormat={}{0:N0} đ}"
+                             Foreground="{Binding NoCuSaleKhachHangForeground}" FontWeight="SemiBold" FontSize="12.5" />
+                </Grid>
+
                 <Grid ColumnDefinitions="*,Auto">
                   <TextBlock Text="Tiền thối" Foreground="#61736E" FontSize="12" />
                   <TextBlock Grid.Column="1"
@@ -2530,13 +2536,6 @@
                              Foreground="{Binding TienCongNoForeground}" FontWeight="Bold" FontSize="12.5" />
                 </Grid>
 
-                <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Text="Công nợ" Foreground="#61736E" FontSize="12" />
-                  <TextBlock Grid.Column="1"
-                             Text="{Binding TienCongNo, StringFormat={}{0:N0} đ}"
-                             Foreground="{Binding TienCongNoForeground}" FontWeight="Bold" FontSize="12.5" />
-                </Grid>
-
                 <TextBlock Text="{Binding TrangThaiThanhToan}"
                            Foreground="#087F6E" FontWeight="SemiBold"
                            HorizontalAlignment="Right" FontSize="11" TextWrapping="Wrap" />
@@ -2544,7 +2543,7 @@
                 <Border Height="1" Background="#D5EAE4" />
 
                 <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Text="Tổng tiền" Foreground="#163F38" FontWeight="Bold" FontSize="15" />
+                  <TextBlock Text="Tổng tiền hóa đơn" Foreground="#163F38" FontWeight="Bold" FontSize="15" />
                   <TextBlock Grid.Column="1"
                              Text="{Binding SaleTotal, StringFormat={}{0:N0} đ}"
                              Foreground="#087F6E" FontWeight="Bold" FontSize="15" />
