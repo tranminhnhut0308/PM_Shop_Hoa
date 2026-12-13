@@ -164,6 +164,13 @@ public sealed partial class DatabaseService
         uint doiTacId,
         DateTime? tuThoiDiem)
     {
+        // MySQL DATETIME lưu theo giây, nhưng DateTime.Now có phần milliseconds.
+        // Không làm tròn mốc sẽ khiến giao dịch vừa lưu bị loại khỏi
+        // SnapshotCanCapNhat (thoiGian < tuThoiDiem) và timeline không cập nhật.
+        tuThoiDiem = tuThoiDiem.HasValue
+            ? tuThoiDiem.Value.AddTicks(-(tuThoiDiem.Value.Ticks % TimeSpan.TicksPerSecond))
+            : null;
+
         var loaiDoiTac = laKhachHang ? LoaiDoiTacCongNo.KhachHang : LoaiDoiTacCongNo.NhaCungCap;
         var duLieu = laKhachHang
             ? await DocDuLieuCongNoKhachHangAsync(connection, transaction, doiTacId)
@@ -369,6 +376,7 @@ public sealed partial class DatabaseService
         public bool DoanhSoDaGhiNhan { get; set; }
         public decimal PhanBoPhieuThu { get; set; }
         public decimal CanTruTraTruoc { get; set; }
+        public decimal TienThuTaiQuay { get; set; }
     }
 
     private sealed class PhieuNhapSnapshotRow
@@ -725,6 +733,16 @@ public sealed partial class DatabaseService
                          AND CONVERT(lt.loai_giao_dich USING utf8mb4) COLLATE utf8mb4_unicode_ci
                                = _utf8mb4'CAN_TRU_HOA_DON' COLLATE utf8mb4_unicode_ci
                    ), 0) AS CanTruTraTruoc
+                   ,
+                   COALESCE((
+                       SELECT SUM(pc.so_tien)
+                       FROM phieu_chi pc
+                       WHERE pc.hoa_don_ban_hang_id = hd.id
+                         AND CONVERT(COALESCE(pc.trang_thai, 'HOAN_THANH') USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                             = _utf8mb4'HOAN_THANH' COLLATE utf8mb4_unicode_ci
+                         AND CONVERT(COALESCE(pc.noi_dung, '') USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                             LIKE _utf8mb4'Thu tiền bán hàng - hóa đơn%' COLLATE utf8mb4_unicode_ci
+                   ), 0) AS TienThuTaiQuay
             FROM hoa_don_ban_hang hd
             WHERE hd.khach_hang_id=@Id
               AND CONVERT(COALESCE(hd.trang_thai_hoa_don,'HOAN_THANH') USING utf8mb4) COLLATE utf8mb4_unicode_ci
@@ -749,7 +767,9 @@ public sealed partial class DatabaseService
             }
             else
             {
-                tienMatTaiQuay = Math.Max(0m, hd.DaThanhToanGoc - hd.PhanBoPhieuThu - hd.CanTruTraTruoc);
+                tienMatTaiQuay = hd.TienThuTaiQuay > 0m
+                    ? hd.TienThuTaiQuay
+                    : Math.Max(0m, hd.DaThanhToanGoc - hd.PhanBoPhieuThu - hd.CanTruTraTruoc);
             }
 
             if (!hd.DoanhSoDaGhiNhan)

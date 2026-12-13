@@ -20,6 +20,22 @@ internal class Program
             return DebtRefactorVerifier.Run();
         if (args.Contains("--verify-sale-payment-calculator", StringComparer.OrdinalIgnoreCase))
             return ThanhToanBanHangCalculatorVerifier.Run();
+        if (args.Contains("--verify-customer-refresh-test01", StringComparer.OrdinalIgnoreCase))
+        {
+            var configService = new DatabaseConfigService();
+            var config = configService.Load();
+            var csb = new MySqlConnectionStringBuilder
+            {
+                Server = config.Server,
+                Port = (uint)config.Port,
+                Database = config.Database,
+                UserID = config.User,
+                Password = config.Password,
+                SslMode = MySqlSslMode.None,
+                CharacterSet = "utf8mb4"
+            };
+            return await CustomerRefreshVerifier.RunAsync(csb.ConnectionString);
+        }
         if (args.Contains("--verify-customer-signed-balance", StringComparer.OrdinalIgnoreCase))
             return DebtSnapshotVerifier.VerifySignedCustomerBalances() ? 0 : 1;
         if (args.Contains("--recalculate-debt-snapshots", StringComparer.OrdinalIgnoreCase))
@@ -2144,6 +2160,8 @@ internal class Program
                 """
                 INSERT INTO hoa_don_ban_hang (ma_hoa_don, khach_hang_id, chi_nhanh_id, nguoi_ban_id, thoi_gian_ban,
                     tong_tien_hang, giam_gia, khach_can_tra, khach_da_thanh_toan, con_no,
+                    cong_no_da_ghi_nhan,
+                    cong_no_da_ghi_nhan,
                     trang_thai_thanh_toan, trang_thai_hoa_don, ghi_chu)
                 VALUES (@MaHd, @KhId, 1, 1, NOW(),
                     1000000, 0, 1000000, 0, 1000000,
@@ -3130,6 +3148,7 @@ internal class Program
             """
             INSERT INTO hoa_don_ban_hang (ma_hoa_don, khach_hang_id, chi_nhanh_id, nguoi_ban_id, thoi_gian_ban,
                 tong_tien_hang, giam_gia, khach_can_tra, khach_da_thanh_toan, con_no,
+                cong_no_da_ghi_nhan,
                 trang_thai_thanh_toan, trang_thai_hoa_don, ghi_chu)
             VALUES (@MaHd, NULL, 1, 1, NOW(),
                 500000, 0, 500000, 500000, 0,
@@ -7693,9 +7712,10 @@ internal class Program
                         """
                         INSERT INTO hoa_don_ban_hang (ma_hoa_don, khach_hang_id, chi_nhanh_id, nguoi_ban_id, thoi_gian_ban,
                             tong_tien_hang, giam_gia, khach_can_tra, khach_da_thanh_toan, con_no,
+                            cong_no_da_ghi_nhan,
                             trang_thai_thanh_toan, trang_thai_hoa_don, ghi_chu)
                         VALUES (@MaHd, @KhId, 1, 1, NOW(),
-                            @No, 0, @No, 0, @No,
+                            @No, 0, @No, 0, @No, 0,
                             'CHUA_THANH_TOAN', 'HOAN_THANH', 'Hóa đơn nợ ban đầu test 144');
                         """,
                         new { MaHd = hdTestCode, KhId = khId, No = noBanDau });

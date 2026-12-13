@@ -277,8 +277,7 @@ public static class HoaDonPrintService
 
         if (receipt.HienThiCongNo)
         {
-            if (receipt.CoNoCuDuong)
-                DongTien(sb, "Nợ cũ", receipt.NoCu!.Value);
+            DongTien(sb, "Nợ cũ", receipt.NoCu!.Value);
             if (receipt.CoSoDuTraTruocDauHoaDon)
                 DongTien(sb, "Số dư trả trước", -receipt.SoDuTraTruocDauHoaDon);
 

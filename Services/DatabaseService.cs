@@ -7209,7 +7209,10 @@ public sealed partial class DatabaseService
                         MaChungTu = invoiceCode,
 
                         GhiNo = amountDue,
-                        GhiCo = cashReceived,
+                        // cashReceived bao gồm cả phần cấn trừ công nợ cũ.
+                        // Chỉ ghi phần còn lại vào dòng hóa đơn; phần cấn trừ
+                        // được ghi riêng ở bước tiếp theo để không trừ hai lần.
+                        GhiCo = Math.Max(0m, cashReceived - tienDuCanTruCongNo),
                         SoDu = tongNoSauGiaoDich,
 
                         ThoiGian = now,
@@ -7818,11 +7821,11 @@ public sealed partial class DatabaseService
 
             var tienThanhToanCongNo = Math.Min(soTien, Math.Max(0m, conNoHienTai));
 
-            var maPhieuThu = await SinhMaPhieuThuTrongGiaoDichAsync(connection, transaction);
-            await GhiPhieuThuKhachHangTrongGiaoDichAsync(
+            var maPhieuThuDeXuat = await SinhMaPhieuThuTrongGiaoDichAsync(connection, transaction);
+            var maPhieuThu = await GhiPhieuThuKhachHangTrongGiaoDichAsync(
                 connection,
                 transaction,
-                maPhieuThu,
+                maPhieuThuDeXuat,
                 chiNhanhCuaKhach,
                 tenKhach,
                 soTien,
@@ -8022,7 +8025,7 @@ public sealed partial class DatabaseService
             transaction);
     }
 
-    private async Task GhiPhieuThuKhachHangTrongGiaoDichAsync(
+    private async Task<string> GhiPhieuThuKhachHangTrongGiaoDichAsync(
         MySqlConnection connection,
         MySqlTransaction transaction,
         string maPhieu,
@@ -8063,23 +8066,47 @@ public sealed partial class DatabaseService
                @NguoiTaoId, @TrangThai);
               """;
 
-        await connection.ExecuteAsync(
-            insertPhieuSql,
-            new
+        var soThuTu = maPhieu.Length > 2
+            && int.TryParse(maPhieu.Substring(2), NumberStyles.None, CultureInfo.InvariantCulture, out var parsed)
+                ? parsed
+                : 0;
+
+        for (var i = 0; i < 100; i++)
+        {
+            try
             {
-                MaPhieu = maPhieu,
-                ChiNhanhId = chiNhanhId,
-                NhomChiPhiId = idNhomThuKhachHang,
-                SoTien = soTien,
-                PhuongThuc = ChuanHoaPhuongThuc(phuongThucThanhToan),
-                NoiDung = noiDung,
-                NguoiNopNhan = Truncate150(tenKhach),
-                GhiChu = ghiChuPhieu,
-                ThoiGian = now,
-                NguoiTaoId = userId,
-                TrangThai = TrangThaiPhieuHoanThanh
-            },
-            transaction);
+                await connection.ExecuteAsync(
+                    insertPhieuSql,
+                    new
+                    {
+                        MaPhieu = maPhieu,
+                        ChiNhanhId = chiNhanhId,
+                        NhomChiPhiId = idNhomThuKhachHang,
+                        SoTien = soTien,
+                        PhuongThuc = ChuanHoaPhuongThuc(phuongThucThanhToan),
+                        NoiDung = noiDung,
+                        NguoiNopNhan = Truncate150(tenKhach),
+                        GhiChu = ghiChuPhieu,
+                        ThoiGian = now,
+                        NguoiTaoId = userId,
+                        TrangThai = TrangThaiPhieuHoanThanh
+                    },
+                    transaction);
+
+                return maPhieu;
+            }
+            catch (MySqlException ex) when (
+                ex.Number == 1062
+                && (ex.Message.Contains("ma_phieu_chi", StringComparison.OrdinalIgnoreCase)
+                    || ex.Message.Contains("uk_phieu_chi_ma", StringComparison.OrdinalIgnoreCase)))
+            {
+                soThuTu++;
+                maPhieu = "PT" + soThuTu.ToString("D4", CultureInfo.InvariantCulture);
+            }
+        }
+
+        throw new InvalidOperationException(
+            $"Không thể cấp mã phiếu thu duy nhất sau 100 lần thử (bắt đầu từ {maPhieu}).");
     }
 
     private static string GhiChuThuNo(string? ghiChu, string maPhieuThu)
@@ -9804,27 +9831,49 @@ public sealed partial class DatabaseService
               );
               """;
 
-        await connection.ExecuteAsync(
-            sql,
-            new
-            {
-                MaPhieu = maPhieu,
-                ChiNhanhId = branchId,
-                NhomChiPhiId = idNhomThuKhachHang,
-                SoTien = paidAmount,
-                PhuongThuc = phuongThucThanhToan,
-                NoiDung = $"Thu tiền bán hàng - hóa đơn {invoiceCode}",
-                NguoiNopNhan = Truncate150(customer?.TenKhachHang),
-                GhiChu = ghiChu,
-                ThoiGian = thoiGian,
-                NguoiTaoId = userId,
-                TrangThai = TrangThaiPhieuHoanThanh,
-                HoaDonId = invoiceId,
-                MaHoaDon = invoiceCode
-            },
-            transaction);
+        var soThuTu = maPhieu.Length > 2
+            && int.TryParse(maPhieu.Substring(2), NumberStyles.None, CultureInfo.InvariantCulture, out var parsed)
+                ? parsed
+                : 0;
 
-        return maPhieu;
+        for (var i = 0; i < 100; i++)
+        {
+            try
+            {
+                await connection.ExecuteAsync(
+                    sql,
+                    new
+                    {
+                        MaPhieu = maPhieu,
+                        ChiNhanhId = branchId,
+                        NhomChiPhiId = idNhomThuKhachHang,
+                        SoTien = paidAmount,
+                        PhuongThuc = phuongThucThanhToan,
+                        NoiDung = $"Thu tiền bán hàng - hóa đơn {invoiceCode}",
+                        NguoiNopNhan = Truncate150(customer?.TenKhachHang),
+                        GhiChu = ghiChu,
+                        ThoiGian = thoiGian,
+                        NguoiTaoId = userId,
+                        TrangThai = TrangThaiPhieuHoanThanh,
+                        HoaDonId = invoiceId,
+                        MaHoaDon = invoiceCode
+                    },
+                    transaction);
+
+                return maPhieu;
+            }
+            catch (MySqlException ex) when (
+                ex.Number == 1062
+                && (ex.Message.Contains("ma_phieu_chi", StringComparison.OrdinalIgnoreCase)
+                    || ex.Message.Contains("uk_pt", StringComparison.OrdinalIgnoreCase)))
+            {
+                soThuTu++;
+                maPhieu = "PT" + soThuTu.ToString("D4", CultureInfo.InvariantCulture);
+            }
+        }
+
+        throw new InvalidOperationException(
+            $"Không thể cấp mã phiếu thu duy nhất sau 100 lần thử (bắt đầu từ {maPhieu}).");
     }
 
     /// <summary>
@@ -9864,6 +9913,27 @@ public sealed partial class DatabaseService
                 "SELECT 1 FROM phieu_chi WHERE ma_phieu_chi = @Ma LIMIT 1;",
                 new { Ma = candidate },
                 transaction);
+
+            if (daTonTai is null)
+            {
+                try
+                {
+                    daTonTai = await connection.ExecuteScalarAsync<int?>(
+                        """
+                        SELECT 1
+                        FROM lich_su_thanh_toan_cong_no_khach_hang
+                        WHERE ma_giao_dich = @Ma
+                        LIMIT 1;
+                        """,
+                        new { Ma = candidate },
+                        transaction);
+                }
+                catch (MySqlException ex) when (ex.Number is 1146 or 1054)
+                {
+                    // Database cũ chưa có bảng lịch sử hoặc cột mã giao dịch:
+                    // mã vẫn được kiểm tra theo phieu_chi như trước.
+                }
+            }
 
             if (daTonTai is null)
                 return candidate;
