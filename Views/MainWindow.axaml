@@ -4045,7 +4045,7 @@
                                           </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
                                       </DataGridTemplateColumn>
-                                      <DataGridTemplateColumn Header="Giá trị" Width="145">
+                                      <DataGridTemplateColumn Header="Hóa đơn" Width="145">
                                         <DataGridTemplateColumn.CellTemplate>
                                           <DataTemplate x:DataType="models:LichSuCongNoKhachHangRow">
                                             <TextBlock Text="{Binding GiaTriText}" FontSize="12.5"

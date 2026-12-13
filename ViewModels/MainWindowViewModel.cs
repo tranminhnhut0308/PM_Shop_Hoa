@@ -1340,6 +1340,18 @@ public partial class MainWindowViewModel : ObservableObject
                 requestedPage,
                 pageSize,
                 timeline.Summary);
+
+            // Snapshot vừa tải là nguồn dữ liệu mới nhất, cần đồng bộ lại dòng danh sách
+            // đang mở để không còn lệch giữa "Nợ hiện tại" bên ngoài và trong chi tiết.
+            if (timeline.Summary is { TongSoGiaoDich: > 0 } summary
+                && SelectedCustomer is { CustomerId: var selectedId }
+                && selectedId == khachHangId.Value)
+            {
+                SelectedCustomer.CapNhatSoLieuCongNo(
+                    summary.CongNoHienTai,
+                    summary.TongTienDaMua,
+                    SelectedCustomer.TongBanTruTraHang);
+            }
         }
         catch (Exception ex)
         {

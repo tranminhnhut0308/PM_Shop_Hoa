@@ -6777,6 +6777,7 @@ public sealed partial class DatabaseService
 
         var branchId = Session.CurrentUser?.ChiNhanhId ?? 1;
         var userId = Session.CurrentUser?.Id;
+        var khachHangId = customer?.Id ?? 0;
 
         // Đảm bảo cột liên kết phiếu thu và cột thông tin liên hệ tồn tại TRƯỚC khi mở giao dịch.
         // ALTER TABLE bên trong transaction sẽ làm MySQL báo
@@ -6788,6 +6789,12 @@ public sealed partial class DatabaseService
                                  && await EnsureHuyHoaDonSchemaAsync();
         await EnsureAuditTableAsync();
 
+        // Công nợ dùng để mở đầu hóa đơn phải là số dư mới nhất. Các giao dịch
+        // thanh toán có thể đã thay đổi sổ nguồn sau lần đồng bộ snapshot trước đó;
+        // nếu đọc snapshot cũ ở đây, hóa đơn mới sẽ hiển thị nhầm "Nợ cũ".
+        if (khachHangId > 0)
+            await RecalculateDebtSnapshotsAsync(true, khachHangId);
+
         await using var connection = await OpenAsync();
         await using var transaction = await connection.BeginTransactionAsync();
         await EnsureTraTruocSchemaAsync(connection, transaction);
@@ -6797,7 +6804,6 @@ public sealed partial class DatabaseService
         // Tự động kiểm tra và cấn trừ số dư trả trước của khách hàng (nếu có công nợ)
         var tienCanTruTraTruoc = 0m;
 
-        var khachHangId = customer?.Id ?? 0;
         var noCuTruocGiaoDich = 0m;
         var tongNoSauGiaoDich = 0m;
         var tienDuCanTruCongNo = 0m;
