@@ -447,6 +447,7 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private string saleGhiChu = "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TienCanThanhToanSauCanTru))]
     [NotifyPropertyChangedFor(nameof(TongNoSauThanhToanDonHang))]
     private decimal saleTotal;
     [ObservableProperty] private decimal saleSubtotal;
@@ -464,6 +465,11 @@ public partial class MainWindowViewModel : ObservableObject
     private decimal tienCanTruCongNo = 0;
 
     public bool CoTienCanTruCongNo => TienCanTruCongNo > 0;
+    public decimal SoDuTraTruocSaleKhachHang => SelectedSaleCustomer is { Id: > 0, NoHienTai: < 0 }
+        ? -SelectedSaleCustomer.NoHienTai
+        : 0m;
+    public bool CoSoDuTraTruocSaleKhachHang => SoDuTraTruocSaleKhachHang > 0m;
+    public decimal TienCanThanhToanSauCanTru => Math.Max(0m, SaleTotal - SoDuTraTruocSaleKhachHang);
     public decimal TongNoSauThanhToanDonHang =>
         (SelectedSaleCustomer is { Id: > 0 } kh ? kh.NoHienTai : 0m)
         + Math.Max(0m, SaleTotal) - Math.Max(0m, TienKhachDua);
@@ -516,7 +522,7 @@ public partial class MainWindowViewModel : ObservableObject
 
     public bool CoTraTruocKhachHangBan => SelectedSaleCustomer is { Id: > 0, NoHienTai: < 0 };
     public string TraTruocKhachHangBanText => SelectedSaleCustomer is { Id: > 0, NoHienTai: < 0 }
-        ? $"Công nợ: {SelectedSaleCustomer.NoHienTai:N0} đ"
+        ? $"Số dư trả trước: {-SelectedSaleCustomer.NoHienTai:N0} đ"
         : string.Empty;
 
     /// <summary>
@@ -532,13 +538,16 @@ public partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(NoKhachHangBanText));
         OnPropertyChanged(nameof(CoTraTruocKhachHangBan));
         OnPropertyChanged(nameof(TraTruocKhachHangBanText));
+        OnPropertyChanged(nameof(SoDuTraTruocSaleKhachHang));
+        OnPropertyChanged(nameof(CoSoDuTraTruocSaleKhachHang));
+        OnPropertyChanged(nameof(TienCanThanhToanSauCanTru));
         OnPropertyChanged(nameof(TongNoSauThanhToanDonHang));
 
         // Đổi khách hàng phải đặt lại tiền khách đưa theo mặc định của loại khách mới,
         // không giữ số tiền của khách trước để tránh sai công nợ (Issue #102).
         _isUserManualTienKhachDua = false;
         _isUpdatingTienKhachDuaInternally = true;
-        TienKhachDua = LaKhachLe ? SaleTotal : 0;
+        TienKhachDua = TienKhachDuaMacDinh();
         _isUpdatingTienKhachDuaInternally = false;
 
         RecalculatePayment();
@@ -1104,7 +1113,13 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>
     /// Tải lại trang đầu sau khi người dùng đổi số bản ghi mỗi trang.
     /// </summary>
-    public Task TaiLaiDanhSachKhachHangAsync() => TimKiemKhachHangAsync();
+    public async Task TaiLaiDanhSachKhachHangAsync()
+    {
+        // Giao dịch mới đã commit thì mọi dữ liệu đang giữ trong ViewModel
+        // phải được coi là hết hạn; lần tải sau luôn đọc lại từ database.
+        _customersLoaded = false;
+        await TimKiemKhachHangAsync();
+    }
 
     /// <summary>
     /// Tìm kiếm realtime khi người dùng gõ: chống debounce 350ms
@@ -1170,8 +1185,15 @@ public partial class MainWindowViewModel : ObservableObject
         var dangMoKhachHangNay = khachHangId is > 0 && SelectedCustomerId == khachHangId.Value;
         var tabDangMo = dangMoKhachHangNay ? SelectedCustomer?.Detail?.SelectedTab : null;
 
+        // Không cập nhật số liệu bằng bản ghi customer cũ trong RAM. Hủy trạng thái
+        // đã tải để danh sách, thống kê đầu trang và chi tiết cùng đọc lại database.
         _customersLoaded = false;
         await LoadCustomersAsync();
+
+        // Báo cáo khách hàng là một ViewModel sống suốt phiên; nếu không tải lại,
+        // người dùng có thể thấy số liệu cũ dù trang Quản lý khách hàng đã đúng.
+        if (_baoCaoKhachHangLoaded || SelectedReportKey == "khach-hang")
+            await BaoCaoKhachHang.TaiLaiAsync();
 
         if (khachHangId is > 0)
         {
@@ -5359,7 +5381,7 @@ public partial class MainWindowViewModel : ObservableObject
             // Khách lẻ giữ mặc định thanh toán đủ; khách hàng đã lưu mặc định 0 để
             // phần chưa trả được ghi nhận vào công nợ (Issue #102).
             _isUpdatingTienKhachDuaInternally = true;
-            TienKhachDua = LaKhachLe ? SaleTotal : 0;
+            TienKhachDua = TienKhachDuaMacDinh();
             _isUpdatingTienKhachDuaInternally = false;
         }
 
@@ -8314,7 +8336,10 @@ public partial class MainWindowViewModel : ObservableObject
     {
         if (!_isUpdatingTienKhachDuaInternally)
         {
-            _isUserManualTienKhachDua = (value != SaleTotal);
+            // Giá trị bằng đúng tổng hóa đơn vẫn có thể là do người dùng
+            // bấm "Trả đủ" hoặc tự nhập. Không được coi đó là giá trị mặc định
+            // rồi reset về 0 khi lưu đơn của khách hàng có hồ sơ.
+            _isUserManualTienKhachDua = true;
         }
         RecalculatePayment();
     }
@@ -8328,6 +8353,15 @@ public partial class MainWindowViewModel : ObservableObject
     partial void OnSaleTotalChanged(decimal value)
     {
         RecalculatePayment();
+    }
+
+    private decimal TienKhachDuaMacDinh()
+    {
+        if (LaKhachLe)
+            return Math.Max(0m, SaleTotal);
+
+        // Số dư âm là tiền khách đã trả trước, nên trừ ngay vào số tiền cần thu.
+        return Math.Max(0m, SaleTotal - SoDuTraTruocSaleKhachHang);
     }
 
     [RelayCommand]
@@ -8347,8 +8381,6 @@ public partial class MainWindowViewModel : ObservableObject
         var noCu = coHoSoKhach
             ? SelectedSaleCustomer!.NoHienTai
             : 0m;
-        var tongNo = canTra + noCu;
-
         if (canTra <= 0)
         {
             TienThoi = 0;
@@ -8358,10 +8390,11 @@ public partial class MainWindowViewModel : ObservableObject
             return;
         }
 
-        TienCanTruCongNo = Math.Min(Math.Max(0m, khachDua - canTra), Math.Max(0m, noCu));
-        var congNoSau = tongNo - khachDua;
+        var ketQua = ThanhToanBanHangCalculator.Tinh(noCu, canTra, khachDua);
+        TienCanTruCongNo = ketQua.TienCanTruCongNoCu;
+        var congNoSau = ketQua.CongNoSau;
         TienThoi = coHoSoKhach
-            ? (congNoSau < 0m ? 0m : Math.Max(0m, khachDua - tongNo))
+            ? ketQua.TienThoi
             : Math.Max(0m, khachDua - canTra);
         TienCongNo = coHoSoKhach ? congNoSau : 0m;
 
@@ -8373,7 +8406,7 @@ public partial class MainWindowViewModel : ObservableObject
         {
             TrangThaiThanhToan = TienCanTruCongNo > 0
                 ? (TienThoi > 0 ? "Đã thanh toán đủ công nợ - Còn tiền thối" : "Đã thanh toán đủ công nợ")
-                : (TienThoi > 0 ? "Đã thanh toán đủ - Tiền thối" : "Đã thanh toán đủ");
+                : (noCu < 0m ? "Đã cấn trừ số dư trả trước - Đã thanh toán đủ" : (TienThoi > 0 ? "Đã thanh toán đủ - Tiền thối" : "Đã thanh toán đủ"));
         }
         else if (khachDua < canTra)
         {
@@ -9513,6 +9546,11 @@ public partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(IsThongTinTiemSelected));
 
         CapNhatTrangThaiChonBaoCao();
+
+        // Mỗi lần quay lại trang khách hàng phải lấy dữ liệu mới nhất từ database,
+        // không dùng cờ/cache của lần mở trước.
+        if (value == "Khách hàng")
+            _customersLoaded = false;
 
         _ = LoadSelectedSectionAsync(value);
     }

@@ -47,6 +47,25 @@ public sealed class HoaDonBanHangReceipt
     /// </summary>
     public decimal? NoCu { get; set; }
 
+    public bool CoNoCuDuong => (NoCu ?? 0m) > 0m;
+    public bool CoSoDuTraTruocDauHoaDon => SoDuTraTruocDauHoaDon > 0m;
+    public decimal SoDuTraTruocDauHoaDon =>
+        SoDuTraTruocTruoc > 0m ? SoDuTraTruocTruoc : Math.Max(0m, -(NoCu ?? 0m));
+    public decimal TienTraTruocSuDungHienThi =>
+        TienTraTruocSuDung > 0m
+            ? TienTraTruocSuDung
+            : Math.Min(SoDuTraTruocDauHoaDon, Math.Max(0m, KhachCanTra));
+    public decimal TienCanTraSauCanTru =>
+        Math.Max(0m, KhachCanTra - TienTraTruocSuDungHienThi);
+    public decimal TongNoTruocThanhToan =>
+        Math.Max(0m, (NoCu ?? 0m) + KhachCanTra);
+
+    public string DienGiaiCongNo => (TongNo ?? 0m) < 0m
+        ? $"Ghi chú: Khách còn dư {Math.Abs(TongNo!.Value):N0} đ; cửa hàng còn nợ khách."
+        : (TongNo ?? 0m) > 0m
+            ? $"Ghi chú: Khách còn nợ {TongNo!.Value:N0} đ."
+            : "Ghi chú: Khách đã thanh toán đủ.";
+
     public IBrush NoCuForeground => MauCongNo(NoCu ?? 0m);
 
     /// <summary>

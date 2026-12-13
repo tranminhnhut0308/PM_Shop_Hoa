@@ -277,18 +277,26 @@ public static class HoaDonPrintService
 
         if (receipt.HienThiCongNo)
         {
-            DongTien(sb, "Nợ cũ", receipt.NoCu!.Value);
-            DongTien(sb, "Tổng nợ", receipt.NoCu!.Value + receipt.KhachCanTra, "debt");
+            if (receipt.CoNoCuDuong)
+                DongTien(sb, "Nợ cũ", receipt.NoCu!.Value);
+            if (receipt.CoSoDuTraTruocDauHoaDon)
+                DongTien(sb, "Số dư trả trước", -receipt.SoDuTraTruocDauHoaDon);
+
+            DongTien(sb, "Tổng nợ cần thu", receipt.TongNoTruocThanhToan, "debt");
             DongTien(sb, "Khách đưa", receipt.TienThucNhan);
             DongTien(sb, "Thanh toán đơn hàng", receipt.TienThanhToanDonHang);
 
-            if (receipt.TienThoi > 0)
-                DongTien(sb, "Tiền thối", receipt.TienThoi);
+            if (receipt.CoSoDuTraTruocDauHoaDon)
+                DongTien(sb, "Cấn trừ số dư trả trước", -receipt.TienTraTruocSuDungHienThi);
+
+            DongTien(sb, "Tiền thối", receipt.TienThoi);
 
             if (receipt.TienDuCanTruCongNo > 0)
                 DongTien(sb, "Cấn trừ công nợ cũ", receipt.TienDuCanTruCongNo);
 
             DongTien(sb, "Còn lại", receipt.TongNo!.Value, "debt");
+            sb.Append("<div class=\"debt-note\">")
+              .Append(Enc(receipt.DienGiaiCongNo)).Append("</div>");
         }
         else
         {
@@ -298,8 +306,7 @@ public static class HoaDonPrintService
             if (receipt.KhachDaThanhToan > 0 && receipt.KhachDaThanhToan != receipt.TienKhachDua)
                 DongTien(sb, "Khách đã trả", receipt.KhachDaThanhToan);
 
-            if (receipt.TienThoi > 0)
-                DongTien(sb, "Tiền thừa", receipt.TienThoi);
+            DongTien(sb, "Tiền thừa", receipt.TienThoi);
 
             if (receipt.ConNo > 0)
                 DongTien(sb, "Công nợ còn lại", receipt.ConNo, "debt");

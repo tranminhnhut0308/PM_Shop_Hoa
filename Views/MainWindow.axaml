@@ -2509,6 +2509,20 @@
 
                 <Border Height="1" Background="#D5EAE4" Margin="0,1" />
 
+                <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding CoSoDuTraTruocSaleKhachHang}">
+                  <TextBlock Text="Số dư trả trước được cấn trừ" Foreground="#087F6E" FontSize="12" FontWeight="SemiBold" />
+                  <TextBlock Grid.Column="1"
+                             Text="{Binding SoDuTraTruocSaleKhachHang, StringFormat=- {0:N0} đ}"
+                             Foreground="#087F6E" FontWeight="Bold" FontSize="12.5" />
+                </Grid>
+
+                <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding CoSoDuTraTruocSaleKhachHang}">
+                  <TextBlock Text="Cần trả sau khi cấn trừ" Foreground="#163F38" FontSize="12" FontWeight="SemiBold" />
+                  <TextBlock Grid.Column="1"
+                             Text="{Binding TienCanThanhToanSauCanTru, StringFormat={}{0:N0} đ}"
+                             Foreground="#087F6E" FontWeight="Bold" FontSize="12.5" />
+                </Grid>
+
                 <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding CoNoKhachHangBan}">
                   <TextBlock Text="Công nợ cũ của khách" Foreground="#61736E" FontSize="12" />
                   <TextBlock Grid.Column="1" Text="{Binding NoCuSaleKhachHang, StringFormat={}{0:N0} đ}"

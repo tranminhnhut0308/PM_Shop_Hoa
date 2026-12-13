@@ -6578,6 +6578,22 @@ public sealed partial class DatabaseService
         decimal tienTraTruocSuDung = 0m;
         decimal soDuTraTruocSau = 0m;
         var khachHangIdVal = header.KhachHangId is null ? 0u : Convert.ToUInt32(header.KhachHangId);
+        var khachCanTraLuu = ToDecimal((object)header.KhachCanTra);
+        var noCuLuu = ToDecimalOrNull((object)header.NoCu);
+        var tongNoLuu = ToDecimalOrNull((object)header.TongNo);
+        var coSnapshotGiaoDich = noCuLuu.HasValue && tongNoLuu.HasValue;
+
+        // Với hóa đơn đã có no_cu/tong_no, tiền khách đưa phải được suy ra từ
+        // chính ảnh giao dịch đã lưu. Không lấy số dư hiện tại của khách và
+        // không cộng lại các hóa đơn khác khi mở/in hóa đơn.
+        var tienKhachDuaTheoGiaoDich = coSnapshotGiaoDich
+            ? Math.Max(0m, noCuLuu!.Value + khachCanTraLuu - tongNoLuu!.Value)
+            : Math.Max(0m, daThanhToan - tienTraTruocSuDung) + thuKhac;
+        var tienDuCanTruTheoGiaoDich = coSnapshotGiaoDich
+            ? Math.Min(
+                Math.Max(0m, tienKhachDuaTheoGiaoDich - khachCanTraLuu),
+                Math.Max(0m, noCuLuu!.Value))
+            : tienDuCanTruCongNo;
         if (khachHangIdVal > 0)
         {
             try
@@ -6615,6 +6631,18 @@ public sealed partial class DatabaseService
             }
         }
 
+        // Hóa đơn lưu KhachDaThanhToan gồm cả phần số dư trả trước được cấn trừ.
+        // Khi đọc lại, tách phần cấn trừ khỏi tiền khách thực nộp để hóa đơn
+        // không hiển thị 635.000đ tiền mặt thay cho 590.000đ tiền mặt + 45.000đ trả trước.
+        var soDuTraTruocDauHoaDon = soDuTraTruocTruoc > 0m
+            ? soDuTraTruocTruoc
+            : Math.Max(0m, -(noCuLuu ?? 0m));
+        var tienTraTruocSuDungHienThi = tienTraTruocSuDung > 0m
+            ? tienTraTruocSuDung
+            : Math.Min(soDuTraTruocDauHoaDon, Math.Max(0m, ToDecimal(header.KhachCanTra)));
+        if (soDuTraTruocSau <= 0m && soDuTraTruocDauHoaDon > 0m)
+            soDuTraTruocSau = Math.Max(0m, soDuTraTruocDauHoaDon - tienTraTruocSuDungHienThi);
+
         return new HoaDonBanHangReceipt
         {
             HoaDonId = (uint)header.HoaDonId,
@@ -6640,21 +6668,21 @@ public sealed partial class DatabaseService
             KhachCanTra = ToDecimal(header.KhachCanTra),
             KhachDaThanhToan = daThanhToan,
             ConNo = conNo,
-            NoCu = ToDecimalOrNull(header.NoCu) ?? 0m,
-            TongNo = ToDecimalOrNull(header.TongNo) ?? Math.Max(0m,
-                (ToDecimalOrNull(header.NoCu) ?? 0m) + ToDecimal(header.KhachCanTra)
-                - Math.Max(0m, daThanhToan - tienTraTruocSuDung)),
-            SoDuTraTruocTruoc = soDuTraTruocTruoc,
-            TienTraTruocSuDung = tienTraTruocSuDung,
+             NoCu = noCuLuu ?? 0m,
+             TongNo = tongNoLuu ?? Math.Max(0m,
+                 (noCuLuu ?? 0m) + khachCanTraLuu
+                 - Math.Max(0m, daThanhToan - tienTraTruocSuDung)),
+             SoDuTraTruocTruoc = soDuTraTruocDauHoaDon,
+             TienTraTruocSuDung = tienTraTruocSuDungHienThi,
             SoDuTraTruocSau = soDuTraTruocSau,
 
             // "Tiền khách đưa" = số tiền khách trả thực tế tại quầy (trừ phần cấn từ trả trước) + tiền thối
-            TienKhachDua = Math.Max(0m, daThanhToan - tienTraTruocSuDung) + thuKhac,
-            TienThucNhan = Math.Max(0m, daThanhToan - tienTraTruocSuDung) + tienDuCanTruCongNo + thuKhac,
-            TienThanhToanDonHang = Math.Min(ToDecimal(header.KhachCanTra),
-                Math.Max(0m, daThanhToan - tienTraTruocSuDung)),
+             TienKhachDua = tienKhachDuaTheoGiaoDich,
+             TienThucNhan = tienKhachDuaTheoGiaoDich,
+             TienThanhToanDonHang = Math.Min(khachCanTraLuu,
+                 Math.Max(0m, tienKhachDuaTheoGiaoDich - tienDuCanTruTheoGiaoDich)),
             TienThoi = thuKhac,
-            TienDuCanTruCongNo = tienDuCanTruCongNo,
+             TienDuCanTruCongNo = tienDuCanTruTheoGiaoDich,
 
             TrangThaiThanhToan = daHuy
                 ? "ĐÃ HỦY HÓA ĐƠN"
@@ -6810,23 +6838,59 @@ public sealed partial class DatabaseService
 
         if (khachHangId > 0)
         {
-            var currentDebtSql = $"SELECT {TaoBieuThucTienKhachHang(false, "kh.id", false).NoHienTai} FROM khach_hang kh WHERE kh.id = @KhachHangId FOR UPDATE;";
-
-            noCuTruocGiaoDich = await connection.ExecuteScalarAsync<decimal>(
-                currentDebtSql,
+            // Số dư trên màn bán hàng được lấy từ snapshot công nợ. Phải dùng
+            // cùng nguồn dữ liệu ở đây; biểu thức legacy tienNoiBo có thể cộng
+            // sổ cái với hóa đơn chưa liên kết và làm nợ cũ bị cộng trùng.
+            var currentDebtFromSnapshot = await connection.ExecuteScalarAsync<decimal?>(
+                """
+                SELECT (cong_no_sau - COALESCE(so_du_tra_truoc_sau, 0))
+                FROM lich_su_snapshot_cong_no_khach_hang
+                WHERE khach_hang_id = @KhachHangId
+                ORDER BY thoi_gian DESC, thu_tu_tinh DESC, id DESC
+                LIMIT 1
+                FOR UPDATE;
+                """,
                 new { KhachHangId = khachHangId },
                 transaction);
 
-            tongNoSauGiaoDich = noCuTruocGiaoDich + amountDue - cashReceived;
-            debtAmount = Math.Max(0m, tongNoSauGiaoDich);
+            if (currentDebtFromSnapshot.HasValue)
+            {
+                noCuTruocGiaoDich = currentDebtFromSnapshot.Value;
+            }
+            else
+            {
+                // Fallback cho dữ liệu cũ chưa có snapshot: ưu tiên sổ cái đã
+                // ghi nhận; chỉ dùng biểu thức legacy khi hoàn toàn chưa có sổ cái.
+                var hasLedger = await connection.ExecuteScalarAsync<int>(
+                    "SELECT EXISTS (SELECT 1 FROM lich_su_cong_no_khach_hang WHERE khach_hang_id = @KhachHangId);",
+                    new { KhachHangId = khachHangId },
+                    transaction) == 1;
+
+                noCuTruocGiaoDich = hasLedger
+                    ? await connection.ExecuteScalarAsync<decimal>(
+                        """
+                        SELECT COALESCE(SUM(ghi_no - ghi_co), 0)
+                        FROM lich_su_cong_no_khach_hang
+                        WHERE khach_hang_id = @KhachHangId;
+                        """,
+                        new { KhachHangId = khachHangId },
+                        transaction)
+                    : await connection.ExecuteScalarAsync<decimal>(
+                        $"SELECT {TaoBieuThucTienKhachHang(false, "kh.id", false).NoHienTai} FROM khach_hang kh WHERE kh.id = @KhachHangId;",
+                        new { KhachHangId = khachHangId },
+                        transaction);
+            }
+
+            var ketQuaThanhToan = ThanhToanBanHangCalculator.Tinh(
+                noCuTruocGiaoDich,
+                amountDue,
+                cashReceived);
+            tongNoSauGiaoDich = ketQuaThanhToan.CongNoSau;
             paidAmount = Math.Min(amountDue, cashReceived + Math.Max(0m, -noCuTruocGiaoDich));
-            tienDuCanTruCongNo = Math.Min(
-                Math.Max(0m, cashReceived - amountDue),
-                Math.Max(0m, noCuTruocGiaoDich));
+            debtAmount = Math.Max(0m, amountDue - paidAmount);
+            tienDuCanTruCongNo = ketQuaThanhToan.TienCanTruCongNoCu;
             paymentStatus = debtAmount > 0m ? "CONG_NO" : "DA_THANH_TOAN";
-            changeAmount = tongNoSauGiaoDich < 0m
-                ? 0m
-                : Math.Max(0m, cashReceived - Math.Max(0m, noCuTruocGiaoDich + amountDue));
+            changeAmount = ketQuaThanhToan.TienThoi;
         }
 
         // Mã phiếu thu sổ quỹ sinh ra từ hóa đơn này (rỗng nếu khách trả 0 đồng).

@@ -358,7 +358,7 @@
           </Grid>
 
           <!-- Công nợ khách hàng: trình bày theo mẫu phiếu bán hàng -->
-          <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HienThiCongNo}">
+          <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding CoNoCuDuong}">
             <TextBlock Text="Nợ cũ"
               Foreground="#61736E" />
             <TextBlock Grid.Column="1"
@@ -366,17 +366,35 @@
               Foreground="{Binding NoCuForeground}" />
           </Grid>
 
+          <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding CoSoDuTraTruocDauHoaDon}">
+            <TextBlock Text="Số dư trả trước"
+              Foreground="#087F6E" />
+            <TextBlock Grid.Column="1"
+              Text="{Binding SoDuTraTruocDauHoaDon, StringFormat=- {0:N0} đ}"
+              Foreground="#087F6E" />
+          </Grid>
+
           <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HienThiCongNo}"
             Margin="0,3,0,3">
-            <TextBlock Text="TỔNG NỢ"
+            <TextBlock Text="TỔNG CẦN THU"
               FontSize="15"
               FontWeight="Bold"
               Foreground="#163F38" />
             <TextBlock Grid.Column="1"
-              Text="{Binding TongNo, StringFormat={}{0:N0} đ}"
+              Text="{Binding TongNoTruocThanhToan, StringFormat={}{0:N0} đ}"
               FontSize="15"
               FontWeight="Bold"
               Foreground="{Binding TongNoForeground}" />
+          </Grid>
+
+          <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding CoSoDuTraTruocDauHoaDon}">
+            <TextBlock Text="Cấn trừ số dư trả trước"
+              FontWeight="SemiBold"
+              Foreground="#087F6E" />
+            <TextBlock Grid.Column="1"
+              Text="{Binding TienTraTruocSuDungHienThi, StringFormat=- {0:N0} đ}"
+              FontWeight="Bold"
+              Foreground="#087F6E" />
           </Grid>
 
           <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HienThiCongNo}">
@@ -451,6 +469,12 @@
 
         </StackPanel>
       </Border>
+
+      <TextBlock Text="{Binding DienGiaiCongNo}"
+        IsVisible="{Binding HienThiCongNo}"
+        Foreground="#D64545"
+        TextWrapping="Wrap"
+        Margin="0,4,0,0" />
 
       <Border Height="1" Background="#CBD5E1" Margin="0,6,0,2" />
 
