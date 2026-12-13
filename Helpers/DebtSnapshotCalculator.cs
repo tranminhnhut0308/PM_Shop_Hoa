@@ -202,8 +202,8 @@ public static class DebtSnapshotCalculator
                 TienThanhToanThucTe = tienThucTe,
                 TienTraTruocSuDung = tienTraTruocSuDung,
                 NguonTienThanhToan = nguonTien,
-                CongNoTruoc = congNoTruoc,
-                CongNoSau = congNo,
+                CongNoTruoc = giaoDich.CongNoTruocDacBiet ?? congNoTruoc,
+                CongNoSau = giaoDich.CongNoSauDacBiet ?? congNo,
                 SoDuTraTruocTruoc = traTruocTruoc,
                 SoDuTraTruocSau = traTruoc,
                 // Giữ cùng quy ước với sổ cái: hóa đơn ghi nợ, thanh toán ghi có.
@@ -215,6 +215,9 @@ public static class DebtSnapshotCalculator
                     : Math.Min(Math.Max(0m, giaoDich.SoTienThanhToan), congNoTruoc),
                 GhiChu = giaoDich.GhiChu
             };
+
+            if (giaoDich.CongNoSauDacBiet.HasValue)
+                congNo = giaoDich.CongNoSauDacBiet.Value;
 
             tatCa.Add(snapshot);
             if (!tuThoiDiem.HasValue || giaoDich.ThoiGian >= tuThoiDiem.Value)

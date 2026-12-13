@@ -3467,13 +3467,42 @@ public sealed partial class DatabaseService
             """;
 
         var noSnapshot = $"""
-            COALESCE((
-                SELECT sx_no.cong_no_sau - COALESCE(sx_no.so_du_tra_truoc_sau, 0)
-                FROM lich_su_snapshot_cong_no_khach_hang sx_no
-                WHERE sx_no.khach_hang_id = {idExpression}
-                ORDER BY sx_no.thoi_gian DESC, sx_no.thu_tu_tinh DESC, sx_no.id DESC
-                LIMIT 1
-            ), 0)
+            COALESCE(
+                (
+                    SELECT CASE
+                        WHEN hd_no.tong_no IS NOT NULL
+                             AND hd_no.thoi_gian_ban >= COALESCE(
+                                 (SELECT sx_no.thoi_gian
+                                  FROM lich_su_snapshot_cong_no_khach_hang sx_no
+                                  WHERE sx_no.khach_hang_id = {idExpression}
+                                  ORDER BY sx_no.thoi_gian DESC, sx_no.thu_tu_tinh DESC, sx_no.id DESC
+                                  LIMIT 1),
+                                 '1900-01-01')
+                        THEN hd_no.tong_no
+                        ELSE (
+                            SELECT sx_no.cong_no_sau - COALESCE(sx_no.so_du_tra_truoc_sau, 0)
+                            FROM lich_su_snapshot_cong_no_khach_hang sx_no
+                            WHERE sx_no.khach_hang_id = {idExpression}
+                            ORDER BY sx_no.thoi_gian DESC, sx_no.thu_tu_tinh DESC, sx_no.id DESC
+                            LIMIT 1
+                        )
+                    END
+                    FROM hoa_don_ban_hang hd_no
+                    WHERE hd_no.khach_hang_id = {idExpression}
+                      AND hd_no.tong_no IS NOT NULL
+                      AND COALESCE(hd_no.trang_thai_hoa_don, 'HOAN_THANH') NOT IN ('DA_HUY', 'HUY', 'LUU_TAM')
+                    ORDER BY hd_no.thoi_gian_ban DESC, hd_no.id DESC
+                    LIMIT 1
+                ),
+                (
+                    SELECT sx_no.cong_no_sau - COALESCE(sx_no.so_du_tra_truoc_sau, 0)
+                    FROM lich_su_snapshot_cong_no_khach_hang sx_no
+                    WHERE sx_no.khach_hang_id = {idExpression}
+                    ORDER BY sx_no.thoi_gian DESC, sx_no.thu_tu_tinh DESC, sx_no.id DESC
+                    LIMIT 1
+                ),
+                0
+            )
             """;
 
         var tongBanSnapshot = $"""

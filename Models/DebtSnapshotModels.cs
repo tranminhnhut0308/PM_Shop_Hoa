@@ -39,6 +39,13 @@ public sealed class GiaoDichCongNo
     /// </summary>
     public decimal? SoDuTraTruocTaiThoiDiem { get; set; }
 
+    /// <summary>
+    /// Ảnh công nợ chính thức được lưu trên hóa đơn (nợ cũ / tổng nợ sau).
+    /// Khi có giá trị, snapshot phải giữ đúng ảnh này thay vì suy lại từ dữ liệu cũ.
+    /// </summary>
+    public decimal? CongNoTruocDacBiet { get; set; }
+    public decimal? CongNoSauDacBiet { get; set; }
+
     public string GhiChu { get; set; } = string.Empty;
 
     public bool LaHoaDon => Loai is LoaiGiaoDichCongNo.BanHang or LoaiGiaoDichCongNo.NhapHang;

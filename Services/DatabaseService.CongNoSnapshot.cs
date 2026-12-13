@@ -126,6 +126,7 @@ public sealed partial class DatabaseService
         if (laKhachHang)
         {
             await EnsureHoaDonTrackingColumnsAsync();
+            await EnsureHoaDonCongNoSnapshotColumnsAsync();
             await EnsureBangLichSuThanhToanKhachHangAsync();
         }
         else
@@ -377,6 +378,8 @@ public sealed partial class DatabaseService
         public decimal PhanBoPhieuThu { get; set; }
         public decimal CanTruTraTruoc { get; set; }
         public decimal TienThuTaiQuay { get; set; }
+        public decimal? NoCu { get; set; }
+        public decimal? TongNo { get; set; }
     }
 
     private sealed class PhieuNhapSnapshotRow
@@ -717,6 +720,8 @@ public sealed partial class DatabaseService
                    hd.khach_can_tra AS TongTienHoaDon,
                    hd.khach_da_thanh_toan AS DaThanhToanGoc,
                    COALESCE(hd.doanh_so_da_ghi_nhan, 1) AS DoanhSoDaGhiNhan,
+                   hd.no_cu AS NoCu,
+                   hd.tong_no AS TongNo,
                    COALESCE((
                        SELECT SUM(tt.so_tien)
                        FROM thanh_toan tt
@@ -767,9 +772,19 @@ public sealed partial class DatabaseService
             }
             else
             {
+                var tienMatTheoSnapshot = hd.NoCu.HasValue && hd.TongNo.HasValue
+                    ? Math.Max(0m, hd.NoCu.Value + hd.TongTienHoaDon - hd.TongNo.Value)
+                    : 0m;
+                var canTruTuSnapshot = hd.NoCu.HasValue && hd.TongNo.HasValue
+                    ? Math.Max(0m, hd.DaThanhToanGoc - tienMatTheoSnapshot)
+                    : 0m;
                 tienMatTaiQuay = hd.TienThuTaiQuay > 0m
                     ? hd.TienThuTaiQuay
-                    : Math.Max(0m, hd.DaThanhToanGoc - hd.PhanBoPhieuThu - hd.CanTruTraTruoc);
+                    : Math.Max(0m,
+                        hd.DaThanhToanGoc
+                        - hd.PhanBoPhieuThu
+                        - hd.CanTruTraTruoc
+                        - canTruTuSnapshot);
             }
 
             if (!hd.DoanhSoDaGhiNhan)
@@ -783,7 +798,9 @@ public sealed partial class DatabaseService
                 Loai = LoaiGiaoDichCongNo.BanHang,
                 ThoiGian = hd.ThoiGian,
                 TongTienHoaDon = hd.TongTienHoaDon,
-                SoTienThanhToan = tienMatTaiQuay
+                SoTienThanhToan = tienMatTaiQuay,
+                CongNoTruocDacBiet = hd.NoCu,
+                CongNoSauDacBiet = hd.TongNo
             });
         }
 
@@ -1515,6 +1532,50 @@ public sealed partial class DatabaseService
 
         if (snapStats.Count > 0 && snapStats.MinThuTu > 0 && !checkSourceCount)
             return;
+
+        var latestDebt = await connection.QueryFirstOrDefaultAsync<(
+            DateTime? SnapshotTime,
+            decimal SnapshotDebt,
+            DateTime? InvoiceTime,
+            decimal? InvoiceDebt)>(
+            """
+            SELECT
+                (SELECT sx.thoi_gian
+                 FROM lich_su_snapshot_cong_no_khach_hang sx
+                 WHERE sx.khach_hang_id = @Id
+                 ORDER BY sx.thoi_gian DESC, sx.thu_tu_tinh DESC, sx.id DESC
+                 LIMIT 1) AS SnapshotTime,
+                COALESCE((SELECT sx.cong_no_sau - COALESCE(sx.so_du_tra_truoc_sau, 0)
+                          FROM lich_su_snapshot_cong_no_khach_hang sx
+                          WHERE sx.khach_hang_id = @Id
+                          ORDER BY sx.thoi_gian DESC, sx.thu_tu_tinh DESC, sx.id DESC
+                          LIMIT 1), 0) AS SnapshotDebt,
+                (SELECT hd.thoi_gian_ban
+                 FROM hoa_don_ban_hang hd
+                 WHERE hd.khach_hang_id = @Id
+                   AND hd.tong_no IS NOT NULL
+                   AND COALESCE(hd.trang_thai_hoa_don, 'HOAN_THANH') NOT IN ('DA_HUY', 'HUY', 'LUU_TAM')
+                 ORDER BY hd.thoi_gian_ban DESC, hd.id DESC
+                 LIMIT 1) AS InvoiceTime,
+                (SELECT hd.tong_no
+                 FROM hoa_don_ban_hang hd
+                 WHERE hd.khach_hang_id = @Id
+                   AND hd.tong_no IS NOT NULL
+                   AND COALESCE(hd.trang_thai_hoa_don, 'HOAN_THANH') NOT IN ('DA_HUY', 'HUY', 'LUU_TAM')
+                 ORDER BY hd.thoi_gian_ban DESC, hd.id DESC
+                 LIMIT 1) AS InvoiceDebt;
+            """,
+            new { Id = customerId });
+
+        if (latestDebt.InvoiceTime.HasValue
+            && latestDebt.SnapshotTime.HasValue
+            && latestDebt.InvoiceTime.Value >= latestDebt.SnapshotTime.Value
+            && latestDebt.InvoiceDebt.HasValue
+            && Math.Abs(latestDebt.InvoiceDebt.Value - latestDebt.SnapshotDebt) > 0.005m)
+        {
+            await RecalculateDebtSnapshotsAsync(true, customerId, null);
+            return;
+        }
 
         var tenKhach = (await connection.ExecuteScalarAsync<string?>(
             "SELECT ten_khach_hang FROM khach_hang WHERE id = @Id LIMIT 1;",
