@@ -513,6 +513,9 @@ public partial class MainWindowViewModel : ObservableObject
 
     public bool CoNoKhachHangBan => SelectedSaleCustomer is { Id: > 0, NoHienTai: > 0 };
     public decimal NoCuSaleKhachHang => SelectedSaleCustomer is { Id: > 0 } kh ? kh.NoHienTai : 0m;
+    public string CongNoBanText => LaKhachLe
+        ? string.Empty
+        : $"Công nợ: {NoCuSaleKhachHang:N0} đ";
     public IBrush NoCuSaleKhachHangForeground => NoCuSaleKhachHang > 0m
         ? Brush.Parse("#D64545")
         : NoCuSaleKhachHang < 0m ? Brush.Parse("#15803D") : Brush.Parse("#163F38");
@@ -534,6 +537,7 @@ public partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(LaKhachLe));
         OnPropertyChanged(nameof(CoNoKhachHangBan));
         OnPropertyChanged(nameof(NoCuSaleKhachHang));
+        OnPropertyChanged(nameof(CongNoBanText));
         OnPropertyChanged(nameof(NoCuSaleKhachHangForeground));
         OnPropertyChanged(nameof(NoKhachHangBanText));
         OnPropertyChanged(nameof(CoTraTruocKhachHangBan));
@@ -2167,6 +2171,9 @@ public partial class MainWindowViewModel : ObservableObject
         string.IsNullOrWhiteSpace(Session.CurrentUser?.HoTen)
             ? TenDangNhapHienThi
             : Session.CurrentUser!.HoTen;
+
+    public string NgayBanHienTai => DateTime.Now.ToString("dd/MM/yyyy");
+    public string GioBanHienTai => DateTime.Now.ToString("HH:mm");
 
     public string VaiTroHienThi =>
         string.IsNullOrWhiteSpace(Session.CurrentUser?.VaiTro)
@@ -8796,7 +8803,7 @@ public partial class MainWindowViewModel : ObservableObject
 
         try
         {
-            var receipt = await _db.GetHoaDonBanHangTheoMaAsync(maHoaDon);
+            var receipt = await _db.GetHoaDonBanHangTheoMaAsync(maHoaDon, hoaDon.Id);
 
             if (receipt is null)
             {

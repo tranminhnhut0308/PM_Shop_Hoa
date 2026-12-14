@@ -1932,11 +1932,12 @@
             ColumnSpacing="14" RowSpacing="12">
 
         <!-- ========== HEADER MULTI-CART (KIOTVIET STYLE) ========== -->
-        <Grid Grid.ColumnSpan="3" RowDefinitions="Auto,Auto" RowSpacing="8" Margin="0,0,0,4">
+        <Border Grid.ColumnSpan="3" Background="#087F6E" Padding="12" Margin="0,0,0,4">
+          <Grid RowDefinitions="Auto,Auto" RowSpacing="8">
           <!-- Hàng 1: Tiêu đề Bán hàng + Nút Thêm đơn + Thông báo + Nút Đóng -->
           <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
             <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-              <TextBlock Text="Bán hàng" FontSize="20" FontWeight="Bold" Foreground="#163F38" VerticalAlignment="Center" />
+              <TextBlock Text="Bán hàng" FontSize="20" FontWeight="Bold" Foreground="White" VerticalAlignment="Center" />
               <!-- Nút Thêm đơn mới (+) -->
               <Button Classes="toolbar-action"
                       Command="{Binding TaoDonBanMoiCommand}"
@@ -1950,9 +1951,24 @@
             </StackPanel>
 
             <!-- Thông báo hóa đơn hủy hoặc trạng thái -->
-            <Grid Grid.Column="1" ColumnDefinitions="Auto,*" ColumnSpacing="8"
+            <Grid Grid.Column="1" ColumnDefinitions="Auto,Auto,Auto,*" ColumnSpacing="10"
                   Margin="14,0,0,0" VerticalAlignment="Center" ClipToBounds="True">
-              <Border Background="#ECFDF3" BorderBrush="#A6F4C5" BorderThickness="1"
+              <StackPanel Grid.Column="0" Spacing="1" Margin="0,0,6,0">
+                <TextBlock Text="Nhân viên bán hàng" Foreground="#D8F3EC" FontSize="10.5" />
+                <TextBlock Text="{Binding HoTenHienThi}" Foreground="White"
+                           FontWeight="SemiBold" FontSize="12" />
+              </StackPanel>
+              <StackPanel Grid.Column="1" Spacing="1" Margin="0,0,6,0">
+                <TextBlock Text="Ngày bán" Foreground="#D8F3EC" FontSize="10.5" />
+                <TextBlock Text="{Binding NgayBanHienTai}" Foreground="White"
+                           FontWeight="SemiBold" FontSize="12" />
+              </StackPanel>
+              <StackPanel Grid.Column="2" Spacing="1" Margin="0,0,6,0">
+                <TextBlock Text="Giờ bán" Foreground="#D8F3EC" FontSize="10.5" />
+                <TextBlock Text="{Binding GioBanHienTai}" Foreground="White"
+                           FontWeight="SemiBold" FontSize="12" />
+              </StackPanel>
+              <Border Grid.Column="3" Background="#ECFDF3" BorderBrush="#A6F4C5" BorderThickness="1"
                       CornerRadius="6" Padding="8,4" MaxWidth="220"
                       IsVisible="{Binding DangTaoLaiTuHoaDonDaHuy}">
                 <TextBlock Text="{Binding ThongTinDonNhapTuHoaDonDaHuy}"
@@ -1960,7 +1976,7 @@
                            TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="36"
                            ToolTip.Tip="{Binding ThongTinDonNhapTuHoaDonDaHuy}" />
               </Border>
-              <TextBlock Grid.Column="1" Text="{Binding StatusMessage}"
+              <TextBlock Grid.Column="3" Text="{Binding StatusMessage}"
                          Foreground="#D92D20" FontWeight="SemiBold" FontSize="12"
                          VerticalAlignment="Center" TextWrapping="Wrap"
                          TextTrimming="CharacterEllipsis" MaxHeight="36"
@@ -2041,7 +2057,8 @@
               </StackPanel>
             </ScrollViewer>
           </Border>
-        </Grid>
+          </Grid>
+        </Border>
 
         <!-- ========== CỘT 1: TÌM & DANH SÁCH SP ========== -->
         <Grid Grid.Row="1" Grid.Column="0" RowDefinitions="Auto,Auto,*" RowSpacing="7">
@@ -2295,38 +2312,71 @@
           <Grid RowDefinitions="Auto,*,Auto">
 
             <!-- Khách hàng – thu gọn -->
-            <StackPanel Grid.Row="0" Spacing="4">
+            <StackPanel Grid.Row="0" Spacing="8">
               <TextBlock Text="Khách hàng" Foreground="#61736E" FontSize="11.5" FontWeight="SemiBold" />
 
-              <TextBox x:Name="SaleCustomerSearchBox"
-                       Classes="searchInput"
-                       Text="{Binding SaleCustomerName, Mode=TwoWay}"
-                       Watermark="Tìm khách hàng..."
-                       FontSize="12"
-                       TextChanged="OnSaleCustomerSearchTextChanged"
-                       KeyDown="OnSaleCustomerSearchKeyDown" />
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                <TextBox x:Name="SaleCustomerSearchBox"
+                         Classes="searchInput"
+                         Text="{Binding SaleCustomerName, Mode=TwoWay}"
+                         Watermark="Tìm khách hàng (F4)"
+                         FontSize="12"
+                         TextChanged="OnSaleCustomerSearchTextChanged"
+                         KeyDown="OnSaleCustomerSearchKeyDown" />
+                <Button Grid.Column="1"
+                        Width="34" Height="34"
+                        Classes="toolbar-primary" Padding="0"
+                        ToolTip.Tip="Thêm khách hàng mới"
+                        Command="{Binding ThemKhachHangBanCommand}">
+                  <Button.Template>
+                    <ControlTemplate>
+                      <Border Background="#087F6E" CornerRadius="8"
+                              Padding="0">
+                        <TextBlock Text="+"
+                                   FontFamily="Arial"
+                                   FontSize="22" FontWeight="Bold"
+                                   Foreground="White"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   TextAlignment="Center" />
+                      </Border>
+                    </ControlTemplate>
+                  </Button.Template>
+                </Button>
+              </Grid>
 
-              <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,1,0,1"
-                          IsVisible="{Binding !LaKhachLe}">
-                <Border Background="#FEE2E2" CornerRadius="4" Padding="6,2"
-                        IsVisible="{Binding CoNoKhachHangBan}">
-                  <TextBlock Text="{Binding NoKhachHangBanText}" Foreground="#DC2626"
-                             FontSize="11" FontWeight="SemiBold" />
-                </Border>
-                <Border Background="#DCFCE7" CornerRadius="4" Padding="6,2"
-                        IsVisible="{Binding CoTraTruocKhachHangBan}">
-                  <TextBlock Text="{Binding TraTruocKhachHangBanText}" Foreground="#15803D"
-                             FontSize="11" FontWeight="SemiBold" />
-                </Border>
-              </StackPanel>
+              <Border Background="#E8F2EF" CornerRadius="4" Padding="6,2"
+                      HorizontalAlignment="Left"
+                      IsVisible="{Binding !LaKhachLe}">
+                <TextBlock Text="{Binding CongNoBanText}"
+                           Foreground="{Binding NoCuSaleKhachHangForeground}"
+                           FontSize="11" FontWeight="SemiBold" />
+              </Border>
 
               <Grid ColumnDefinitions="*,*,*" ColumnSpacing="4">
                 <Button Content="Khách lẻ" Classes="toolbar-action" Padding="4,3" FontSize="10.5"
                         Command="{Binding ChonKhachLeCommand}" />
                 <Button Grid.Column="1" Content="Danh sách" Classes="toolbar-action" Padding="4,3" FontSize="10.5"
                         Command="{Binding MoDanhSachKhachBanCommand}" />
-                <Button Grid.Column="2" Content="＋ Thêm" Classes="toolbar-action" Padding="4,3" FontSize="10.5"
-                        Command="{Binding ThemKhachHangBanCommand}" />
+                <Button Grid.Column="2" Content="Thông tin" Classes="toolbar-action"
+                        Padding="4,3" FontSize="10.5">
+                  <Button.Flyout>
+                    <Flyout Placement="BottomEdgeAlignedRight">
+                      <Border Background="White" CornerRadius="8" Padding="10" Width="260">
+                        <StackPanel Spacing="8">
+                          <TextBlock Text="SĐT (không bắt buộc)" Foreground="#61736E"
+                                     FontSize="11" FontWeight="SemiBold" />
+                          <TextBox Text="{Binding SaleCustomerPhone, Mode=TwoWay}"
+                                   Watermark="Số điện thoại" FontSize="12" />
+                          <CheckBox IsChecked="{Binding SaleCanGiaoHang, Mode=TwoWay}"
+                                    Content="Giao hàng" FontSize="11" />
+                          <CheckBox IsChecked="{Binding SaleInKemSdtDiaChi, Mode=TwoWay}"
+                                    Content="In kèm SĐT + địa chỉ lên hóa đơn" FontSize="11" />
+                        </StackPanel>
+                      </Border>
+                    </Flyout>
+                  </Button.Flyout>
+                </Button>
               </Grid>
 
               <!-- Gợi ý khách hàng – nằm ngay dưới ô tìm kiếm, có highlight bàn phím -->
@@ -2360,8 +2410,7 @@
                     <DataTemplate x:DataType="models:KhachHang">
                       <Button Background="Transparent" BorderThickness="0" Focusable="False"
                               HorizontalContentAlignment="Stretch" Padding="6,4"
-                              Command="{Binding ElementName=RootWindow, Path=DataContext.ChonKhachHangBanCommand}"
-                              CommandParameter="{Binding}">
+                              Click="OnSaleCustomerSuggestionClicked">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                           <StackPanel Spacing="1">
                             <TextBlock Text="{Binding TenKhachHang}" Foreground="#163F38"
@@ -2369,23 +2418,13 @@
                                        TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding TenKhachHang}" />
                             <TextBlock FontSize="10" Foreground="#61736E">
                               <Run Text="{Binding MaKhachHang}" />
-                              <Run Text="  " />
-                              <Run Text="{Binding SoDienThoai}" />
                             </TextBlock>
                           </StackPanel>
-                          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4"
-                                      VerticalAlignment="Center" HorizontalAlignment="Right">
-                            <Border Background="#FEE2E2" CornerRadius="4" Padding="5,2"
-                                    IsVisible="{Binding CoNoHienTai}">
-                              <TextBlock Text="{Binding NoHienTaiText}" Foreground="#DC2626"
-                                         FontSize="10.5" FontWeight="SemiBold" />
-                            </Border>
-                            <Border Background="#DCFCE7" CornerRadius="4" Padding="5,2"
-                                    IsVisible="{Binding CoNoAm}">
-                              <TextBlock Text="{Binding SoDuTraTruocText}" Foreground="#15803D"
-                                         FontSize="10.5" FontWeight="SemiBold" />
-                            </Border>
-                          </StackPanel>
+                          <Border Grid.Column="1" Background="#E8F2EF" CornerRadius="4"
+                                  Padding="5,2" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding NoHienTaiText}" Foreground="#344054"
+                                       FontSize="10.5" FontWeight="SemiBold" />
+                          </Border>
                         </Grid>
                       </Button>
                     </DataTemplate>
@@ -2401,21 +2440,13 @@
                            Foreground="#718096" FontSize="11" FontStyle="Italic" />
               </Border>
 
-              <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
-                <StackPanel>
-                  <TextBlock Text="SĐT (không bắt buộc)" Foreground="#61736E" FontSize="11" FontWeight="SemiBold" />
-                  <TextBox Text="{Binding SaleCustomerPhone, Mode=TwoWay}"
-                           Watermark="Số điện thoại" FontSize="12" />
-                </StackPanel>
-                <StackPanel Grid.Column="1">
-                  <TextBlock Text=" " FontSize="11" />
-                  <CheckBox IsChecked="{Binding SaleCanGiaoHang, Mode=TwoWay}"
-                            Content="Giao hàng" FontSize="11" VerticalAlignment="Center" />
-                </StackPanel>
-              </Grid>
-
-              <CheckBox IsChecked="{Binding SaleInKemSdtDiaChi, Mode=TwoWay}"
-                        Content="In kèm SĐT + địa chỉ lên hóa đơn" FontSize="11" />
+              <StackPanel Spacing="1"
+                          IsVisible="{Binding SaleCustomerAddress,
+                            Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <TextBlock Text="{Binding SaleCustomerAddress}" Foreground="#61736E"
+                           FontSize="11" TextWrapping="Wrap" MaxLines="2"
+                           TextTrimming="CharacterEllipsis" />
+              </StackPanel>
 
               <TextBox Text="{Binding SaleGhiChu, Mode=TwoWay}"
                        Watermark="Ghi chú hóa đơn..."
@@ -2424,13 +2455,16 @@
             </StackPanel>
 
             <!-- Phần tính tiền – luôn thấy, không bị đẩy xuống -->
-            <Border Grid.Row="1" Margin="0,8,0,0" Padding="12" CornerRadius="12"
-                    Background="#F2FBF8" BorderBrush="#CBE7DE" BorderThickness="1"
-                    VerticalAlignment="Top">
-              <StackPanel Spacing="7">
+            <ScrollViewer Grid.Row="1" Margin="0,8,0,0"
+                          VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled">
+              <Border Padding="12" CornerRadius="12"
+                      Background="#F2FBF8" BorderBrush="#CBE7DE" BorderThickness="1"
+                      VerticalAlignment="Top">
+                <StackPanel Spacing="8">
 
                 <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Text="Tạm tính" Foreground="#61736E" FontSize="12" VerticalAlignment="Center" />
+                  <TextBlock Text="Tổng tiền hàng" Foreground="#61736E" FontSize="12" VerticalAlignment="Center" />
                   <TextBlock Grid.Column="1"
                              Text="{Binding SaleSubtotal, StringFormat={}{0:N0} đ}"
                              Foreground="#263B35" FontWeight="SemiBold" FontSize="12.5" />
@@ -2448,14 +2482,14 @@
                   </StackPanel>
                 </Grid>
 
-                <Grid ColumnDefinitions="*,Auto" Margin="0,2,0,0">
-                  <TextBlock Text="Hóa đơn" Foreground="#163F38" FontWeight="Bold" FontSize="13.5" VerticalAlignment="Center" />
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="Khách cần trả" Foreground="#163F38" FontWeight="Bold" FontSize="13.5" VerticalAlignment="Center" />
                   <TextBlock Grid.Column="1"
                              Text="{Binding SaleTotal, StringFormat={}{0:N0} đ}"
                              Foreground="#087F6E" FontWeight="Bold" FontSize="16" />
                 </Grid>
 
-                <Border Height="1" Background="#D5EAE4" Margin="0,1" />
+                <Border Height="1" Background="#D5EAE4" />
 
                 <Grid ColumnDefinitions="*,Auto">
                   <TextBlock Text="Phương thức" Foreground="#61736E" VerticalAlignment="Center" FontSize="12" />
@@ -2507,7 +2541,7 @@
                   </WrapPanel>
                 </StackPanel>
 
-                <Border Height="1" Background="#D5EAE4" Margin="0,1" />
+                <Border Height="1" Background="#D5EAE4" />
 
                 <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding CoSoDuTraTruocSaleKhachHang}">
                   <TextBlock Text="Số dư trả trước được cấn trừ" Foreground="#087F6E" FontSize="12" FontWeight="SemiBold" />
@@ -2523,7 +2557,7 @@
                              Foreground="#087F6E" FontWeight="Bold" FontSize="12.5" />
                 </Grid>
 
-                <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding CoNoKhachHangBan}">
+                <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding !LaKhachLe}">
                   <TextBlock Text="Công nợ cũ của khách" Foreground="#61736E" FontSize="12" />
                   <TextBlock Grid.Column="1" Text="{Binding NoCuSaleKhachHang, StringFormat={}{0:N0} đ}"
                              Foreground="{Binding NoCuSaleKhachHangForeground}" FontWeight="SemiBold" FontSize="12.5" />
@@ -2554,24 +2588,19 @@
                            Foreground="#087F6E" FontWeight="SemiBold"
                            HorizontalAlignment="Right" FontSize="11" TextWrapping="Wrap" />
 
-                <Border Height="1" Background="#D5EAE4" />
-
-                <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Text="Tổng tiền hóa đơn" Foreground="#163F38" FontWeight="Bold" FontSize="15" />
-                  <TextBlock Grid.Column="1"
-                             Text="{Binding SaleTotal, StringFormat={}{0:N0} đ}"
-                             Foreground="#087F6E" FontWeight="Bold" FontSize="15" />
-                </Grid>
-              </StackPanel>
-            </Border>
+                </StackPanel>
+              </Border>
+            </ScrollViewer>
 
             <!-- Nút -->
             <StackPanel Grid.Row="2" Spacing="5" Margin="0,8,0,0">
               <Button Classes="toolbar-primary"
                       HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                      Content="{Binding TrangThaiXuLyThanhToan}"
+                      Content="THANH TOÁN"
+                      ToolTip.Tip="{Binding TrangThaiXuLyThanhToan}"
                       IsEnabled="{Binding CanThanhToan}"
-                      Command="{Binding ThanhToanCommand}" Height="38" />
+                      Command="{Binding ThanhToanCommand}" Height="44"
+                      FontSize="15" FontWeight="Bold" />
               <Button Classes="secondary" Content="Đóng"
                       Command="{Binding DongGiaoDienBanHangCommand}"
                       HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Height="34" />

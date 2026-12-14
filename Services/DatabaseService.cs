@@ -6464,7 +6464,8 @@ public sealed partial class DatabaseService
     /// xem / in một hóa đơn đã có. Trả về null nếu mã hóa đơn không tồn tại.
     /// </summary>
     public async Task<HoaDonBanHangReceipt?> GetHoaDonBanHangTheoMaAsync(
-        string maHoaDon)
+        string maHoaDon,
+        uint? hoaDonId = null)
     {
         if (string.IsNullOrWhiteSpace(maHoaDon))
             return null;
@@ -6474,6 +6475,7 @@ public sealed partial class DatabaseService
         var coCotContact = await EnsureHoaDonContactColumnsAsync();
         var coCotHuy = await EnsureHuyHoaDonSchemaAsync();
         var coCotCongNo = await EnsureHoaDonCongNoSnapshotColumnsAsync();
+        var coCotLienKetPhieuThu = await EnsurePhieuQuyHoaDonColumnsAsync();
 
         await using var connection = await OpenAsync();
 
@@ -6512,6 +6514,10 @@ public sealed partial class DatabaseService
               """
             : "";
 
+        var dieuKienHoaDon = hoaDonId is > 0
+            ? "hd.id = @HoaDonId AND hd.ma_hoa_don = @MaHoaDon"
+            : "hd.ma_hoa_don = @MaHoaDon";
+
         var headerSql = $"""
         SELECT
             hd.id                       AS HoaDonId,
@@ -6533,13 +6539,13 @@ public sealed partial class DatabaseService
         FROM hoa_don_ban_hang hd
         LEFT JOIN khach_hang kh ON kh.id = hd.khach_hang_id
         LEFT JOIN nguoi_dung  nd ON nd.id = hd.nguoi_ban_id
-        WHERE hd.ma_hoa_don = @MaHoaDon
+        WHERE {dieuKienHoaDon}
         LIMIT 1;
         """;
 
         var header = await connection.QueryFirstOrDefaultAsync(
             headerSql,
-            new { MaHoaDon = maCanTim });
+            new { MaHoaDon = maCanTim, HoaDonId = hoaDonId ?? 0 });
 
         if (header is null)
             return null;
@@ -6564,6 +6570,25 @@ public sealed partial class DatabaseService
         var items = (await connection.QueryAsync<HoaDonBanHangReceiptItem>(
             detailSql,
             new { HoaDonId = (uint)header.HoaDonId })).AsList();
+
+        var maPhieuThu = "";
+        if (coCotLienKetPhieuThu)
+        {
+            maPhieuThu = await connection.QueryFirstOrDefaultAsync<string>(
+                """
+                SELECT ma_phieu_chi
+                FROM phieu_chi
+                WHERE hoa_don_ban_hang_id = @HoaDonId
+                   OR ma_hoa_don = @MaHoaDon
+                ORDER BY id DESC
+                LIMIT 1;
+                """,
+                new
+                {
+                    HoaDonId = (uint)header.HoaDonId,
+                    MaHoaDon = header.MaHoaDon?.ToString() ?? maCanTim
+                }) ?? "";
+        }
 
         var thuKhac = ToDecimal(header.ThuKhac);
         var daThanhToan = ToDecimal(header.KhachDaThanhToan);
@@ -6734,6 +6759,7 @@ public sealed partial class DatabaseService
             MaHoaDonThayThe = coCotHuy ? header.MaHoaDonThayThe as string : null,
             GiaoDichLienQuans = giaoDichLienQuans,
 
+            MaPhieuThu = maPhieuThu,
             Items = items
         };
     }

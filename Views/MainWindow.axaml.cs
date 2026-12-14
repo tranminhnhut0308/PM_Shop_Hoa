@@ -1694,6 +1694,19 @@ public partial class MainWindow : Window
             listBox.ScrollIntoView(listBox.SelectedItem);
     }
 
+    private void OnSaleCustomerSuggestionClicked(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: KhachHang customer }
+            || DataContext is not MainWindowViewModel viewModel)
+            return;
+
+        if (viewModel.ChonKhachHangBanCommand.CanExecute(customer))
+        {
+            viewModel.ChonKhachHangBanCommand.Execute(customer);
+            e.Handled = true;
+        }
+    }
+
     private async void OnImportProductSearchKeyDown(object? sender, KeyEventArgs e)
     {
         if (sender is not TextBox textBox || DataContext is not MainWindowViewModel viewModel)
