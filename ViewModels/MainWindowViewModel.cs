@@ -1321,8 +1321,8 @@ public partial class MainWindowViewModel : ObservableObject
         {
             var timeline = await _db.GetCustomerDebtTimelineAsync(
                 khachHangId.Value,
-                null,
-                null,
+                detail.SnapshotTuNgay,
+                detail.SnapshotDenNgay,
                 null,
                 requestedPage,
                 pageSize,
@@ -1343,8 +1343,8 @@ public partial class MainWindowViewModel : ObservableObject
                 requestedPage = totalPages;
                 timeline = await _db.GetCustomerDebtTimelineAsync(
                     khachHangId.Value,
-                    null,
-                    null,
+                    detail.SnapshotTuNgay,
+                    detail.SnapshotDenNgay,
                     null,
                     requestedPage,
                     pageSize,
@@ -1408,6 +1408,17 @@ public partial class MainWindowViewModel : ObservableObject
             return Task.CompletedTask;
 
         detail.DatLocLoaiSnapshot(loai);
+        return TaiSnapshotCongNoKhachHangAsync(1, allowSyncCheck: false);
+    }
+
+    [RelayCommand]
+    private Task CustomerSnapshotLocThoiGianAsync(string? period)
+    {
+        var detail = SelectedCustomer?.Detail;
+        if (detail is null)
+            return Task.CompletedTask;
+
+        detail.DatLocThoiGianSnapshot(period);
         return TaiSnapshotCongNoKhachHangAsync(1, allowSyncCheck: false);
     }
 

@@ -3731,7 +3731,7 @@
                                   Padding="12,8" IsVisible="{Binding Detail.HasCongNoData}">
                                   <Grid ColumnDefinitions="*,*,*" ColumnSpacing="14">
                                     <StackPanel>
-                                      <TextBlock Text="Tổng tiền đã mua" FontSize="11"
+                                      <TextBlock Text="{Binding Detail.TongTienDaMuaLabelText}" FontSize="11"
                                         Foreground="#61736E" />
                                       <TextBlock Text="{Binding Detail.TongTienDaMuaText}" FontSize="17"
                                         FontWeight="Bold" Foreground="#163F38" Margin="0,3,0,0" />
@@ -3765,8 +3765,89 @@
                                       <TextBlock Text="Lịch sử công nợ và thanh toán" FontWeight="Bold" FontSize="13" Foreground="#163F38" />
                                       <TextBlock Text="Gộp hóa đơn bán hàng và phiếu thu, sắp xếp theo dòng thời gian để theo dõi quá trình thanh toán và công nợ"
                                         FontSize="11" Foreground="#61736E" TextWrapping="Wrap" />
+                                      <TextBlock Text="{Binding Detail.SnapshotPeriodRangeText}"
+                                        FontSize="11" Foreground="#087F6E" FontWeight="SemiBold" />
                                     </StackPanel>
                                     <WrapPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
+                                      <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,0,8,0" VerticalAlignment="Center">
+                                        <Button Content="Tất cả thời gian" Padding="9,5" CornerRadius="7" FontSize="11.5"
+                                          BorderThickness="1" Cursor="Hand"
+                                          Classes.active="{Binding Detail.IsFilterTatCaThoiGian}"
+                                          Command="{Binding ElementName=RootWindow, Path=DataContext.CustomerSnapshotLocThoiGianCommand}"
+                                          CommandParameter="TAT_CA">
+                                          <Button.Styles>
+                                            <Style Selector="Button">
+                                              <Setter Property="Background" Value="White" />
+                                              <Setter Property="Foreground" Value="#344B45" />
+                                              <Setter Property="BorderBrush" Value="#D5E3DF" />
+                                            </Style>
+                                            <Style Selector="Button.active">
+                                              <Setter Property="Background" Value="#163F38" />
+                                              <Setter Property="Foreground" Value="White" />
+                                              <Setter Property="BorderBrush" Value="#163F38" />
+                                              <Setter Property="FontWeight" Value="SemiBold" />
+                                            </Style>
+                                          </Button.Styles>
+                                        </Button>
+                                        <Button Content="Tháng này" Padding="9,5" CornerRadius="7" FontSize="11.5"
+                                          BorderThickness="1" Cursor="Hand"
+                                          Classes.active="{Binding Detail.IsFilterThangNay}"
+                                          Command="{Binding ElementName=RootWindow, Path=DataContext.CustomerSnapshotLocThoiGianCommand}"
+                                          CommandParameter="THANG_NAY">
+                                          <Button.Styles>
+                                            <Style Selector="Button">
+                                              <Setter Property="Background" Value="White" />
+                                              <Setter Property="Foreground" Value="#344B45" />
+                                              <Setter Property="BorderBrush" Value="#D5E3DF" />
+                                            </Style>
+                                            <Style Selector="Button.active">
+                                              <Setter Property="Background" Value="#087F6E" />
+                                              <Setter Property="Foreground" Value="White" />
+                                              <Setter Property="BorderBrush" Value="#087F6E" />
+                                              <Setter Property="FontWeight" Value="SemiBold" />
+                                            </Style>
+                                          </Button.Styles>
+                                        </Button>
+                                        <Button Content="Quý này" Padding="9,5" CornerRadius="7" FontSize="11.5"
+                                          BorderThickness="1" Cursor="Hand"
+                                          Classes.active="{Binding Detail.IsFilterQuyNay}"
+                                          Command="{Binding ElementName=RootWindow, Path=DataContext.CustomerSnapshotLocThoiGianCommand}"
+                                          CommandParameter="QUY_NAY">
+                                          <Button.Styles>
+                                            <Style Selector="Button">
+                                              <Setter Property="Background" Value="White" />
+                                              <Setter Property="Foreground" Value="#344B45" />
+                                              <Setter Property="BorderBrush" Value="#D5E3DF" />
+                                            </Style>
+                                            <Style Selector="Button.active">
+                                              <Setter Property="Background" Value="#087F6E" />
+                                              <Setter Property="Foreground" Value="White" />
+                                              <Setter Property="BorderBrush" Value="#087F6E" />
+                                              <Setter Property="FontWeight" Value="SemiBold" />
+                                            </Style>
+                                          </Button.Styles>
+                                        </Button>
+                                        <Button Content="Năm nay" Padding="9,5" CornerRadius="7" FontSize="11.5"
+                                          BorderThickness="1" Cursor="Hand"
+                                          Classes.active="{Binding Detail.IsFilterNamNay}"
+                                          Command="{Binding ElementName=RootWindow, Path=DataContext.CustomerSnapshotLocThoiGianCommand}"
+                                          CommandParameter="NAM_NAY">
+                                          <Button.Styles>
+                                            <Style Selector="Button">
+                                              <Setter Property="Background" Value="White" />
+                                              <Setter Property="Foreground" Value="#344B45" />
+                                              <Setter Property="BorderBrush" Value="#D5E3DF" />
+                                            </Style>
+                                            <Style Selector="Button.active">
+                                              <Setter Property="Background" Value="#087F6E" />
+                                              <Setter Property="Foreground" Value="White" />
+                                              <Setter Property="BorderBrush" Value="#087F6E" />
+                                              <Setter Property="FontWeight" Value="SemiBold" />
+                                            </Style>
+                                          </Button.Styles>
+                                        </Button>
+                                      </StackPanel>
+
                                       <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,0,8,0" VerticalAlignment="Center">
                                         <Button Content="Tất cả" Padding="9,5" CornerRadius="7" FontSize="11.5" BorderThickness="1" Cursor="Hand"
                                           Classes.active="{Binding Detail.IsFilterTatCa}"

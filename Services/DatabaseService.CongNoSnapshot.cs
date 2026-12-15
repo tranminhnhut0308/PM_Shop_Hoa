@@ -1504,7 +1504,7 @@ public sealed partial class DatabaseService
             };
         }).ToList();
 
-        var summary = await GetDebtSnapshotSummaryAsync(true, customerId);
+        var summary = await GetDebtSnapshotSummaryAsync(true, customerId, tu, denKeTiep);
         summary.TongSoGiaoDich = unfilteredTotalCount;
 
         return new LichSuCongNoKhachHangPage
@@ -1900,7 +1900,10 @@ public sealed partial class DatabaseService
     }
 
     public async Task<TongHopSnapshotCongNo> GetDebtSnapshotSummaryAsync(
-        bool laKhachHang, uint doiTacId)
+        bool laKhachHang,
+        uint doiTacId,
+        DateTime? from = null,
+        DateTime? toExclusive = null)
     {
         await EnsureDebtSnapshotSchemaAsync();
 
@@ -1939,9 +1942,16 @@ public sealed partial class DatabaseService
                        ELSE 0
                    END), 0) AS TongTienSuDungTraTruoc
             FROM {bang}
-            WHERE {cot} = @Id;
+            WHERE {cot} = @Id
+              AND (@From IS NULL OR thoi_gian >= @From)
+              AND (@ToExclusive IS NULL OR thoi_gian < @ToExclusive);
             """,
-            new { Id = doiTacId });
+            new
+            {
+                Id = doiTacId,
+                From = from?.Date,
+                ToExclusive = toExclusive?.Date
+            });
 
         var congNoSauSql = laKhachHang
             ? "cong_no_sau - COALESCE(so_du_tra_truoc_sau, 0)"

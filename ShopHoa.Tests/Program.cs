@@ -38,6 +38,8 @@ internal class Program
         }
         if (args.Contains("--verify-customer-signed-balance", StringComparer.OrdinalIgnoreCase))
             return DebtSnapshotVerifier.VerifySignedCustomerBalances() ? 0 : 1;
+        if (args.Contains("--verify-customer-period-filter", StringComparer.OrdinalIgnoreCase))
+            return DebtSnapshotVerifier.VerifyCustomerPeriodFilter() ? 0 : 1;
         if (args.Contains("--recalculate-debt-snapshots", StringComparer.OrdinalIgnoreCase))
         {
             var dryRun = args.Contains("--dry-run", StringComparer.OrdinalIgnoreCase);

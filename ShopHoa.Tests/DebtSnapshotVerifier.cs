@@ -51,7 +51,7 @@ internal static class DebtSnapshotVerifier
             return false;
         }
 
-        Console.WriteLine("Logic snapshot công nợ khách hàng/nhà cung cấp: 13/13 tình huống nghiệp vụ đạt.");
+        Console.WriteLine("Logic snapshot công nợ khách hàng/nhà cung cấp: 14/14 tình huống nghiệp vụ đạt.");
         return true;
     }
 
@@ -125,8 +125,41 @@ internal static class DebtSnapshotVerifier
             return false;
 
         vm.NapTimeline(TaoDong(4), 4, 1, 20, new TongHopSnapshotCongNo { TongSoGiaoDich = 4 });
-        return KiemTra(vm.SnapshotRangeText == "Hiển thị 1–4 / 4 giao dịch",
-            $"Trang 1/4 sai: {vm.SnapshotRangeText}");
+        if (!KiemTra(vm.SnapshotRangeText == "Hiển thị 1–4 / 4 giao dịch",
+                $"Trang 1/4 sai: {vm.SnapshotRangeText}"))
+            return false;
+
+        return VerifyCustomerPeriodFilter();
+    }
+
+    internal static bool VerifyCustomerPeriodFilter()
+    {
+        var vm = new ShopHoa.ViewModels.KhachHangDetailViewModel();
+        var today = VietnameseCalendar.Today().Date;
+
+        vm.DatLocThoiGianSnapshot("THANG_NAY");
+        var monthStart = new DateTime(today.Year, today.Month, 1);
+        if (!KiemTra(vm.SnapshotTuNgay == monthStart
+                     && vm.SnapshotDenNgay == monthStart.AddMonths(1)
+                     && vm.TongTienDaMuaLabelText == "Tổng tiền đã mua (Tháng này)",
+                "Bộ lọc công nợ khách hàng theo tháng phải tính đúng khoảng tháng hiện tại."))
+            return false;
+
+        vm.DatLocThoiGianSnapshot("QUY_NAY");
+        var quarterMonth = ((today.Month - 1) / 3) * 3 + 1;
+        var quarterStart = new DateTime(today.Year, quarterMonth, 1);
+        if (!KiemTra(vm.SnapshotTuNgay == quarterStart
+                     && vm.SnapshotDenNgay == quarterStart.AddMonths(3)
+                     && vm.TongTienDaMuaLabelText == "Tổng tiền đã mua (Quý này)",
+                "Bộ lọc công nợ khách hàng theo quý phải tính đúng khoảng quý hiện tại."))
+            return false;
+
+        vm.DatLocThoiGianSnapshot("NAM_NAY");
+        var yearStart = new DateTime(today.Year, 1, 1);
+        return KiemTra(vm.SnapshotTuNgay == yearStart
+                       && vm.SnapshotDenNgay == yearStart.AddYears(1)
+                       && vm.TongTienDaMuaLabelText == "Tổng tiền đã mua (Năm nay)",
+            "Bộ lọc công nợ khách hàng theo năm phải tính đúng khoảng năm hiện tại.");
     }
 
     private static string TimThuMucGocRepo()

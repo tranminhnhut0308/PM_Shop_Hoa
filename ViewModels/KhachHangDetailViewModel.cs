@@ -3,6 +3,7 @@ using System.Globalization;
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using ShopHoa.Helpers;
 using ShopHoa.Models;
 
 namespace ShopHoa.ViewModels;
@@ -108,6 +109,36 @@ public sealed partial class KhachHangDetailViewModel : ObservableObject
 
     public string SnapshotLoaiFilter { get; private set; } = "TAT_CA";
 
+    public string SnapshotPeriodFilter { get; private set; } = "TAT_CA";
+
+    public DateTime? SnapshotTuNgay { get; private set; }
+
+    public DateTime? SnapshotDenNgay { get; private set; }
+
+    public bool IsFilterTatCaThoiGian => SnapshotPeriodFilter == "TAT_CA";
+
+    public bool IsFilterThangNay => SnapshotPeriodFilter == "THANG_NAY";
+
+    public bool IsFilterQuyNay => SnapshotPeriodFilter == "QUY_NAY";
+
+    public bool IsFilterNamNay => SnapshotPeriodFilter == "NAM_NAY";
+
+    public string SnapshotPeriodText => SnapshotPeriodFilter switch
+    {
+        "THANG_NAY" => "Tháng này",
+        "QUY_NAY" => "Quý này",
+        "NAM_NAY" => "Năm nay",
+        _ => "Tất cả thời gian"
+    };
+
+    public string SnapshotPeriodRangeText => SnapshotTuNgay is null || SnapshotDenNgay is null
+        ? "Tất cả thời gian"
+        : $"{SnapshotTuNgay:dd/MM/yyyy} - {SnapshotDenNgay.Value.AddDays(-1):dd/MM/yyyy}";
+
+    public string TongTienDaMuaLabelText => SnapshotPeriodFilter == "TAT_CA"
+        ? "Tổng tiền đã mua"
+        : $"Tổng tiền đã mua ({SnapshotPeriodText})";
+
     public bool IsFilterTatCa => SnapshotLoaiFilter == "TAT_CA";
 
     public bool IsFilterHoaDon => SnapshotLoaiFilter == "HOA_DON";
@@ -178,6 +209,48 @@ public sealed partial class KhachHangDetailViewModel : ObservableObject
         OnPropertyChanged(nameof(SnapshotRangeText));
     }
 
+    public void DatLocThoiGianSnapshot(string? period)
+    {
+        var normalized = (period ?? "TAT_CA").Trim().ToUpperInvariant() switch
+        {
+            "THANG_NAY" => "THANG_NAY",
+            "QUY_NAY" => "QUY_NAY",
+            "NAM_NAY" => "NAM_NAY",
+            _ => "TAT_CA"
+        };
+
+        if (SnapshotPeriodFilter == normalized)
+            return;
+
+        var today = VietnameseCalendar.Today().Date;
+        SnapshotPeriodFilter = normalized;
+        SnapshotTuNgay = normalized switch
+        {
+            "THANG_NAY" => new DateTime(today.Year, today.Month, 1),
+            "QUY_NAY" => new DateTime(today.Year, ((today.Month - 1) / 3) * 3 + 1, 1),
+            "NAM_NAY" => new DateTime(today.Year, 1, 1),
+            _ => null
+        };
+        SnapshotDenNgay = normalized switch
+        {
+            "THANG_NAY" => SnapshotTuNgay?.AddMonths(1),
+            "QUY_NAY" => SnapshotTuNgay?.AddMonths(3),
+            "NAM_NAY" => SnapshotTuNgay?.AddYears(1),
+            _ => null
+        };
+
+        OnPropertyChanged(nameof(SnapshotPeriodFilter));
+        OnPropertyChanged(nameof(SnapshotTuNgay));
+        OnPropertyChanged(nameof(SnapshotDenNgay));
+        OnPropertyChanged(nameof(IsFilterTatCaThoiGian));
+        OnPropertyChanged(nameof(IsFilterThangNay));
+        OnPropertyChanged(nameof(IsFilterQuyNay));
+        OnPropertyChanged(nameof(IsFilterNamNay));
+        OnPropertyChanged(nameof(SnapshotPeriodText));
+        OnPropertyChanged(nameof(SnapshotPeriodRangeText));
+        OnPropertyChanged(nameof(TongTienDaMuaLabelText));
+    }
+
     public TongHopSnapshotCongNo? SnapshotTongHop { get; private set; }
 
     public void NapSnapshotCongNo(
@@ -214,6 +287,7 @@ public sealed partial class KhachHangDetailViewModel : ObservableObject
         OnPropertyChanged(nameof(SoDuTraTruocText));
         OnPropertyChanged(nameof(NguonCongNoText));
         OnPropertyChanged(nameof(CongNoDuong));
+        OnPropertyChanged(nameof(TongTienDaMuaLabelText));
     }
 
     public void NapTimeline(
@@ -253,6 +327,7 @@ public sealed partial class KhachHangDetailViewModel : ObservableObject
         OnPropertyChanged(nameof(SoDuTraTruocText));
         OnPropertyChanged(nameof(NguonCongNoText));
         OnPropertyChanged(nameof(CongNoDuong));
+        OnPropertyChanged(nameof(TongTienDaMuaLabelText));
     }
 
     public void NapLichSuTraTruoc(IReadOnlyList<LichSuTraTruocItem> items)
